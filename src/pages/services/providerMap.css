@@ -33,6 +33,7 @@
 }
 
 .pm-pin {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -72,6 +73,24 @@
   outline: 3px solid var(--color-focus-outline);
   outline-offset: 2px;
   box-shadow: 0 0 0 6px var(--color-focus);
+}
+
+.pm-pin__count {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 2px solid #fff;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
 }
 
 /* ----- Kontrol ----- */

@@ -273,7 +273,7 @@ export function EmptyState({ icon: Icon, title, children, action }) {
   );
 }
 
-/** Bagian dalam drawer: judul huruf kapital teal dengan ikon. */
+/** Bagian dalam drawer: judul huruf kapital aksen dengan ikon. */
 export function DrawerSection({ title, icon: Icon, children, id }) {
   return (
     <section className="ad-dsection" aria-labelledby={id}>

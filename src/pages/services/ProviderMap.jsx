@@ -69,9 +69,19 @@ function ExpandIcon({ expanded }) {
 
 /**
  * Pin untuk penyedia yang saling bertumpuk: tampil seperti pin harga biasa dengan harga
- * termurah di kelompok itu, agar tidak lebih menonjol dari pin lain.
+ * termurah di kelompok itu, plus penanda jumlah kecil di sudut kanan atas agar tetap bisa
+ * dibedakan secara visual dari pin satu penyedia.
  */
-const clusterIcon = (members) => pinIcon(shortPrice(Math.min(...members.map((p) => p.priceFrom))));
+const clusterIcon = (members) => {
+  const label = shortPrice(Math.min(...members.map((p) => p.priceFrom)));
+  const width = Math.round(label.length * 7.8 + 24);
+  return L.divIcon({
+    className: 'pm-marker pm-marker--cluster',
+    html: `<span class="pm-pin">${label}<span class="pm-pin__count" aria-hidden="true">${members.length}</span></span>`,
+    iconSize: [width, 30],
+    iconAnchor: [width / 2, 15],
+  });
+};
 
 const describe = (provider) =>
   `${provider.name}, ${getCategory(provider.categorySlug)?.label ?? provider.category}, mulai ${formatRupiah(provider.priceFrom)}, ${provider.city}`;
