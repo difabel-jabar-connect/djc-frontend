@@ -67,15 +67,19 @@ function ExpandIcon({ expanded }) {
   );
 }
 
-/** Gelembung kelompok untuk pin yang saling bertumpuk. */
-const clusterIcon = (count) => {
-  const label = `${count} penyedia`;
-  const width = Math.round(label.length * 7.4 + 30);
+/**
+ * Pin untuk penyedia yang saling bertumpuk: tampil seperti pin harga biasa dengan harga
+ * termurah di kelompok itu, plus penanda jumlah kecil di sudut kanan atas agar tetap bisa
+ * dibedakan secara visual dari pin satu penyedia.
+ */
+const clusterIcon = (members) => {
+  const label = shortPrice(Math.min(...members.map((p) => p.priceFrom)));
+  const width = Math.round(label.length * 7.8 + 24);
   return L.divIcon({
     className: 'pm-marker pm-marker--cluster',
-    html: `<span class="pm-pin pm-pin--cluster">${label}</span>`,
-    iconSize: [width, 32],
-    iconAnchor: [width / 2, 16],
+    html: `<span class="pm-pin">${label}<span class="pm-pin__count" aria-hidden="true">${members.length}</span></span>`,
+    iconSize: [width, 30],
+    iconAnchor: [width / 2, 15],
   });
 };
 
@@ -342,7 +346,7 @@ export default function ProviderMap({
       members.forEach((p) => markersRef.current.get(p.id).remove());
       const bounds = L.latLngBounds(members.map((p) => [p.lat, p.lng]));
       const cluster = L.marker(bounds.getCenter(), {
-        icon: clusterIcon(members.length),
+        icon: clusterIcon(members),
         keyboard: true,
       })
         .on('click', (event) => {
@@ -356,7 +360,7 @@ export default function ProviderMap({
       el?.setAttribute('role', 'button');
       el?.setAttribute(
         'aria-label',
-        `${members.length} penyedia: ${members.map((p) => p.name).join(', ')}. Perbesar peta untuk melihat`,
+        `${members.length} penyedia mulai ${shortPrice(Math.min(...members.map((p) => p.priceFrom)))}: ${members.map((p) => p.name).join(', ')}. Perbesar peta untuk melihat`,
       );
       clustersRef.current.push(cluster);
     });

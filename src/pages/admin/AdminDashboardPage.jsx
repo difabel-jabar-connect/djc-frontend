@@ -53,7 +53,7 @@ function WelcomeArt() {
       <path
         d="M108 96 L126 80 L140 88 L176 58"
         fill="none"
-        stroke="#1a9a94"
+        stroke="#3b7dd8"
         strokeWidth="4"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -75,7 +75,7 @@ function WelcomeArt() {
       />
       <path
         d="M186 18 L189 26 L197 28 L190 33 L192 41 L186 37 L180 41 L182 33 L175 28 L183 26 Z"
-        fill="#1a9a94"
+        fill="#3b7dd8"
       />
       <circle cx="196" cy="120" r="5" fill="#b4c5d8" />
     </svg>
@@ -144,7 +144,7 @@ function TrendChart({ values, end }) {
           cx={x(peakIndex)}
           cy={y(peak)}
           r="6"
-          fill="#1a9a94"
+          fill="#3b7dd8"
           stroke="#fff"
           strokeWidth="2.5"
         />

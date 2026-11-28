@@ -261,7 +261,7 @@
 .order-progress__step--current .order-progress__marker {
   border-color: var(--color-accent);
   background: var(--color-accent);
-  outline: 4px solid #dcefec;
+  outline: 4px solid #e3ecf7;
   color: #ffffff;
 }
 

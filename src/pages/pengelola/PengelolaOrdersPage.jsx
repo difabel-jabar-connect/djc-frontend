@@ -30,7 +30,7 @@ const PAGE_SIZE = 10;
 const STATUS_COLORS = {
   menunggu: '#b45309',
   diterima: '#0b3c6e',
-  berjalan: '#1a9a94',
+  berjalan: '#3b7dd8',
   selesai: '#15803d',
   ditolak: '#b91c1c',
   dibatalkan: '#6b7280',

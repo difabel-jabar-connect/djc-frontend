@@ -100,7 +100,7 @@ export function LineChart({
       {points.slice(0, -1).map(([x, y]) => (
         <circle key={x} cx={x} cy={y} r="3.5" fill="#fff" stroke="#0b3c6e" strokeWidth="2" />
       ))}
-      <circle cx={last[0]} cy={last[1]} r="6" fill="#1a9a94" stroke="#fff" strokeWidth="2.5" />
+      <circle cx={last[0]} cy={last[1]} r="6" fill="#3b7dd8" stroke="#fff" strokeWidth="2.5" />
       {callout && <Callout x={last[0]} y={last[1]} {...callout} />}
       {labels.map((label, i) =>
         label ? (
@@ -155,7 +155,7 @@ export function BarChart({
             width={barWidth}
             height={bottom - y}
             rx="3"
-            fill={i === lastIndex ? '#0b6b67' : '#1a9a94'}
+            fill={i === lastIndex ? '#1d5a9e' : '#3b7dd8'}
           />
         );
       })}
@@ -195,13 +195,13 @@ export function DonutProgress({ percent, size = 96, label }) {
       aria-label={label}
       className="donut"
     >
-      <circle cx="48" cy="48" r={radius} fill="none" stroke="#dcefec" strokeWidth="11" />
+      <circle cx="48" cy="48" r={radius} fill="none" stroke="#e3ecf7" strokeWidth="11" />
       <circle
         cx="48"
         cy="48"
         r={radius}
         fill="none"
-        stroke="#1a9a94"
+        stroke="#3b7dd8"
         strokeWidth="11"
         strokeLinecap="round"
         strokeDasharray={`${(percent / 100) * circumference} ${circumference}`}

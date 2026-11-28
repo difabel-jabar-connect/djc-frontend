@@ -33,6 +33,7 @@
 }
 
 .pm-pin {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -72,6 +73,24 @@
   outline: 3px solid var(--color-focus-outline);
   outline-offset: 2px;
   box-shadow: 0 0 0 6px var(--color-focus);
+}
+
+.pm-pin__count {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 2px solid #fff;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
 }
 
 /* ----- Kontrol ----- */
@@ -328,20 +347,4 @@
   .pm-pin {
     transition: none;
   }
-}
-
-.pm-pin--cluster {
-  background: var(--color-primary);
-  color: #fff;
-  box-shadow:
-    0 0 0 4px rgb(11 60 110 / 22%),
-    0 2px 6px rgb(0 0 0 / 22%);
-}
-
-.pm-marker--cluster.is-hover .pm-pin,
-.pm-marker--cluster:hover .pm-pin {
-  background: #082f57;
-  box-shadow:
-    0 0 0 4px var(--color-accent-strong),
-    0 4px 10px rgb(0 0 0 / 22%);
 }

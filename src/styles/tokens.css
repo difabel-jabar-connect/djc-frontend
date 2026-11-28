@@ -11,12 +11,12 @@
   --color-primary-hover: #082c52;
   --color-primary-contrast: #ffffff;
   --color-primary-dark: #0f1a2a; /* field gelap (footer, panel aksesibilitas) */
-  --color-accent: #0b6b67; /* teal merek untuk teks/ikon sorotan, 5.9:1 pada latar */
-  --color-accent-strong: #1a9a94; /* indikator non-teks */
-  --color-accent-soft: #dcefec; /* field teal muda */
-  --color-accent-line: #9fd2cd;
-  --color-signal: #0b6b67; /* (dulu oranye) — kini mengikuti teal merek */
-  --color-signal-soft: #dcefec;
+  --color-accent: #1d5a9e; /* biru sorotan untuk teks/ikon, 6.3:1 pada latar */
+  --color-accent-strong: #3b7dd8; /* indikator non-teks, 3.7:1 pada latar */
+  --color-accent-soft: #e3ecf7; /* field biru muda */
+  --color-accent-line: #a9c3e4;
+  --color-signal: #1d5a9e; /* (dulu oranye, lalu teal) — kini mengikuti biru sorotan */
+  --color-signal-soft: #e3ecf7;
 
   /* Latar & tinta */
   --color-paper: #f1f3f6; /* latar halaman: batu dingin */

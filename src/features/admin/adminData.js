@@ -248,7 +248,7 @@ export const SAMPLE_VERIFICATIONS = [
     id: 'v-ahmad',
     name: 'Ahmad Fauzi',
     initials: 'AF',
-    color: '#0b6b67',
+    color: '#1d5a9e',
     category: 'terapi',
     city: 'Garut',
     registeredAt: '2026-10-25T14:00:00+07:00',
@@ -346,7 +346,7 @@ export const SAMPLE_VERIFICATIONS = [
     id: 'v-bayu',
     name: 'Bayu Pratama',
     initials: 'BP',
-    color: '#0b6b67',
+    color: '#1d5a9e',
     category: 'desain',
     city: 'Karawang',
     registeredAt: '2026-10-27T19:45:00+07:00',
@@ -365,7 +365,7 @@ export const SAMPLE_VERIFICATIONS = [
     id: 'v-yuni',
     name: 'Yuni Astuti',
     initials: 'YA',
-    color: '#0b6b67',
+    color: '#1d5a9e',
     category: 'kuliner',
     city: 'Bandung',
     registeredAt: '2026-10-21T10:00:00+07:00',
@@ -467,7 +467,7 @@ export const SAMPLE_USERS = [
     id: 'u-rina-k',
     name: 'Rina Kartika',
     initials: 'RK',
-    color: '#0b6b67',
+    color: '#1d5a9e',
     email: 'rina.kartika@uptdppsghd.id',
     phone: '+62 812-9988-7766',
     role: 'pengelola',
@@ -525,7 +525,7 @@ export const SAMPLE_USERS = [
     id: 'siti-nurjanah',
     name: 'Siti Nurjanah',
     initials: 'SN',
-    color: '#0b6b67',
+    color: '#1d5a9e',
     email: 'siti.nurjanah@email.com',
     phone: '+62 856-4040-5050',
     role: 'penyedia',
@@ -595,7 +595,7 @@ export const SAMPLE_USERS = [
     id: 'agus-setiawan',
     name: 'Agus Setiawan',
     initials: 'AS',
-    color: '#0b6b67',
+    color: '#1d5a9e',
     email: 'agus.setiawan@email.com',
     phone: '+62 853-6767-8989',
     role: 'penyedia',
@@ -1128,7 +1128,7 @@ export const AUDIT_ACTIONS = {
 
 export const SYSTEM_ACTOR = { name: 'Sistem', system: true };
 const ANDI = { name: 'Andi Pratama', initials: 'AP', color: '#0b3c6e' };
-const RINA = { name: 'Rina Kartika', initials: 'RK', color: '#0b6b67' };
+const RINA = { name: 'Rina Kartika', initials: 'RK', color: '#1d5a9e' };
 
 export const SAMPLE_AUDIT_LOG = [
   {

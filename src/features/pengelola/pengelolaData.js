@@ -161,7 +161,7 @@ export const SAMPLE_ALUMNI = [
     id: 'siti-nurjanah',
     name: 'Siti Nurjanah',
     initials: 'SN',
-    color: '#0b6b67',
+    color: '#1d5a9e',
     category: 'jahit',
     city: 'Kota Depok',
     rating: 4.8,
@@ -241,7 +241,7 @@ export const SAMPLE_ALUMNI = [
     id: 'wawan-permana',
     name: 'Wawan Permana',
     initials: 'WP',
-    color: '#0b6b67',
+    color: '#1d5a9e',
     category: 'kebersihan',
     city: 'Kab. Sumedang',
     rating: 4.7,
@@ -313,7 +313,7 @@ export const SAMPLE_ALUMNI = [
     id: 'yuni-astuti',
     name: 'Yuni Astuti',
     initials: 'YA',
-    color: '#0b6b67',
+    color: '#1d5a9e',
     category: 'kebersihan',
     city: 'Kab. Garut',
     rating: null,
@@ -1010,13 +1010,13 @@ export function shapeCenter(shape) {
 
 /** Warna titik tengah pin per kategori (legenda peta). */
 export const CATEGORY_COLORS = {
-  // Palet A: turunan navy/teal/slate + amber & hijau status, tetap saling berbeda.
-  kebersihan: '#1a9a94',
+  // Palet A: turunan navy/biru/slate + amber, plum & mawar, tetap saling berbeda.
+  kebersihan: '#3b7dd8',
   'servis-elektronik': '#0b3c6e',
   jahit: '#5b7a93',
   kuliner: '#b45309',
-  desain: '#15803d',
-  terapi: '#0b6b67',
+  desain: '#a23b5b',
+  terapi: '#5c4b7d',
   kerajinan: '#64748b',
 };
 
@@ -1286,7 +1286,7 @@ export const SAMPLE_REVISIONS = [
     id: 'v-irfan',
     name: 'Irfan Maulana',
     initials: 'IM',
-    color: '#0b6b67',
+    color: '#1d5a9e',
     category: 'kebersihan',
     city: 'Kab. Bekasi',
     registeredAt: '2026-10-20T09:00:00+07:00',

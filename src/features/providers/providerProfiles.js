@@ -65,7 +65,7 @@ const PROFILE_DETAILS = {
         id: 'r2',
         name: 'Dewi P.',
         initials: 'DP',
-        color: '#0b6b67',
+        color: '#1d5a9e',
         when: '1 bulan lalu',
         rating: 5,
         text: 'Gamis untuk lebaran dijahit sesuai model yang saya minta. Jahitannya halus dan kuat.',

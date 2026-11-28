@@ -28,7 +28,7 @@ const ACTOR_LABEL = {
   system: 'Sistem',
 };
 
-const AVATAR_PALETTE = ['#0b3c6e', '#1a9a94', '#1d4ed8', '#0f766e', '#7c2d12', '#4c1d95'];
+const AVATAR_PALETTE = ['#0b3c6e', '#3b7dd8', '#1d4ed8', '#1e4f86', '#7c2d12', '#4c1d95'];
 
 function avatarColorFor(id) {
   let hash = 0;

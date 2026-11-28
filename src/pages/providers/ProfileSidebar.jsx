@@ -53,9 +53,9 @@ function ServiceAreaMap({ profile }) {
         cx="171"
         cy="132"
         r="78"
-        fill="#1a9a94"
+        fill="#3b7dd8"
         fillOpacity="0.1"
-        stroke="#1a9a94"
+        stroke="#3b7dd8"
         strokeWidth="2.5"
         strokeDasharray="7 7"
       />
@@ -77,7 +77,7 @@ function ServiceAreaMap({ profile }) {
           stroke="#fff"
           strokeWidth="3"
         />
-        <circle cx="0" cy="-28" r="5.5" fill="#1a9a94" />
+        <circle cx="0" cy="-28" r="5.5" fill="#3b7dd8" />
         <rect x={-labelWidth / 2} y="8" width={labelWidth} height="28" rx="10" fill="#0b3c6e" />
         <text className="area-map__center" x="0" y="27" textAnchor="middle">
           {centerLabel}

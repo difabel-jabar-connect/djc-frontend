@@ -55,7 +55,7 @@ function Pin({ color }) {
     <g>
       <path
         d="M0 0 C-3 -9 -15 -18 -15 -31 A15 15 0 1 1 15 -31 C15 -18 3 -9 0 0 Z"
-        fill="#1a9a94"
+        fill="#3b7dd8"
         stroke="#fff"
         strokeWidth="2.5"
       />
@@ -229,7 +229,7 @@ export default function RegionMap({
           <path
             d={regionById(selection.id).shape}
             fill="none"
-            stroke="#1a9a94"
+            stroke="#3b7dd8"
             strokeWidth="4"
             strokeLinejoin="round"
             pointerEvents="none"

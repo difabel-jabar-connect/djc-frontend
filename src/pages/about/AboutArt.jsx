@@ -7,7 +7,7 @@ const PIN_PATH = 'M0 0 C-2 -6 -12 -12 -12 -22 A12 12 0 1 1 12 -22 C12 -12 2 -6 0
 function Pin({ x, y, scale = 1.15 }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${scale})`}>
-      <path d={PIN_PATH} fill="#1a9a94" stroke="#fff" strokeWidth="2.5" />
+      <path d={PIN_PATH} fill="#3b7dd8" stroke="#fff" strokeWidth="2.5" />
       <circle cx="0" cy="-22" r="4.5" fill="#fff" />
     </g>
   );
@@ -108,7 +108,7 @@ export function AboutHeroArt() {
             key={pin.curve}
             d={pin.curve}
             fill="none"
-            stroke="#1a9a94"
+            stroke="#3b7dd8"
             strokeWidth="2.5"
             strokeDasharray="6 7"
             strokeLinecap="round"
@@ -121,11 +121,11 @@ export function AboutHeroArt() {
       {SKILLS.map((skill) => (
         <g key={`${skill.x}-${skill.y}`}>
           <circle cx={skill.x} cy={skill.y} r="38" fill="#fff" stroke="#e4e8ee" strokeWidth="1.5" />
-          <circle cx={skill.x} cy={skill.y} r="28" fill="#dcefec" />
+          <circle cx={skill.x} cy={skill.y} r="28" fill="#e3ecf7" />
           <g
             transform={`translate(${skill.x - 14} ${skill.y - 14}) scale(1.167)`}
             fill="none"
-            stroke="#0b6b67"
+            stroke="#1d5a9e"
             strokeWidth="2.2"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -139,8 +139,8 @@ export function AboutHeroArt() {
           </g>
         </g>
       ))}
-      <path d="M640 330 l3 10 10 3 -10 3 -3 10 -3 -10 -10 -3 10 -3 Z" fill="#1a9a94" />
-      <path d="M10 250 l2 7 7 2 -7 2 -2 7 -2 -7 -7 -2 7 -2 Z" fill="#1a9a94" opacity="0.7" />
+      <path d="M640 330 l3 10 10 3 -10 3 -3 10 -3 -10 -10 -3 10 -3 Z" fill="#3b7dd8" />
+      <path d="M10 250 l2 7 7 2 -7 2 -2 7 -2 -7 -7 -2 7 -2 Z" fill="#3b7dd8" opacity="0.7" />
     </svg>
   );
 }

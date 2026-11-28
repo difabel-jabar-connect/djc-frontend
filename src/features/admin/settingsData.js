@@ -6,9 +6,9 @@ import { RESPONSE_HOURS } from '@/features/booking/bookingDraft';
 import { INVITE_HOURS } from './accountForm';
 
 export const AVATAR_COLOR_OPTIONS = [
-  // Palet A: semua pilihan dari keluarga warna merek (navy, teal, slate, hijau, amber).
+  // Palet A: semua pilihan dari keluarga warna merek (navy, biru, slate, hijau, amber).
   { value: '#0b3c6e', label: 'Navy' },
-  { value: '#0b6b67', label: 'Teal' },
+  { value: '#1d5a9e', label: 'Biru' },
   { value: '#3d5a80', label: 'Biru baja' },
   { value: '#26324a', label: 'Slate' },
   { value: '#1e6b3a', label: 'Hijau' },

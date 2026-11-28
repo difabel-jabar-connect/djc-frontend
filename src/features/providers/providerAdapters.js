@@ -8,7 +8,7 @@ import { getCategory } from '@/features/search/catalog';
  */
 
 /** Warna avatar inisial: empat nada palet merek, dipilih stabil dari id penyedia. */
-const AVATAR_COLORS = ['#0b3c6e', '#0b6b67', '#3d5a80', '#26324a'];
+const AVATAR_COLORS = ['#0b3c6e', '#1d5a9e', '#3d5a80', '#26324a'];
 
 export function avatarColorFor(id = '') {
   let hash = 0;

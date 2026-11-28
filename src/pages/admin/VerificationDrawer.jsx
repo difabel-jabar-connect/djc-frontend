@@ -43,9 +43,9 @@ function LocationArt() {
         cx="250"
         cy="70"
         r="40"
-        fill="#1a9a94"
+        fill="#3b7dd8"
         fillOpacity="0.1"
-        stroke="#0b6b67"
+        stroke="#1d5a9e"
         strokeWidth="2"
         strokeDasharray="6 6"
       />

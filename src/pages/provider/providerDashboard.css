@@ -420,7 +420,7 @@
 }
 
 .week-strip__day[aria-pressed='true'] .week-strip__dot--on {
-  background: #7fd1c9;
+  background: #9cc3f0;
 }
 
 .week-legend {

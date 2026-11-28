@@ -39,7 +39,7 @@ describe('Pengaturan Admin', () => {
     await user.clear(phone);
     await user.type(phone, '81399887766');
     expect(screen.getByText('Diubah dari +62 813-2244-6677.')).toBeInTheDocument();
-    await user.click(screen.getByRole('radio', { name: 'Warna avatar Teal' }));
+    await user.click(screen.getByRole('radio', { name: 'Warna avatar Biru' }));
     expect(screen.getByText('Ada perubahan yang belum disimpan')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));

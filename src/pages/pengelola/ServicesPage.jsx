@@ -326,7 +326,7 @@ export default function ServicesPage() {
           selected && {
             name: selected.name,
             initials: <CategoryIcon icon={categoryOf(selected.category)?.icon} size={20} />,
-            color: '#0b6b67',
+            color: '#1d5a9e',
             meta: `${ownerOf(selected)?.name ?? '–'} · ${formatRupiah(selected.price)}/${selected.unit}`,
           }
         }

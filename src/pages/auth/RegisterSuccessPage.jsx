@@ -45,7 +45,7 @@ function MailSentArt() {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <path d="M26 22 L28 28 L34 30 L28 32 L26 38 L24 32 L18 30 L24 28 Z" fill="#1a9a94" />
+      <path d="M26 22 L28 28 L34 30 L28 32 L26 38 L24 32 L18 30 L24 28 Z" fill="#3b7dd8" />
       <circle cx="164" cy="98" r="5" fill="#b4c5d8" />
     </svg>
   );
