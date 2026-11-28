@@ -75,18 +75,24 @@ export default function BookingChatPage() {
 
   // Pesanan tanpa riwayat chat (mis. data lama) → buka percakapan baru.
   // Pesanan dari backend (id UUID) → percakapan tersambung ke server chat.
+  // Dependensi berupa nilai primitif: `provider` adalah objek baru di setiap render.
+  const bookingCode = booking?.code;
+  const bookingId = booking?.id;
+  const bookingService = booking?.service;
+  const providerId = provider?.id;
+  const providerName = provider?.name;
   useEffect(() => {
-    if (!booking || !provider) return;
+    if (!bookingCode || !providerId) return;
     ensureThread({
-      code: booking.code,
-      bookingId: isBackendId(booking.id) ? booking.id : undefined,
-      providerId: provider.id,
-      providerName: provider.name,
+      code: bookingCode,
+      bookingId: isBackendId(bookingId) ? bookingId : undefined,
+      providerId,
+      providerName,
       customerName: user.name,
-      service: booking.service,
+      service: bookingService,
       viewer: 'customer',
     });
-  }, [booking, provider, user.name]);
+  }, [bookingCode, bookingId, bookingService, providerId, providerName, user.name]);
 
   if (remoteOnly) {
     return <RemoteOnlyChat thread={remoteOnly} />;
