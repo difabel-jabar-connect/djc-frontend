@@ -23,8 +23,9 @@ const pinIcon = L.divIcon({
  * Peta titik lokasi pelanggan untuk penyedia (hanya pesanan "di lokasi pelanggan" yang sudah
  * diterima/berjalan; backend mengosongkan koordinat di luar status itu).
  */
-export default function CustomerLocationMap({ lat, lng, address, customer }) {
+export default function CustomerLocationMap({ lat, lng, address, customer, navigationUrl }) {
   const containerRef = useRef(null);
+  const routeHref = navigationUrl || directionsUrl(lat, lng);
 
   useEffect(() => {
     if (!containerRef.current) return undefined;
@@ -49,16 +50,11 @@ export default function CustomerLocationMap({ lat, lng, address, customer }) {
       <div
         ref={containerRef}
         className="clm__map"
-        role="img"
+        role="region"
         aria-label={`Peta lokasi ${customer}${address ? `: ${address}` : ''}`}
       />
       <div className="clm__actions">
-        <a
-          className="dash-btn dash-btn--primary"
-          href={directionsUrl(lat, lng)}
-          target="_blank"
-          rel="noreferrer"
-        >
+        <a className="dash-btn dash-btn--primary" href={routeHref} target="_blank" rel="noreferrer">
           <MapPinIcon size={18} />
           Buka Rute di Google Maps
           <span className="visually-hidden"> (tab baru)</span>

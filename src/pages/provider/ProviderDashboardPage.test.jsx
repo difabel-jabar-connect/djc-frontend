@@ -153,6 +153,20 @@ describe('Dashboard Penyedia', () => {
       },
       {
         ...base,
+        id: '33333333-3333-4333-8333-333333333334',
+        code: 'DJC-20261019-0004',
+        status: 'in_progress',
+        customer: { name: 'Bambang H.', phone: '+6281200000022' },
+        location: {
+          area: 'Bekasi Utara',
+          address: 'Jl. Kenanga No. 8, Bekasi',
+          lat: -6.21,
+          lng: 106.99,
+          navigation_url: 'https://www.google.com/maps/dir/?api=1&destination=-6.21,106.99',
+        },
+      },
+      {
+        ...base,
         id: '44444444-4444-4444-8444-444444444444',
         code: 'DJC-20261019-0003',
         status: 'requested',
@@ -174,7 +188,14 @@ describe('Dashboard Penyedia', () => {
       'https://www.google.com/maps/dir/?api=1&destination=-6.238321,106.975612&travelmode=driving',
     );
     expect(route).toHaveAttribute('target', '_blank');
-    expect(screen.getByRole('img', { name: /peta lokasi ani wijaya/i })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /peta lokasi ani wijaya/i })).toBeInTheDocument();
+
+    // Pesanan dengan navigation_url dari backend (djc-backend#45): pakai tautan dari API.
+    await user.click(ordersTable().getByRole('button', { name: 'Lihat pesanan Bambang H.' }));
+    expect(await screen.findByRole('link', { name: /buka rute di google maps/i })).toHaveAttribute(
+      'href',
+      'https://www.google.com/maps/dir/?api=1&destination=-6.21,106.99',
+    );
 
     // Pesanan yang belum diterima: titik pelanggan masih privat, jadi tidak ada peta/rute.
     await user.click(ordersTable().getByRole('button', { name: 'Lihat pesanan Citra P.' }));

@@ -860,6 +860,7 @@ export default function ProviderDashboardPage() {
                                   lng={order.lng}
                                   address={order.address}
                                   customer={order.customer}
+                                  navigationUrl={order.navigationUrl}
                                 />
                               )}
                           </td>
