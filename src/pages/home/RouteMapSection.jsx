@@ -78,7 +78,7 @@ function RouteIllustration({ highlighted }) {
         <path
           d={ROUTE_PATH}
           fill="none"
-          stroke="#1a9a94"
+          stroke="#3b7dd8"
           strokeWidth="3"
           strokeDasharray="14 12"
           strokeLinecap="round"
@@ -120,7 +120,7 @@ function RouteIllustration({ highlighted }) {
       >
         <path
           d="M28 68 C25 60 4 44 4 26 A24 24 0 1 1 52 26 C52 44 31 60 28 68 Z"
-          fill="#1a9a94"
+          fill="#3b7dd8"
           stroke="#fff"
           strokeWidth="3"
         />
@@ -128,7 +128,7 @@ function RouteIllustration({ highlighted }) {
         <path
           d="m22 26 4.5 4.5 8-8.5"
           fill="none"
-          stroke="#0b6b67"
+          stroke="#1d5a9e"
           strokeWidth="3"
           strokeLinecap="round"
           strokeLinejoin="round"

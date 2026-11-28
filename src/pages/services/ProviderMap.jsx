@@ -67,17 +67,11 @@ function ExpandIcon({ expanded }) {
   );
 }
 
-/** Gelembung kelompok untuk pin yang saling bertumpuk. */
-const clusterIcon = (count) => {
-  const label = `${count} penyedia`;
-  const width = Math.round(label.length * 7.4 + 30);
-  return L.divIcon({
-    className: 'pm-marker pm-marker--cluster',
-    html: `<span class="pm-pin pm-pin--cluster">${label}</span>`,
-    iconSize: [width, 32],
-    iconAnchor: [width / 2, 16],
-  });
-};
+/**
+ * Pin untuk penyedia yang saling bertumpuk: tampil seperti pin harga biasa dengan harga
+ * termurah di kelompok itu, agar tidak lebih menonjol dari pin lain.
+ */
+const clusterIcon = (members) => pinIcon(shortPrice(Math.min(...members.map((p) => p.priceFrom))));
 
 const describe = (provider) =>
   `${provider.name}, ${getCategory(provider.categorySlug)?.label ?? provider.category}, mulai ${formatRupiah(provider.priceFrom)}, ${provider.city}`;
@@ -342,7 +336,7 @@ export default function ProviderMap({
       members.forEach((p) => markersRef.current.get(p.id).remove());
       const bounds = L.latLngBounds(members.map((p) => [p.lat, p.lng]));
       const cluster = L.marker(bounds.getCenter(), {
-        icon: clusterIcon(members.length),
+        icon: clusterIcon(members),
         keyboard: true,
       })
         .on('click', (event) => {
@@ -356,7 +350,7 @@ export default function ProviderMap({
       el?.setAttribute('role', 'button');
       el?.setAttribute(
         'aria-label',
-        `${members.length} penyedia: ${members.map((p) => p.name).join(', ')}. Perbesar peta untuk melihat`,
+        `${members.length} penyedia mulai ${shortPrice(Math.min(...members.map((p) => p.priceFrom)))}: ${members.map((p) => p.name).join(', ')}. Perbesar peta untuk melihat`,
       );
       clustersRef.current.push(cluster);
     });

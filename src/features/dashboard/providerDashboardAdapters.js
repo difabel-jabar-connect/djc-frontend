@@ -1,6 +1,6 @@
 import { addDays, startOfDay, toISODate } from '@/features/booking/schedule';
 
-const AVATAR_COLORS = ['#0b3c6e', '#0b6b67', '#26324a', '#3d5a80', '#1e5b70', '#5c4b7d'];
+const AVATAR_COLORS = ['#0b3c6e', '#1d5a9e', '#26324a', '#3d5a80', '#2f5d8c', '#5c4b7d'];
 
 export function initialsOf(name = '') {
   const words = String(name).trim().split(/\s+/).filter(Boolean);

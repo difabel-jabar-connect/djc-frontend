@@ -111,7 +111,7 @@ describe('Halaman Pesanan Saya', () => {
         ...base,
         code: 'BK-0021',
         providerId: '6f1c2a9e-1111-4c2b-9d3e-000000000001',
-        provider: { name: 'Asep Gunawan', initials: 'AG', avatarColor: '#1a9a94', city: 'Bandung' },
+        provider: { name: 'Asep Gunawan', initials: 'AG', avatarColor: '#3b7dd8', city: 'Bandung' },
       },
       { ...base, code: 'BK-0020', providerId: '6f1c2a9e-1111-4c2b-9d3e-000000000002' },
     ];

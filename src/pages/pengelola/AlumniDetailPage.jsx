@@ -109,16 +109,16 @@ function LocationMap({ name, city }) {
         cx="240"
         cy="96"
         r="70"
-        fill="#1a9a94"
+        fill="#3b7dd8"
         fillOpacity="0.1"
-        stroke="#0b6b67"
+        stroke="#1d5a9e"
         strokeWidth="2"
         strokeDasharray="7 6"
       />
       <g transform="translate(240 104)">
         <path
           d="M0 0 C-3 -9 -16 -18 -16 -32 A16 16 0 1 1 16 -32 C16 -18 3 -9 0 0 Z"
-          fill="#1a9a94"
+          fill="#3b7dd8"
           stroke="#fff"
           strokeWidth="3"
         />

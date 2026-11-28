@@ -275,7 +275,7 @@
   border-color: var(--color-accent-strong);
   box-shadow:
     0 0 0 2px var(--color-accent-strong),
-    0 0 0 6px rgb(20 163 163 / 20%);
+    0 0 0 6px rgb(59 125 216 / 20%);
 }
 
 .auth-input--invalid {

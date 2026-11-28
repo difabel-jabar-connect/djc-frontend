@@ -55,7 +55,7 @@ function MailCheckArt() {
         strokeWidth="3"
         strokeLinejoin="round"
       />
-      <circle cx="128" cy="34" r="20" fill="#1a9a94" stroke="#fff" strokeWidth="4" />
+      <circle cx="128" cy="34" r="20" fill="#3b7dd8" stroke="#fff" strokeWidth="4" />
       <path
         d="m119 34.5 6.5 6.5 11.5-12.5"
         fill="none"
@@ -64,7 +64,7 @@ function MailCheckArt() {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <path d="M22 22 L24 28 L30 30 L24 32 L22 38 L20 32 L14 30 L20 28 Z" fill="#1a9a94" />
+      <path d="M22 22 L24 28 L30 30 L24 32 L22 38 L20 32 L14 30 L20 28 Z" fill="#3b7dd8" />
     </svg>
   );
 }

@@ -75,7 +75,7 @@ export default function DistributionMapCard({ stats = SAMPLE_CITY_STATS }) {
                   const big = item.count === maxCount;
                   return (
                     <g key={item.city} transform={`translate(${x} ${y})`}>
-                      <circle r={big ? 40 : 34} fill="#1a9a94" opacity="0.25" />
+                      <circle r={big ? 40 : 34} fill="#3b7dd8" opacity="0.25" />
                       <circle r={big ? 30 : 25} fill="#0b3c6e" stroke="#fff" strokeWidth="4" />
                       <text y="9">{item.count}</text>
                     </g>

@@ -34,7 +34,7 @@ export default function CategoriesPage({
     category && {
       name: category.name,
       initials: <CategoryIcon icon={category.icon} size={20} />,
-      color: '#0b6b67',
+      color: '#1d5a9e',
       meta: `${category.services} layanan · ${category.active ? 'Aktif' : 'Nonaktif'}`,
     };
 

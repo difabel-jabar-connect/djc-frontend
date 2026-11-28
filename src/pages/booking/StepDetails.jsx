@@ -60,14 +60,14 @@ function AreaMap({ providerName, address, radiusKm }) {
           cx={center.x}
           cy={center.y}
           r={radius}
-          fill="#1a9a94"
+          fill="#3b7dd8"
           fillOpacity="0.1"
-          stroke="#0b6b67"
+          stroke="#1d5a9e"
           strokeWidth="2.5"
           strokeDasharray="7 7"
         />
-        <circle cx={center.x} cy={center.y} r="9" fill="#1a9a94" stroke="#fff" strokeWidth="3" />
-        <rect x="177" y="88" width="114" height="24" rx="8" fill="#fff" stroke="#9fd2cd" />
+        <circle cx={center.x} cy={center.y} r="9" fill="#3b7dd8" stroke="#fff" strokeWidth="3" />
+        <rect x="177" y="88" width="114" height="24" rx="8" fill="#fff" stroke="#a9c3e4" />
         <text
           x="234"
           y="105"
@@ -75,7 +75,7 @@ function AreaMap({ providerName, address, radiusKm }) {
           fontFamily="Atkinson Hyperlegible Next, system-ui, sans-serif"
           fontSize="13"
           fontWeight="700"
-          fill="#0b6b67"
+          fill="#1d5a9e"
         >
           {providerName} (Penyedia)
         </text>
@@ -108,7 +108,7 @@ function AreaMap({ providerName, address, radiusKm }) {
         </span>
         <span>
           <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="6" fill="#1a9a94" />
+            <circle cx="12" cy="12" r="6" fill="#3b7dd8" />
           </svg>
           Penyedia
         </span>
@@ -119,7 +119,7 @@ function AreaMap({ providerName, address, radiusKm }) {
               cy="12"
               r="9"
               fill="none"
-              stroke="#0b6b67"
+              stroke="#1d5a9e"
               strokeWidth="2"
               strokeDasharray="3 3"
             />

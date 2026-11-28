@@ -23,7 +23,7 @@ export function sampleOrders(today = startOfDay(new Date())) {
       id: 'o1',
       customer: 'Siti Nurjanah',
       initials: 'SN',
-      color: '#0b6b67',
+      color: '#1d5a9e',
       city: 'Depok',
       service: 'Servis TV',
       dayOffset: 0,
