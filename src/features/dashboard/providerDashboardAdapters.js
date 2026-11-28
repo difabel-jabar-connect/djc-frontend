@@ -116,6 +116,14 @@ export function fromApiProviderBooking(row) {
     hours,
     serviceMode: row.service_mode ?? 'at_customer',
     address,
+    // Titik pelanggan & tautan navigasi: backend hanya mengisinya saat pesanan diterima/berjalan (BE-07, PR #45).
+    lat: Number.isFinite(row.location?.lat) ? row.location.lat : null,
+    lng: Number.isFinite(row.location?.lng) ? row.location.lng : null,
+    navigationUrl:
+      typeof row.location?.navigation_url === 'string' &&
+      row.location.navigation_url.startsWith('https://')
+        ? row.location.navigation_url
+        : null,
     note: row.customer_note || '',
     pricingType,
     unitPrice: Number(row.unit_price_snapshot ?? 0),

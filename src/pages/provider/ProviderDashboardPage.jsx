@@ -59,6 +59,7 @@ import { apiErrorMessage } from '@/lib/api/client';
 import { formatRating, formatRupiah } from '@/lib/format';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { buildProviderPath } from '@/routes/paths';
+import CustomerLocationMap from './CustomerLocationMap';
 import { ProviderCompleteModal, ProviderReasonModal } from './ProviderOrderModals';
 import ProviderProfileSchedulePanel from './ProviderProfileSchedulePanel';
 import ProviderServicesPanel from './ProviderServicesPanel';
@@ -850,6 +851,18 @@ export default function ProviderDashboardPage() {
                                 </dd>
                               </div>
                             </dl>
+                            {open &&
+                              order.serviceMode === 'at_customer' &&
+                              order.lat != null &&
+                              order.lng != null && (
+                                <CustomerLocationMap
+                                  lat={order.lat}
+                                  lng={order.lng}
+                                  address={order.address}
+                                  customer={order.customer}
+                                  navigationUrl={order.navigationUrl}
+                                />
+                              )}
                           </td>
                         </tr>
                       </Fragment>
