@@ -121,6 +121,66 @@ describe('Dashboard Penyedia', () => {
     expect(completeCall.body).toEqual({ final_total: 85000 });
   });
 
+  it('menampilkan peta & tautan rute ke titik pelanggan hanya untuk pesanan yang sudah diterima', async () => {
+    const base = {
+      service: { id: 'svc-1', title: 'Servis Kipas Angin' },
+      provider: { id: 'prov-1', display_name: 'Deni Setiawan', city: 'Kota Bekasi' },
+      scheduled_date: '2026-10-19',
+      start_time: '10:00',
+      service_mode: 'at_customer',
+      customer_note: '',
+      pricing_type_snapshot: 'fixed',
+      unit_price_snapshot: 50000,
+      quantity: 1,
+      estimated_total: 50000,
+      actual_quantity: null,
+      final_total: null,
+      created_at: '2026-10-19T01:00:00.000Z',
+    };
+    fakeApi.bookings = [
+      {
+        ...base,
+        id: '33333333-3333-4333-8333-333333333333',
+        code: 'DJC-20261019-0002',
+        status: 'accepted',
+        customer: { name: 'Ani Wijaya', phone: '+6281200000011' },
+        location: {
+          area: 'Bekasi Selatan',
+          address: 'Jl. Melati No. 5, Bekasi',
+          lat: -6.238321,
+          lng: 106.975612,
+        },
+      },
+      {
+        ...base,
+        id: '44444444-4444-4444-8444-444444444444',
+        code: 'DJC-20261019-0003',
+        status: 'requested',
+        customer: { name: 'Citra P.', phone: null },
+        location: { area: 'Bekasi Timur', address: null, lat: null, lng: null },
+      },
+    ];
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+
+    const user = userEvent.setup();
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+
+    await user.click(
+      await ordersTable().findByRole('button', { name: 'Lihat pesanan Ani Wijaya' }),
+    );
+    const route = await screen.findByRole('link', { name: /buka rute di google maps/i });
+    expect(route).toHaveAttribute(
+      'href',
+      'https://www.google.com/maps/dir/?api=1&destination=-6.238321,106.975612&travelmode=driving',
+    );
+    expect(route).toHaveAttribute('target', '_blank');
+    expect(screen.getByRole('img', { name: /peta lokasi ani wijaya/i })).toBeInTheDocument();
+
+    // Pesanan yang belum diterima: titik pelanggan masih privat, jadi tidak ada peta/rute.
+    await user.click(ordersTable().getByRole('button', { name: 'Lihat pesanan Citra P.' }));
+    expect(screen.queryByRole('link', { name: /buka rute di google maps/i })).toBeNull();
+  });
+
   it('menolak pesanan dengan alasan minimal 10 karakter ke API backend', async () => {
     fakeApi.bookings = [
       {
