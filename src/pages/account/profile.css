@@ -2,7 +2,7 @@
  * Identitas di kolom kiri, alamat tersimpan sebagai area kerja utama di kanan.
  * Panel putih persegi tanpa bayangan di atas dasar batu (MASTER.md §2, §4).
  */
-.profile-layout {
+.account-profile-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
@@ -10,7 +10,7 @@
 }
 
 @media (min-width: 960px) {
-  .profile-layout {
+  .account-profile-layout {
     grid-template-columns: 320px minmax(0, 1fr);
   }
 
@@ -20,7 +20,7 @@
   }
 }
 
-.profile-main {
+.account-profile-main {
   display: grid;
   gap: var(--space-4);
   min-width: 0;

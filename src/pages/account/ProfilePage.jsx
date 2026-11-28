@@ -190,9 +190,9 @@ export default function ProfilePage() {
           <p>Data diri, alamat, dan kata sandi yang dipakai saat Anda memesan layanan.</p>
         </header>
 
-        <div className="profile-layout">
+        <div className="account-profile-layout">
           <IdentityPanel user={user} />
-          <div className="profile-main">
+          <div className="account-profile-main">
             <AddressesPanel user={user} />
             <PersonalPanel user={user} />
             <SecurityPanel user={user} />
