@@ -195,7 +195,12 @@ function commit(update) {
 
 /** Perubahan percakapan backend: cukup di memori, tidak disimpan/disiarkan antartab. */
 function commitRemote(update) {
-  cache = update(getState());
+  const state = getState();
+  const next = update(state);
+  // Tanpa perubahan → jangan beri tahu pelanggan; render ulang yang memanggil upsert lagi
+  // akan berputar tanpa henti ("Maximum update depth exceeded").
+  if (next === state) return;
+  cache = next;
   notify();
 }
 
@@ -243,6 +248,10 @@ export function upsertRemoteThread({ code, bookingId, ...meta }) {
   const defined = Object.fromEntries(Object.entries(meta).filter(([, v]) => v !== undefined));
   commitRemote((state) => {
     const current = state.threads[code];
+    const unchanged =
+      current?.bookingId === bookingId &&
+      Object.entries(defined).every(([key, value]) => Object.is(current[key], value));
+    if (unchanged) return state;
     const base = current?.bookingId
       ? current
       : { code, bookingId, messages: [], read: {}, loaded: false };

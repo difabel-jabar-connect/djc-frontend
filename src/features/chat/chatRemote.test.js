@@ -12,6 +12,7 @@ import {
   unreadCount,
   upsertRemoteThread,
   clearRemoteThreads,
+  subscribe,
 } from './chatStore';
 
 const BOOKING = '0b8f9a3e-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
@@ -118,5 +119,20 @@ describe('chatStore: percakapan backend', () => {
     expect(getThread('DJC-BBB222')).toBeNull();
     // Percakapan demo tetap ada.
     expect(getThread('BK-0011')).not.toBeNull();
+  });
+
+  it('upsert dengan data yang sama tidak memicu render ulang (cegah loop tanpa henti)', () => {
+    const meta = { code: 'DJC-CCC333', bookingId: BOOKING, viewer: 'customer', service: 'Jahit' };
+    upsertRemoteThread(meta);
+    const listener = vi.fn();
+    const unsubscribe = subscribe(listener);
+    const before = getThread('DJC-CCC333');
+    upsertRemoteThread({ ...meta });
+    expect(listener).not.toHaveBeenCalled();
+    expect(getThread('DJC-CCC333')).toBe(before);
+    upsertRemoteThread({ ...meta, service: 'Kuliner' });
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(getThread('DJC-CCC333').service).toBe('Kuliner');
+    unsubscribe();
   });
 });
