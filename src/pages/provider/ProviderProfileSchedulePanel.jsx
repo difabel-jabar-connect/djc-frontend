@@ -171,8 +171,11 @@ export default function ProviderProfileSchedulePanel({
     }
   };
 
+  const nikLocked = profile?.verification_status === 'verified';
+
   const handleNikSubmit = async (event) => {
     event.preventDefault();
+    if (nikLocked) return;
     const cleaned = nik.trim();
     if (!/^\d{16}$/.test(cleaned)) {
       setNikError('NIK harus terdiri dari 16 digit angka.');
@@ -537,13 +540,15 @@ export default function ProviderProfileSchedulePanel({
               maxLength={16}
               placeholder="Contoh: 3275011205950001"
               value={nik}
-              disabled={nikBusy}
+              disabled={nikBusy || nikLocked}
               onChange={(event) => setNik(event.target.value.replace(/\D/g, '').slice(0, 16))}
             />
             <p className="field-hint">
-              {profile?.has_nik
-                ? `NIK sudah tersimpan${profile.nik_masked ? ` (${profile.nik_masked})` : ''}. Isi lagi hanya jika ingin mengganti NIK.`
-                : 'Wajib diisi agar admin dapat memverifikasi akun Anda. Disimpan terenkripsi dan tidak tampil di profil publik.'}
+              {nikLocked
+                ? `NIK sudah terverifikasi${profile?.nik_masked ? ` (${profile.nik_masked})` : ''} dan tidak dapat diubah.`
+                : profile?.has_nik
+                  ? `NIK sudah tersimpan${profile.nik_masked ? ` (${profile.nik_masked})` : ''}. Isi lagi hanya jika ingin mengganti NIK.`
+                  : 'Wajib diisi agar admin dapat memverifikasi akun Anda. Disimpan terenkripsi dan tidak tampil di profil publik.'}
             </p>
           </div>
 
@@ -559,7 +564,11 @@ export default function ProviderProfileSchedulePanel({
           )}
 
           <div>
-            <button type="submit" className="dash-btn dash-btn--outline" disabled={nikBusy}>
+            <button
+              type="submit"
+              className="dash-btn dash-btn--outline"
+              disabled={nikBusy || nikLocked}
+            >
               {nikBusy ? 'Menyimpan NIK...' : profile?.has_nik ? 'Perbarui NIK' : 'Simpan NIK'}
             </button>
           </div>

@@ -303,6 +303,7 @@ describe('Dashboard Penyedia', () => {
   });
 
   it('memvalidasi dan mengirim NIK 16 digit ke PUT /provider/nik', async () => {
+    fakeApi.provider.profile.verification_status = 'pending';
     vi.stubGlobal('fetch', vi.fn(fakeFetch));
     const user = userEvent.setup();
     renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
@@ -324,6 +325,20 @@ describe('Dashboard Penyedia', () => {
     ).toBeVisible();
     const putNik = fakeApi.calls.find((c) => c.method === 'PUT' && c.path === '/provider/nik');
     expect(putNik.body).toEqual({ nik: '3275011205950001' });
+  });
+
+  it('mengunci input NIK jika akun penyedia sudah berstatus verified', async () => {
+    fakeApi.provider.profile.verification_status = 'verified';
+    fakeApi.provider.profile.has_nik = true;
+    fakeApi.provider.profile.nik_masked = '3275••••••••0001';
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+    await screen.findByText('Servis Kipas Angin');
+
+    const profileSection = within(screen.getByRole('region', { name: /profil penyedia/i }));
+    expect(profileSection.getByLabelText(/nik \(16 digit angka/i)).toBeDisabled();
+    expect(profileSection.getByRole('button', { name: /perbarui nik/i })).toBeDisabled();
+    expect(profileSection.getByText(/3275••••••••0001.*tidak dapat diubah/i)).toBeVisible();
   });
 
   it('tautan Lengkapi mengarah ke bagian masing-masing serta mendukung upload foto & portofolio', async () => {

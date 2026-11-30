@@ -671,17 +671,30 @@ export async function fakeFetch(input, init = {}) {
     }
   }
   if (path === '/provider/nik' && method === 'PUT') {
+    if (fakeApi.provider.profile.verification_status === 'verified') {
+      return json(
+        {
+          error: {
+            code: 'CONFLICT',
+            message: 'NIK untuk akun yang sudah terverifikasi tidak dapat diubah.',
+          },
+        },
+        409,
+      );
+    }
     const nik = String(body?.nik ?? '');
+    const nikMasked = `${nik.slice(0, 4)}••••••••${nik.slice(-4)}`;
     const now = '2026-11-30T05:50:00.000Z';
     fakeApi.provider.profile = {
       ...fakeApi.provider.profile,
       has_nik: true,
+      nik_masked: nikMasked,
       nik_submitted_at: now,
     };
     return json({
       data: {
         has_nik: true,
-        nik_masked: `${nik.slice(0, 4)}••••••••${nik.slice(-4)}`,
+        nik_masked: nikMasked,
         nik_submitted_at: now,
       },
     });
