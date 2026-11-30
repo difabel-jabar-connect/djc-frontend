@@ -310,6 +310,11 @@ p.selection-note {
   background: var(--color-paper);
 }
 
+.address-options[aria-invalid='true'] .address-option:has(input:checked),
+.address-options[aria-invalid='true']:not(:has(input:checked)) .address-option {
+  border-color: var(--color-danger);
+}
+
 .address-option:has(input:focus-visible) {
   box-shadow:
     0 0 0 2px #ffffff,

@@ -258,23 +258,28 @@ export default function StepDetails({ profile, user, draft, update, errors }) {
           )}
         </div>
         {addresses.length === 0 && addressStatus === 'loading' ? (
-          <p className="field-hint" role="status">
+          <p id="booking-address" tabIndex={-1} className="field-hint" role="status">
             <SpinnerIcon size={16} className="spin" />
             Memuat alamat tersimpan…
           </p>
         ) : addresses.length > 0 ? (
-          <fieldset
-            className="address-fieldset"
-            aria-describedby={addressError ? 'booking-address-error' : undefined}
-          >
-            <legend className="field-label">
+          <fieldset className="address-fieldset">
+            <legend id="booking-address-legend" className="field-label">
               Pilih alamat{' '}
               <span className="field-required" aria-hidden="true">
                 *
               </span>
               <span className="visually-hidden">(wajib)</span>
             </legend>
-            <div className="address-options" id="booking-address" tabIndex={-1}>
+            <div
+              className="address-options"
+              id="booking-address"
+              role="radiogroup"
+              aria-labelledby="booking-address-legend"
+              aria-describedby={addressError ? 'booking-address-error' : undefined}
+              aria-invalid={Boolean(addressError)}
+              tabIndex={-1}
+            >
               {addresses.map((address) => {
                 const Icon = iconOf(address);
                 const checked = draft.addressId === address.id;
@@ -296,7 +301,10 @@ export default function StepDetails({ profile, user, draft, update, errors }) {
                       </span>
                       <span className="address-option__text">{addressLine(address)}</span>
                       {needsPin && !hasPin(address) && (
-                        <span className="address-option__nopin">Belum ada titik peta</span>
+                        <span className="address-option__nopin">
+                          <span className="visually-hidden">. </span>
+                          Belum ada titik peta
+                        </span>
                       )}
                       {checked && (
                         <span className="address-option__chosen">
@@ -350,7 +358,7 @@ export default function StepDetails({ profile, user, draft, update, errors }) {
         )}
         <AddressDialog
           open={adding}
-          initialCenter={saved ?? providerPoint}
+          initialCenter={hasPin(saved) ? saved : hasPin(providerPoint) ? providerPoint : undefined}
           onSave={saveAddress}
           onClose={() => setAdding(false)}
         />

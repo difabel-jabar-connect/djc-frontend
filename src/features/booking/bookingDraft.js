@@ -115,7 +115,13 @@ export function clearDraft(providerId) {
 }
 
 /** Alamat punya titik peta (pin) yang valid? Wajib untuk layanan di lokasi pelanggan (backend B1). */
-export const hasPin = (address) => Number.isFinite(address?.lat) && Number.isFinite(address?.lng);
+export const hasPin = (address) =>
+  Number.isFinite(address?.lat) &&
+  address.lat >= -90 &&
+  address.lat <= 90 &&
+  Number.isFinite(address?.lng) &&
+  address.lng >= -180 &&
+  address.lng <= 180;
 
 /** Alamat terpilih sebagai objek tampilan, atau null bila belum dipilih. */
 export function selectedAddress(draft, user) {
@@ -169,8 +175,9 @@ export function validateStep(step, { draft, profile, user, today, now }) {
     if (!address) {
       errors['booking-address'] = 'Pilih atau tambahkan alamat lokasi layanan.';
     } else if (serviceModeOf(pkg) === 'at_customer' && !hasPin(address)) {
+      const label = address.label?.trim();
       errors['booking-address'] =
-        `Alamat "${address.label}" belum memiliki titik lokasi di peta. Tambahkan alamat dengan titik peta, atau atur titiknya di Profil Saya.`;
+        `${label ? `Alamat "${label}"` : 'Alamat terpilih'} belum memiliki titik lokasi di peta. Tambahkan alamat dengan titik peta, atau atur titiknya di Profil Saya.`;
     }
   }
   if (step === 4) {
@@ -227,7 +234,7 @@ export function draftToApiPayload({ draft, profile, user }) {
       ? {
           location_area: areaOf(address, user),
           location_address: (address?.text ?? '').slice(0, 500),
-          // Titik peta dari pop-up Tambah Alamat (drop pin), bila ada.
+          // Titik peta dari pop-up Tambah Alamat (drop pin); wajib untuk at_customer (divalidasi di langkah 3).
           ...(hasPin(address) ? { location_lat: address.lat, location_lng: address.lng } : {}),
         }
       : {}),

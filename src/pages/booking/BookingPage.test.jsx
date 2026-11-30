@@ -316,7 +316,7 @@ describe('Pesan Layanan', () => {
     );
   });
 
-  it('alamat tanpa titik peta menahan pesanan di langkah Detail Pesanan', async () => {
+  it('alamat tanpa titik peta menahan pesanan di langkah Detail Pesanan hingga alamat bertitik peta dipilih', async () => {
     fakeApi.account.addresses = [
       {
         id: 'rumah',
@@ -341,13 +341,18 @@ describe('Pesan Layanan', () => {
     await next(user);
     expect(screen.getByRole('alert')).toHaveTextContent('belum memiliki titik lokasi di peta');
     expect(screen.getByRole('heading', { level: 2, name: /detail pesanan/i })).toBeVisible();
-    expect(screen.getByRole('group', { name: /pilih alamat/i })).toHaveAccessibleDescription(
-      /belum memiliki titik lokasi di peta/i,
-    );
+    const addressGroup = screen.getByRole('radiogroup', { name: /pilih alamat/i });
+    expect(addressGroup).toHaveAttribute('aria-invalid', 'true');
+    expect(addressGroup).toHaveAccessibleDescription(/belum memiliki titik lokasi di peta/i);
     expect(bookingRequests()).toHaveLength(0);
+
+    // Tambah alamat baru bertitik peta → error hilang & bisa lanjut ke langkah 4.
+    await addAddress(user, 'Jl. Dago Baru No. 9, Bandung');
+    await next(user);
+    expect(await screen.findByRole('region', { name: 'Ringkasan pesanan' })).toBeVisible();
   });
 
-  it('error backend titik lokasi mengarah ke langkah Detail Pesanan', async () => {
+  it('error backend titik lokasi (lat/lng) mengarah ke Detail Pesanan dengan pesan tetap tampil', async () => {
     const user = userEvent.setup();
     fakeApi.bookingResponse = [
       {
@@ -357,6 +362,10 @@ describe('Pesan Layanan', () => {
           details: [
             {
               field: 'location_lat',
+              message: 'Pilih titik lokasi di peta (pin) untuk layanan di lokasi customer.',
+            },
+            {
+              field: 'location_lng',
               message: 'Pilih titik lokasi di peta (pin) untuk layanan di lokasi customer.',
             },
           ],
@@ -373,6 +382,52 @@ describe('Pesan Layanan', () => {
     await user.click(within(alert).getByRole('button', { name: 'Ubah detail pesanan' }));
     expect(await screen.findByRole('heading', { level: 2, name: /detail pesanan/i })).toBeVisible();
     expect(new URLSearchParams(router.state.location.search).get('langkah')).toBe('3');
+    const addressGroup = screen.getByRole('radiogroup', { name: /pilih alamat/i });
+    expect(addressGroup).toHaveAttribute('aria-invalid', 'true');
+    expect(addressGroup).toHaveAccessibleDescription(/pilih titik lokasi di peta/i);
+  });
+
+  it('layanan di tempat penyedia (at_provider) tetap bisa lanjut tanpa titik peta', async () => {
+    fakeApi.account.addresses = [
+      {
+        id: 'rumah',
+        label: 'Rumah',
+        address: 'Jl. Cigadung Raya No. 12, Bandung',
+        detail: null,
+        area: 'Bandung',
+        lat: null,
+        lng: null,
+        is_primary: true,
+      },
+    ];
+    const baseFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', async (input, init) => {
+      const response = await baseFetch(input, init);
+      const url = typeof input === 'string' ? input : input.url;
+      if (url.includes('/providers/rizki-maulana')) {
+        const payload = await response.json();
+        payload.data.services = payload.data.services.map((service) => ({
+          ...service,
+          service_mode: 'at_provider',
+        }));
+        return new Response(JSON.stringify(payload), {
+          status: response.status,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return response;
+    });
+    const user = userEvent.setup();
+    renderAt('/pesan/rizki-maulana?tanggal=2026-10-21', customer);
+    await loaded();
+    await next(user);
+    await user.click(await screen.findByRole('button', { name: '10.00 WIB' }));
+    await next(user);
+    await screen.findByRole('heading', { level: 2, name: /detail pesanan/i });
+    expect(screen.queryByText('Belum ada titik peta')).not.toBeInTheDocument();
+
+    await next(user);
+    expect(await screen.findByRole('region', { name: 'Ringkasan pesanan' })).toBeVisible();
   });
 
   it('error validasi dari backend ditampilkan beserta tombol menuju langkah terkait', async () => {

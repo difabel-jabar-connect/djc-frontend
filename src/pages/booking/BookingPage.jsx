@@ -118,18 +118,38 @@ const FIELD_STEP = {
   customer_note: 3,
 };
 const STEP_LABEL = { 1: 'Ubah layanan', 2: 'Ubah jadwal', 3: 'Ubah detail pesanan' };
+/** Field error backend (B1) → id elemen isian pada langkah terkait. */
+const FIELD_TARGET = {
+  service_id: 'booking-package',
+  service_mode: 'booking-package',
+  scheduled_date: 'booking-date',
+  start_time: 'booking-time',
+  quantity: 'booking-time',
+  location_area: 'booking-address',
+  location_address: 'booking-address',
+  location_lat: 'booking-address',
+  location_lng: 'booking-address',
+};
 
 /** Pesan gagal kirim dari respons backend: pesan utama + pesan per isian (bila ada). */
 function submitErrorOf(error) {
   if (error?.code === 'ERR_NET_FAIL') {
-    return { message: error.message, fields: [], step: null };
+    return { message: error.message, fields: [], step: null, fieldErrors: null };
   }
-  const fields = Array.isArray(error?.details) ? error.details.filter((item) => item?.message) : [];
-  const step = fields.map((item) => FIELD_STEP[item.field]).find(Boolean) ?? null;
+  const raw = Array.isArray(error?.details) ? error.details.filter((item) => item?.message) : [];
+  const step = raw.map((item) => FIELD_STEP[item.field]).find(Boolean) ?? null;
+  const stepErrors = {};
+  for (const item of raw) {
+    const target = FIELD_TARGET[item.field];
+    if (target && FIELD_STEP[item.field] === step && !stepErrors[target]) {
+      stepErrors[target] = item.message;
+    }
+  }
   return {
     message: error?.message || 'Pesanan belum berhasil dikirim. Coba lagi.',
-    fields: fields.map((item) => item.message),
+    fields: raw.map((item) => ({ field: item.field ?? null, message: item.message })),
     step,
+    fieldErrors: step && Object.keys(stepErrors).length ? { step, errors: stepErrors } : null,
   };
 }
 
@@ -174,6 +194,7 @@ function BookingFlow({ profile, user }) {
   const [createdCode, setCreatedCode] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
+  const [serverErrors, setServerErrors] = useState(null);
   // Metode pembayaran yang layarnya (dummy) sedang terbuka, atau null.
   const [paying, setPaying] = useState(null);
   const errorRef = useRef(null);
@@ -206,20 +227,26 @@ function BookingFlow({ profile, user }) {
   const hours = effectiveDuration(draft, pkg, slots);
   const total = calculateServiceFee(pkg, hours);
   const address = selectedAddress(draft, user);
-  const errors = attempted === step ? validateStep(step, context) : {};
+  const clientErrors = attempted === step ? validateStep(step, context) : {};
+  const stepServerErrors = serverErrors?.step === step ? serverErrors.errors : {};
+  const errors = { ...stepServerErrors, ...clientErrors };
   const paymentReference = `DJC-PAY-${seededDigits(`${profile.id}:${draft.date}:${draft.start}:${draft.paymentMethod}`, 8)}`;
 
-  const update = (patch) =>
+  const update = (patch) => {
     setDraft((current) => {
       const changes = typeof patch === 'function' ? patch(current) : patch;
       const next = { ...current, ...changes };
       if (changes.date instanceof Date) next.date = toISODate(changes.date);
       return next;
     });
+    if (serverErrors) setServerErrors(null);
+  };
 
   // Alamat tersimpan dimuat dari backend setelah draf dibuat: pilih alamat utama bila draf
   // belum punya alamat yang masih ada.
   const addressBook = useAddressBook(user);
+  const loadingAddresses =
+    step === 3 && addressBook.status === 'loading' && addressBook.addresses.length === 0;
   useEffect(() => {
     if (addressBook.status !== 'ready' || !user) return;
     setDraft((current) => {
@@ -229,9 +256,10 @@ function BookingFlow({ profile, user }) {
     });
   }, [addressBook.status, addressBook.addresses, user]);
 
-  const goTo = (target) => {
+  const goTo = (target, { keepServerErrors = false } = {}) => {
     setAttempted(null);
     setSubmitError(null);
+    if (!keepServerErrors) setServerErrors(null);
     setSearchParams((current) => {
       const params = new URLSearchParams(current);
       params.set('langkah', String(target));
@@ -241,7 +269,7 @@ function BookingFlow({ profile, user }) {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting || loadingAddresses) return;
     if (Object.keys(validateStep(step, context)).length) {
       setAttempted(step);
       // Tunggu ringkasan error dirender, lalu fokuskan agar dibacakan pembaca layar.
@@ -271,6 +299,7 @@ function BookingFlow({ profile, user }) {
     if (submitting) return;
     setSubmitting(true);
     setSubmitError(null);
+    setServerErrors(null);
     let created;
     try {
       created = await createBookingRequest(draftToApiPayload(context));
@@ -285,7 +314,9 @@ function BookingFlow({ profile, user }) {
         navigate(PATHS.login, { state: { from: resume } });
         return;
       }
-      setSubmitError(submitErrorOf(error));
+      const parsed = submitErrorOf(error);
+      setSubmitError(parsed);
+      setServerErrors(parsed.fieldErrors);
       requestAnimationFrame(() => submitErrorRef.current?.focus());
       return;
     }
@@ -372,8 +403,8 @@ function BookingFlow({ profile, user }) {
               <p>{submitError.message}</p>
               {submitError.fields.length > 0 && (
                 <ul>
-                  {submitError.fields.map((message) => (
-                    <li key={message}>{message}</li>
+                  {submitError.fields.map((item, index) => (
+                    <li key={`${item.field ?? 'field'}-${index}`}>{item.message}</li>
                   ))}
                 </ul>
               )}
@@ -381,7 +412,7 @@ function BookingFlow({ profile, user }) {
                 <button
                   type="button"
                   className="btn btn--outline"
-                  onClick={() => goTo(submitError.step)}
+                  onClick={() => goTo(submitError.step, { keepServerErrors: true })}
                 >
                   {STEP_LABEL[submitError.step]}
                 </button>
@@ -425,6 +456,16 @@ function BookingFlow({ profile, user }) {
                   >
                     <WalletIcon />
                     Lanjut ke Pembayaran
+                    <ArrowRightIcon />
+                  </button>
+                ) : loadingAddresses ? (
+                  <button
+                    type="submit"
+                    className="btn btn--primary step-nav__next"
+                    disabled
+                    aria-busy="true"
+                  >
+                    Lanjut
                     <ArrowRightIcon />
                   </button>
                 ) : undefined
