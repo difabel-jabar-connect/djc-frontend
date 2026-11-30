@@ -118,6 +118,57 @@ describe('Halaman Daftar', () => {
     ).toBeVisible();
     expect(screen.queryByText(/menunggu verifikasi pengelola/i)).not.toBeInTheDocument();
   });
+
+  it('menolak nama 1 huruf dan menampilkan rincian error validasi backend (400)', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse(
+        {
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Input tidak valid.',
+            details: [{ field: 'phone', message: 'Format nomor HP tidak sesuai.' }],
+          },
+        },
+        400,
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    renderAt('/register');
+
+    await user.type(screen.getByLabelText(/nama lengkap/i), 'A');
+    await user.click(screen.getByRole('button', { name: 'Daftar' }));
+    expect(screen.getByText('Nama lengkap minimal 2 karakter.')).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText(/nama lengkap/i), 'hmad');
+    await user.type(screen.getByLabelText(/^email/i), 'ahmad@gmail.com');
+    await user.type(screen.getByLabelText(/nomor hp/i), '081234567890');
+    await user.type(screen.getByLabelText(/^kata sandi/i), 'Rahasia123!');
+    await user.type(screen.getByLabelText(/^konfirmasi kata sandi/i), 'Rahasia123!');
+    await user.click(screen.getByRole('checkbox', { name: /saya menyetujui/i }));
+    await user.click(screen.getByRole('button', { name: 'Daftar' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/format nomor hp tidak sesuai/i);
+  });
+
+  it('meneruskan redirect pemesanan (state.from) sampai tombol Masuk di halaman berhasil', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ data: { id: 9 } }, 201)));
+    const user = userEvent.setup();
+    const { router } = renderAt({
+      pathname: '/register',
+      state: { from: '/pesan/deni-setiawan' },
+    });
+
+    expect(screen.getByText(/pemesanan dilanjutkan ke detail pesanan/i)).toBeInTheDocument();
+    await fillCommon(user);
+    await user.click(screen.getByRole('button', { name: 'Daftar' }));
+
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/register/berhasil'));
+    await user.click(await screen.findByRole('link', { name: /masuk sekarang/i }));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+    expect(router.state.location.state).toEqual({ from: '/pesan/deni-setiawan' });
+  });
 });
 
 describe('Halaman Pendaftaran Berhasil', () => {

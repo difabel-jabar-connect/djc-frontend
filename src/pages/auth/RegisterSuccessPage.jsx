@@ -52,15 +52,13 @@ function MailSentArt() {
 }
 
 /**
- * Pendaftaran Berhasil. Email & peran diterima dari halaman Daftar lewat state navigasi
+ * Pendaftaran Berhasil. Email diterima dari halaman Daftar lewat state navigasi
  * (tidak lewat URL agar email tidak tersimpan di riwayat).
  */
 export default function RegisterSuccessPage() {
   useDocumentTitle('Pendaftaran Berhasil');
   const { state } = useLocation();
   const email = state?.email ?? '';
-  // Daftar dengan Google: email sudah terverifikasi Google, tidak perlu tautan verifikasi.
-  const viaGoogle = state?.via === 'google';
   // Daftar di tengah pemesanan → setelah masuk langsung lanjut ke pemesanan (via state, bukan URL).
   const next = readAuthRedirect(state) ?? (state?.next ? safeRedirectPath(state.next, null) : null);
   const [resend, setResend] = useState({ state: 'idle', message: '' });
@@ -94,29 +92,16 @@ export default function RegisterSuccessPage() {
           <MailSentArt />
           <div className="auth-success__text">
             <h1 id="sukses-title">Pendaftaran Berhasil!</h1>
-            {viaGoogle ? (
-              <p>
-                Akun Anda sudah terhubung dengan Google
-                {email && (
-                  <>
-                    {' '}
-                    (<strong>{maskEmail(email)}</strong>)
-                  </>
-                )}
-                . Email sudah terverifikasi otomatis.
-              </p>
-            ) : (
-              <p>
-                Kami telah mengirim tautan verifikasi ke email Anda.{' '}
-                {email ? (
-                  <>
-                    Buka email <strong>{maskEmail(email)}</strong> untuk mengaktifkan akun.
-                  </>
-                ) : (
-                  'Buka email tersebut untuk mengaktifkan akun.'
-                )}
-              </p>
-            )}
+            <p>
+              Kami telah mengirim tautan verifikasi ke email Anda.{' '}
+              {email ? (
+                <>
+                  Buka email <strong>{maskEmail(email)}</strong> untuk mengaktifkan akun.
+                </>
+              ) : (
+                'Buka email tersebut untuk mengaktifkan akun.'
+              )}
+            </p>
           </div>
 
           <Link
@@ -128,7 +113,7 @@ export default function RegisterSuccessPage() {
             <ArrowRightIcon size={18} />
           </Link>
 
-          {email && !viaGoogle && (
+          {email && (
             <p className="auth-success__resend">
               Tidak menerima email?{' '}
               <button
@@ -136,6 +121,7 @@ export default function RegisterSuccessPage() {
                 className="auth-text-button"
                 onClick={handleResend}
                 disabled={resend.state === 'loading'}
+                aria-busy={resend.state === 'loading'}
               >
                 {resend.state === 'loading' ? 'Mengirim…' : 'Kirim ulang'}
               </button>

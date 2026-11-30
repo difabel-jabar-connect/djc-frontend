@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ALLOW_OFFLINE_AUTH_FALLBACK, SHOW_DEV_CONFIG_HINTS } from '@/config/devFlags';
+import { apiErrorMessage } from '@/lib/api/client';
 import { getHealth } from '@/lib/api/health';
 import { authenticateWithGoogle, completeGoogleSignup } from './authApi';
 import {
@@ -116,8 +117,7 @@ export function useGoogleAuth({ intent, onSuccess, errorMessages = {} }) {
         status: 'error',
         message:
           errorMessages[error?.status] ||
-          error?.message ||
-          'Gagal masuk dengan Google. Silakan coba lagi.',
+          apiErrorMessage(error, 'Gagal masuk dengan Google. Silakan coba lagi.'),
         errorCode: error?.status ?? error?.code ?? null,
       });
     }
@@ -140,7 +140,7 @@ export function useGoogleAuth({ intent, onSuccess, errorMessages = {} }) {
             ? 'Sesi pendaftaran Google sudah kedaluwarsa. Silakan klik Masuk dengan Google lagi.'
             : error?.status === 409
               ? 'Email ini sudah terdaftar. Silakan masuk.'
-              : error?.message || 'Gagal mendaftar dengan Google. Silakan coba lagi.',
+              : apiErrorMessage(error, 'Gagal mendaftar dengan Google. Silakan coba lagi.'),
         errorCode: error?.status ?? error?.code ?? null,
       });
       if (error?.status === 401 || error?.status === 409) setSignup(null);

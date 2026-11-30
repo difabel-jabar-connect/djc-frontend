@@ -202,25 +202,34 @@ describe('Mode development tanpa backend', () => {
 });
 
 describe('Daftar dengan Google', () => {
-  it('tetap wajib menyetujui S&K sebelum membuka Google', async () => {
+  it('wajib mengisi nomor HP dan menyetujui S&K sebelum membuka Google', async () => {
     const initCodeClient = mockGoogle();
     const user = userEvent.setup();
     renderAt('/register');
 
     await user.click(screen.getByRole('button', { name: 'Daftar dengan Google' }));
     expect(initCodeClient).not.toHaveBeenCalled();
-    expect(screen.getByRole('checkbox', { name: /saya menyetujui/i })).toHaveFocus();
+    expect(screen.getByLabelText(/nomor hp/i)).toHaveFocus();
+    expect(screen.getByText(/nomor hp wajib diisi/i)).toBeInTheDocument();
+    expect(screen.getByText(/perlu menyetujui/i)).toBeInTheDocument();
     // Nama/email/sandi tidak diwajibkan karena diambil dari akun Google.
     expect(screen.queryByText('Nama lengkap wajib diisi.')).not.toBeInTheDocument();
+
+    // Setelah nomor HP diisi tapi S&K belum dicentang, fokus pindah ke S&K.
+    await user.type(screen.getByLabelText(/nomor hp/i), '081234567890');
+    await user.click(screen.getByRole('button', { name: 'Daftar dengan Google' }));
+    expect(initCodeClient).not.toHaveBeenCalled();
+    expect(screen.getByRole('checkbox', { name: /saya menyetujui/i })).toHaveFocus();
   });
 
-  it('Pengguna: daftar lalu langsung masuk ke beranda', async () => {
+  it('Pengguna: daftar dengan nomor HP lalu langsung masuk ke beranda', async () => {
     mockGoogle();
     const fetchMock = respond({ data: { user: { name: 'Rina Amalia', role: 'customer' } } }, 201);
     vi.stubGlobal('fetch', fetchMock);
     const user = userEvent.setup();
     const { router } = renderAt('/register');
 
+    await user.type(screen.getByLabelText(/nomor hp/i), '081234567890');
     await user.click(screen.getByRole('checkbox', { name: /saya menyetujui/i }));
     await user.click(screen.getByRole('button', { name: 'Daftar dengan Google' }));
 
@@ -228,6 +237,7 @@ describe('Daftar dengan Google', () => {
       code: 'kode-google',
       intent: 'register',
       role: 'customer',
+      phone: '+6281234567890',
     });
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/'));
   });
@@ -239,6 +249,7 @@ describe('Daftar dengan Google', () => {
     const user = userEvent.setup();
     const { router } = renderAt('/register?peran=mitra');
 
+    await user.type(screen.getByLabelText(/nomor hp/i), '081234567890');
     await user.click(screen.getByRole('checkbox', { name: /saya menyetujui/i }));
     await user.click(screen.getByRole('button', { name: 'Daftar dengan Google' }));
 
@@ -246,6 +257,7 @@ describe('Daftar dengan Google', () => {
       code: 'kode-google',
       intent: 'register',
       role: 'customer',
+      phone: '+6281234567890',
     });
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/'));
   });
@@ -256,6 +268,7 @@ describe('Daftar dengan Google', () => {
     const user = userEvent.setup();
     renderAt('/register');
 
+    await user.type(screen.getByLabelText(/nomor hp/i), '081234567890');
     await user.click(screen.getByRole('checkbox', { name: /saya menyetujui/i }));
     await user.click(screen.getByRole('button', { name: 'Daftar dengan Google' }));
     const alert = await screen.findByRole('alert');

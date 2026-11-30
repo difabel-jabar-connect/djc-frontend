@@ -34,7 +34,7 @@ export async function resendVerification(email) {
 
 /**
  * POST /auth/password/forgot — kirim tautan reset (berlaku 30 menit) ke email.
- * 404 bila email tidak terdaftar. Path mengikuti rancangan Auth API; sesuaikan bila berubah.
+ * Mengembalikan respons sukses generik agar keberadaan email tidak dibocorkan.
  */
 export async function requestPasswordReset(email) {
   await api.post('/auth/password/forgot', { email });
@@ -47,9 +47,10 @@ export async function resetPassword({ token, password }) {
 
 /**
  * POST /auth/google — tukar authorization code Google dengan sesi (cookie HttpOnly).
- * `intent`: 'login' | 'register'; untuk daftar, sertakan `role` (customer/provider) dan
- * data tambahan Mitra (city, category). Backend menukar code dengan redirect_uri
- * "postmessage", memverifikasi id_token, lalu mengembalikan `data.user`.
+ * `intent`: 'login' | 'register'; untuk daftar, sertakan `role: 'customer'` dan `phone`
+ * dalam format `+62...` (akun mitra dibuat pengelola, bukan daftar mandiri). Backend
+ * menukar code dengan redirect_uri "postmessage", memverifikasi id_token, lalu
+ * mengembalikan `data.user`.
  * Error yang ditangani UI: 404 akun belum terdaftar (login), 409 sudah terdaftar (daftar).
  */
 export async function authenticateWithGoogle({ code, intent, ...extra }) {

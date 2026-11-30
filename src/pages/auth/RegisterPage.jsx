@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useAuth } from '@/context/useAuth';
+import { apiErrorMessage } from '@/lib/api/client';
 import { homePathFor } from '@/features/auth/session';
 import { useGoogleAuth } from '@/features/auth/useGoogleAuth';
 import { register } from '@/features/auth/authApi';
@@ -42,8 +43,12 @@ const FIELD_ORDER = ['nama', 'email', 'wa', 'sandi', 'sandi2', 'setuju'];
 
 function validate(form) {
   const errors = {};
-  if (!form.name.trim()) errors.nama = 'Nama lengkap wajib diisi.';
+  const trimmedName = form.name.trim();
+  if (!trimmedName) errors.nama = 'Nama lengkap wajib diisi.';
+  else if (trimmedName.length < 2) errors.nama = 'Nama lengkap minimal 2 karakter.';
+  else if (trimmedName.length > 100) errors.nama = 'Nama lengkap maksimal 100 karakter.';
   if (!form.email.trim()) errors.email = 'Email wajib diisi.';
+  else if (form.email.trim().length > 255) errors.email = 'Email maksimal 255 karakter.';
   else if (!EMAIL_PATTERN.test(form.email.trim()))
     errors.email = 'Format email belum benar, contoh: nama@email.com.';
   if (!form.phone) errors.wa = 'Nomor HP wajib diisi.';
@@ -52,6 +57,7 @@ function validate(form) {
   if (!form.password) errors.sandi = 'Kata sandi wajib diisi.';
   else if (form.password.length < PASSWORD_MIN)
     errors.sandi = `Kata sandi minimal ${PASSWORD_MIN} karakter.`;
+  else if (form.password.length > 72) errors.sandi = 'Kata sandi maksimal 72 karakter.';
   if (!form.confirm) errors.sandi2 = 'Ulangi kata sandi Anda.';
   else if (form.confirm !== form.password) errors.sandi2 = 'Konfirmasi kata sandi tidak sama.';
   if (!form.agree)
@@ -59,8 +65,8 @@ function validate(form) {
   return errors;
 }
 
-/** Isian yang tetap wajib saat daftar dengan Google (nama, email & sandi dari akun Google). */
-const GOOGLE_REQUIRED = ['setuju'];
+/** Isian yang tetap wajib saat daftar dengan Google (nomor HP wajib di backend POST /auth/google). */
+const GOOGLE_REQUIRED = ['wa', 'setuju'];
 
 function StrengthMeter({ password }) {
   const strength = passwordStrength(password);
@@ -86,21 +92,31 @@ export default function RegisterPage() {
   const [searchParams] = useSearchParams();
   // Tujuan setelah akun siap (mis. lanjut pemesanan) — dibawa lewat location.state, bukan `?next=`.
   const legacyNext = searchParams.get('next');
+  const legacyRole = searchParams.get('peran');
   const next =
     readAuthRedirect(location.state) ?? (legacyNext ? safeRedirectPath(legacyNext, null) : null);
   const loginState = next ? { from: next } : undefined;
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    if (!legacyNext) return;
-    const safe = saveAuthRedirect(legacyNext);
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!legacyNext && !legacyRole) return;
+    const safe = legacyNext ? saveAuthRedirect(legacyNext) : next;
     const cleanParams = new URLSearchParams(searchParams);
     cleanParams.delete('next');
+    cleanParams.delete('peran');
     const qs = cleanParams.toString();
     navigate(qs ? `${PATHS.register}?${qs}` : PATHS.register, {
       replace: true,
       state: safe ? { from: safe } : undefined,
     });
-  }, [legacyNext, navigate, searchParams]);
+  }, [legacyNext, legacyRole, navigate, next, searchParams]);
   const [form, setForm] = useState({
     name: '',
     email: '',
@@ -120,8 +136,23 @@ export default function RegisterPage() {
     if (Object.keys(errors).length) setErrors(validate(next));
   };
 
+  const google = useGoogleAuth({
+    intent: 'register',
+    errorMessages: { 409: 'Akun Google ini sudah terdaftar.' },
+    onSuccess: (data) => {
+      if (!mountedRef.current) return;
+      const user = data?.user ?? data;
+      clearAuthRedirect();
+      navigate(next ?? homePathFor(signIn(user)?.role), { replace: true });
+    },
+  });
+
+  const loading = status.state === 'loading';
+  const busy = loading || google.loading;
+
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (busy) return;
     const nextErrors = validate(form);
     setErrors(nextErrors);
     const firstInvalid = FIELD_ORDER.find((key) => nextErrors[key]);
@@ -140,32 +171,23 @@ export default function RegisterPage() {
         phone: `+62${normalizePhone(form.phone)}`,
         password: form.password,
       });
-      navigate(PATHS.registerSuccess, { state: { email, role: 'pengguna', from: next } });
+      if (!mountedRef.current) return;
+      navigate(PATHS.registerSuccess, { state: { email, from: next } });
     } catch (error) {
+      if (!mountedRef.current) return;
       const message =
         error?.status === 409
           ? 'Email ini sudah terdaftar. Silakan masuk atau gunakan email lain.'
-          : error?.message || 'Terjadi kesalahan. Silakan coba lagi.';
+          : apiErrorMessage(error, 'Terjadi kesalahan. Silakan coba lagi.');
       setStatus({ state: 'error', message });
     }
   };
 
-  const google = useGoogleAuth({
-    intent: 'register',
-    errorMessages: { 409: 'Akun Google ini sudah terdaftar.' },
-    onSuccess: (data) => {
-      const user = data?.user ?? data;
-      clearAuthRedirect();
-      navigate(next ?? homePathFor(signIn(user)?.role), { replace: true });
-    },
-  });
-
   const handleGoogle = () => {
+    if (busy) return;
     const allErrors = validate(form);
-    const phoneFilled = Boolean(form.phone);
-    const keys = [...GOOGLE_REQUIRED, ...(phoneFilled ? ['wa'] : [])];
     const nextErrors = Object.fromEntries(
-      Object.entries(allErrors).filter(([key]) => keys.includes(key)),
+      Object.entries(allErrors).filter(([key]) => GOOGLE_REQUIRED.includes(key)),
     );
     setErrors(nextErrors);
     const firstInvalid = FIELD_ORDER.find((key) => nextErrors[key]);
@@ -175,17 +197,15 @@ export default function RegisterPage() {
     }
     google.start({
       role: API_ROLE,
-      ...(phoneFilled && { phone: `+62${normalizePhone(form.phone)}` }),
+      phone: `+62${normalizePhone(form.phone)}`,
     });
   };
-
-  const loading = status.state === 'loading';
 
   return (
     <div className="auth-page">
       <AuthIntro
         title="Mulai Terhubung Bersama Kami!"
-        text="Daftar sekarang untuk menemukan layanan dari alumni difabel terdekat, atau tawarkan keahlian Anda kepada masyarakat Jawa Barat."
+        text="Daftar sekarang untuk mencari dan memesan layanan dari alumni difabel UPTD PPSGHD di sekitar Anda."
         highlights={HIGHLIGHTS}
       />
 
@@ -220,7 +240,8 @@ export default function RegisterPage() {
             </span>
             <p>
               <strong>Ingin menjadi Mitra Penyedia Layanan?</strong> Akun mitra khusus alumni UPTD
-              PPSGHD Jawa Barat dan dibuat oleh pengelola UPTD PPSGHD, tidak melalui formulir ini.{' '}
+              PPSGHD Jawa Barat dan dibuat oleh pengelola UPTD PPSGHD. Hubungi pengelola UPTD PPSGHD
+              untuk pembuatan akun mitra.{' '}
               <Link to={`${PATHS.about}#kontak`} className="auth-link auth-link--strong">
                 Pelajari kemitraan
               </Link>
@@ -233,6 +254,7 @@ export default function RegisterPage() {
                 id="nama"
                 type="text"
                 autoComplete="name"
+                maxLength={100}
                 required
                 placeholder="Masukkan nama lengkap"
                 value={form.name}
@@ -249,6 +271,7 @@ export default function RegisterPage() {
                 id="email"
                 type="email"
                 autoComplete="email"
+                maxLength={255}
                 required
                 placeholder="contoh@email.com"
                 value={form.email}
@@ -263,6 +286,11 @@ export default function RegisterPage() {
             id="wa"
             label="Nomor HP"
             error={errors.wa}
+            help={
+              <p className="field-hint">
+                Wajib diisi untuk mendaftar (termasuk lewat Google) sebagai kontak pesanan.
+              </p>
+            }
             prefix={
               <span className="auth-input__prefix" aria-hidden="true">
                 +62
@@ -335,7 +363,7 @@ export default function RegisterPage() {
           <button
             type="submit"
             className="btn btn--primary btn--block auth-submit"
-            disabled={loading}
+            disabled={busy}
             aria-busy={loading}
           >
             {loading ? 'Memproses…' : 'Daftar'}
@@ -348,6 +376,7 @@ export default function RegisterPage() {
           <GoogleAuthButton
             label="Daftar dengan Google"
             google={google}
+            disabled={loading}
             onClick={handleGoogle}
             action={
               google.errorCode === 409 && (

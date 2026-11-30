@@ -330,7 +330,8 @@ export default function LoginPage() {
                 </Link>
               </p>
               <p>
-                Alumni UPTD PPSGHD? Akun mitra dibuat oleh pengelola.{' '}
+                Alumni UPTD PPSGHD? Akun mitra dibuat oleh pengelola. Hubungi pengelola UPTD PPSGHD
+                untuk pembuatan akun mitra.{' '}
                 <Link to={`${PATHS.about}#kontak`} className="auth-link auth-link--strong">
                   Pelajari kemitraan
                 </Link>

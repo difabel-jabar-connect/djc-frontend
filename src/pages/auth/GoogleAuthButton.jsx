@@ -4,7 +4,7 @@ import { GoogleMarkIcon, SpinnerIcon } from '@/components/ui/icons';
  * Tombol "Masuk/Daftar dengan Google" + pesan hasilnya.
  * `google` = hasil useGoogleAuth; `action` = tautan tambahan setelah pesan (mis. "Daftar sekarang").
  */
-export default function GoogleAuthButton({ label, google, onClick, action }) {
+export default function GoogleAuthButton({ label, google, onClick, action, disabled = false }) {
   const { loading, status, message } = google;
 
   return (
@@ -13,7 +13,7 @@ export default function GoogleAuthButton({ label, google, onClick, action }) {
         type="button"
         className="auth-google"
         onClick={onClick}
-        disabled={loading}
+        disabled={disabled || loading}
         aria-busy={loading}
       >
         {loading ? <SpinnerIcon className="spin" /> : <GoogleMarkIcon />}
