@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { useAuth } from '@/context/useAuth';
 import { saveAuthRedirect } from '@/features/auth/redirect';
@@ -10,12 +11,17 @@ import { PATHS } from './paths';
  * Untuk rute di bawah `StandaloneLayout`, set `standalone` agar landmark `<main id="main-content">`
  * dan `<h1>` tetap tersedia bagi `SkipLink` dan pembaca layar.
  * Belum masuk atau sesi kedaluwarsa (401) → ke halaman Masuk sambil membawa tujuan lewat
- * `location.state` + sessionStorage (bukan `?next=` di URL). Jika pengguna sengaja klik Keluar
- * (`signedOut`), arahkan ke Beranda tanpa menyimpan tujuan lama.
+ * `location.state` + sessionStorage (bukan `?next=` di URL). Jika pengguna klik Keluar saat
+ * halaman terlindungi sedang terbuka (`signedOut` dan sesi pernah aktif di halaman ini), arahkan
+ * ke Beranda tanpa menyimpan tujuan lama; membuka halaman terlindungi lagi sesudahnya tetap
+ * meminta Masuk.
  */
 export default function RequireAuth({ allow, standalone = false }) {
   const { user, status, signedOut } = useAuth();
   const location = useLocation();
+  // Sesi pernah aktif selama rute terlindungi ini terbuka (tab baru: setelah GET /auth/me berhasil).
+  const [openedSignedIn, setOpenedSignedIn] = useState(Boolean(user));
+  if (user && !openedSignedIn) setOpenedSignedIn(true);
 
   if (!user && status === 'checking') {
     if (standalone) {
@@ -35,7 +41,9 @@ export default function RequireAuth({ allow, standalone = false }) {
     );
   }
   if (!user) {
-    if (signedOut) return <Navigate to={PATHS.home} replace />;
+    // Keluar dari halaman yang sedang terbuka → Beranda. Membuka rute terlindungi lagi setelah Keluar
+    // (instance baru, belum pernah melihat sesi aktif) tetap meminta Masuk.
+    if (signedOut && openedSignedIn) return <Navigate to={PATHS.home} replace />;
     const from = `${location.pathname}${location.search}${location.hash}`;
     saveAuthRedirect(from);
     return <Navigate to={PATHS.login} state={{ from }} replace />;

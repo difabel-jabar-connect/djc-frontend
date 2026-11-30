@@ -311,4 +311,21 @@ describe('Rute terlindungi di tab baru (#42)', () => {
       unsubscribe();
     }
   });
+
+  it('membuka halaman terlindungi lagi setelah Keluar tanpa reload meminta Masuk', async () => {
+    sessionStorage.clear();
+    const user = userEvent.setup();
+    fakeApi.sessionUser = backendCustomer;
+    const { router } = renderFreshTab('/bookings');
+
+    await screen.findByRole('heading', { level: 1, name: 'Pesanan Saya' });
+    await user.click(screen.getByRole('button', { name: /menu akun ani wijaya/i }));
+    await user.click(screen.getByRole('button', { name: 'Keluar' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+
+    await act(() => router.navigate('/profil'));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+    expect(router.state.location.state).toEqual({ from: '/profil' });
+  });
 });
