@@ -6,6 +6,7 @@ import {
   PRICING_TYPE_LABELS,
   SERVICE_MODE_LABELS,
 } from '@/features/dashboard/providerDashboardAdapters';
+import { ProviderConfirmModal } from './ProviderOrderModals';
 import { apiErrorMessage, apiFieldErrors } from '@/lib/api/client';
 import { formatRupiah } from '@/lib/format';
 
@@ -320,9 +321,18 @@ function ServiceFormDialog({ open, service, categories, onClose, onSave }) {
 }
 
 /** Panel CRUD Katalog Layanan Penyedia (`#layanan`). */
-export default function ProviderServicesPanel({ services, categories, onSave, onToggleActive }) {
+export default function ProviderServicesPanel({
+  services,
+  categories,
+  onSave,
+  onToggleActive,
+  onToggleAll,
+}) {
   const [editing, setEditing] = useState(null); // { service } | null
   const [busyId, setBusyId] = useState('');
+  const [bulk, setBulk] = useState(null); // true = aktifkan semua, false = nonaktifkan semua
+  const anyActive = services.some((service) => service.is_active);
+  const anyInactive = services.some((service) => !service.is_active);
   const [error, setError] = useState('');
 
   const handleToggle = async (service) => {
@@ -340,14 +350,36 @@ export default function ProviderServicesPanel({ services, categories, onSave, on
   return (
     <section id="layanan" className="dash-card dash-panel" aria-labelledby="layanan-title">
       <PanelHead id="layanan-title" title="Layanan Saya">
-        <button
-          type="button"
-          className="dash-btn dash-btn--primary"
-          onClick={() => setEditing({ service: null })}
-        >
-          <PlusIcon size={16} />
-          Tambah Layanan
-        </button>
+        <span className="orders-table__actions">
+          {anyActive && (
+            <button
+              type="button"
+              className="dash-btn dash-btn--outline"
+              onClick={() => setBulk(false)}
+            >
+              <PowerIcon size={14} />
+              Nonaktifkan Semua
+            </button>
+          )}
+          {anyInactive && (
+            <button
+              type="button"
+              className="dash-btn dash-btn--outline"
+              onClick={() => setBulk(true)}
+            >
+              <PowerIcon size={14} />
+              Aktifkan Semua
+            </button>
+          )}
+          <button
+            type="button"
+            className="dash-btn dash-btn--primary"
+            onClick={() => setEditing({ service: null })}
+          >
+            <PlusIcon size={16} />
+            Tambah Layanan
+          </button>
+        </span>
       </PanelHead>
 
       {error && (
@@ -428,6 +460,23 @@ export default function ProviderServicesPanel({ services, categories, onSave, on
           Belum ada layanan terdaftar. Tambahkan layanan pertama Anda agar bisa dipesan pelanggan.
         </p>
       )}
+
+      <ProviderConfirmModal
+        open={bulk !== null}
+        title={bulk ? 'Aktifkan semua layanan?' : 'Nonaktifkan semua layanan?'}
+        description={
+          bulk
+            ? 'Semua layanan Anda tampil lagi di pencarian dan bisa dipesan.'
+            : 'Semua layanan Anda disembunyikan dari pencarian. Pesanan yang sudah masuk tidak dibatalkan.'
+        }
+        confirmLabel={bulk ? 'Ya, Aktifkan Semua' : 'Ya, Nonaktifkan Semua'}
+        danger={!bulk}
+        onClose={() => setBulk(null)}
+        onConfirm={async () => {
+          await onToggleAll(bulk);
+          setBulk(null);
+        }}
+      />
 
       {editing && (
         <ServiceFormDialog

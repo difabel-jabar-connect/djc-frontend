@@ -29,16 +29,12 @@ async function fillAndSend(user) {
   await next(user);
   await next(user);
   await user.click(await screen.findByRole('checkbox', { name: /saya menyetujui/i }));
-  await user.click(screen.getByRole('radio', { name: 'QRIS' }));
+  await user.click(screen.getByRole('radio', { name: /^qris/i }));
   await pay(user);
 }
 
-/** Langkah 4: buka layar pembayaran dummy lalu konfirmasi "Saya sudah bayar". */
-async function pay(user) {
-  await user.click(screen.getByRole('button', { name: /lanjut ke pembayaran/i }));
-  const payment = await screen.findByRole('dialog', { name: /bayar dengan/i });
-  await user.click(within(payment).getByRole('button', { name: /saya sudah bayar/i }));
-}
+/** Langkah 4: kirim pesanan (pembayaran dilakukan langsung ke penyedia). */
+const pay = (user) => user.click(screen.getByRole('button', { name: 'Kirim Pesanan' }));
 
 /** Pop-up Tambah Alamat: isi alamat lengkap lalu simpan. */
 async function addAddress(user, text) {
@@ -174,28 +170,20 @@ describe('Pesan Layanan', () => {
     expect(review).toHaveTextContent('Jl. Dago No. 5, Bandung');
     expect(review).toHaveTextContent('Budi Santoso · +62 812-3456-7890');
 
-    await user.click(screen.getByRole('button', { name: /lanjut ke pembayaran/i }));
+    await pay(user);
     expect(screen.getByRole('alert')).toHaveTextContent('Pilih metode pembayaran.');
     expect(screen.getByRole('alert')).toHaveTextContent(/centang persetujuan/i);
     expect(bookingRequests()).toHaveLength(0);
     await user.click(screen.getByRole('checkbox', { name: /saya menyetujui/i }));
-    await user.click(screen.getByRole('radio', { name: 'BCA' }));
-
-    // Layar pembayaran dummy: nomor VA + batas waktu; pesanan belum terkirim.
-    await user.click(screen.getByRole('button', { name: /lanjut ke pembayaran/i }));
-    const payment = await screen.findByRole('dialog', { name: 'Bayar dengan BCA Virtual Account' });
-    expect(payment).toHaveTextContent(/simulasi pembayaran/i);
-    expect(payment).toHaveTextContent('Rp100.000');
-    expect(within(payment).getByText(/^3901 2\d{3} \d{4} \d{4}$/)).toBeInTheDocument();
-    expect(payment).toHaveTextContent('15:00');
-    expect(bookingRequests()).toHaveLength(0);
-    // Ganti metode menutup layar bayar; pilih QRIS → kode QR.
-    await user.click(within(payment).getByRole('button', { name: 'Ganti metode' }));
-    await user.click(screen.getByRole('radio', { name: 'QRIS' }));
-    await user.click(screen.getByRole('button', { name: /lanjut ke pembayaran/i }));
-    const qris = await screen.findByRole('dialog', { name: 'Bayar dengan QRIS' });
-    expect(within(qris).getByRole('img', { name: /kode qr qris/i })).toBeInTheDocument();
-    await user.click(within(qris).getByRole('button', { name: /saya sudah bayar/i }));
+    // Metode sesuai kontrak backend; tidak ada lagi simulasi pembayaran.
+    expect(
+      within(screen.getByRole('group', { name: 'Pilih metode pembayaran' }))
+        .getAllByRole('radio')
+        .map((radio) => radio.value),
+    ).toEqual(['cod', 'transfer', 'qris']);
+    expect(document.body).not.toHaveTextContent(/simulasi|virtual account/i);
+    await user.click(screen.getByRole('radio', { name: /^qris/i }));
+    await pay(user);
 
     // Sukses: pop-up di atas langkah 4
     const dialog = await screen.findByRole('dialog', { name: 'Pesanan Berhasil Dikirim!' });
@@ -212,6 +200,7 @@ describe('Pesan Layanan', () => {
       location_lat: expect.any(Number),
       location_lng: expect.any(Number),
       customer_note: 'Ada kucing',
+      payment_method: 'qris',
     });
     await vi.waitFor(() => expect(within(dialog).getByRole('heading', { level: 2 })).toHaveFocus());
     expect(dialog).toHaveAccessibleDescription(/batas respons 24 jam/i);
@@ -221,7 +210,7 @@ describe('Pesan Layanan', () => {
     expect(within(dialog).getByText('DJC-TEST0001')).toBeInTheDocument();
     expect(dialog).toHaveTextContent('Status: Menunggu');
     expect(within(dialog).getByText('Sel, 20 Okt 2026 · 09.00–11.00 WIB')).toBeInTheDocument();
-    expect(within(dialog).getByText('QRIS · Lunas (simulasi)')).toBeInTheDocument();
+    expect(within(dialog).getByText('QRIS · Belum dibayar')).toBeInTheDocument();
     expect(
       within(dialog).getByRole('link', { name: 'Chat Penyedia Rizki Maulana' }),
     ).toHaveAttribute('href', '/bookings/DJC-TEST0001/chat');
@@ -384,6 +373,42 @@ describe('Pesan Layanan', () => {
     const addressGroup = screen.getByRole('radiogroup', { name: /pilih alamat/i });
     expect(addressGroup).toHaveAttribute('aria-invalid', 'true');
     expect(addressGroup).toHaveAccessibleDescription(/pilih titik lokasi di peta/i);
+  });
+
+  it('metode yang belum disediakan penyedia (400 payment_method) ditandai dan bisa diganti', async () => {
+    const user = userEvent.setup();
+    const message = 'Penyedia jasa ini belum menyediakan QRIS. Pilih bayar di tempat.';
+    fakeApi.bookingResponse = [
+      {
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Data yang dikirim belum valid.',
+          details: [{ field: 'payment_method', message }],
+        },
+      },
+      400,
+    ];
+    renderAt('/pesan/rizki-maulana?tanggal=2026-10-21', customer);
+    await loaded();
+    await fillAndSend(user);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(message);
+    const qris = screen.getByRole('radio', { name: /^qris/i });
+    expect(qris).toBeDisabled();
+    expect(qris).not.toBeChecked();
+    expect(
+      screen.getByRole('group', { name: 'Pilih metode pembayaran' }),
+    ).toHaveAccessibleDescription(new RegExp(message));
+
+    fakeApi.bookingResponse = null;
+    await user.click(screen.getByRole('radio', { name: /^tunai/i }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await pay(user);
+    expect(
+      await screen.findByRole('dialog', { name: 'Pesanan Berhasil Dikirim!' }),
+    ).toHaveTextContent('Tunai (COD) · Belum dibayar');
+    expect(bookingRequests().at(-1).body.payment_method).toBe('cod');
   });
 
   it('layanan di tempat penyedia (at_provider) tetap bisa lanjut tanpa titik peta', async () => {

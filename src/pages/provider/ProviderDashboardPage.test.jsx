@@ -470,6 +470,165 @@ describe('Dashboard Penyedia', () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
+  it('konfirmasi lunas lewat POST /bookings/:id/confirm-payment', async () => {
+    fakeApi.bookings = [
+      {
+        id: '55555555-5555-4555-8555-555555555501',
+        code: 'DJC-PAY-1',
+        status: 'in_progress',
+        service: { id: 'svc-1', title: 'Servis Kipas Angin' },
+        provider: { id: 'prov-1', display_name: 'Deni Setiawan', city: 'Kota Bekasi' },
+        customer: { name: 'Ani Wijaya', phone: null },
+        scheduled_date: '2026-10-19',
+        start_time: '10:00',
+        service_mode: 'at_customer',
+        location: { area: 'Bekasi Selatan', address: null },
+        pricing_type_snapshot: 'fixed',
+        unit_price_snapshot: 50000,
+        quantity: 1,
+        estimated_total: 50000,
+        payment: { method: 'transfer', status: 'unpaid', paid_at: null, accounts: null },
+        created_at: '2026-10-19T01:00:00.000Z',
+      },
+      {
+        id: '55555555-5555-4555-8555-555555555502',
+        code: 'DJC-PAY-2',
+        status: 'requested',
+        service: { id: 'svc-1', title: 'Servis Kipas Angin' },
+        customer: { name: 'Budi S.', phone: null },
+        scheduled_date: '2026-10-19',
+        start_time: '13:00',
+        payment: { method: 'cod', status: 'unpaid', paid_at: null, accounts: null },
+      },
+    ];
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+    const user = userEvent.setup();
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+
+    await user.click(await ordersTable().findByRole('button', { name: /^lihat pesanan ani/i }));
+    expect(ordersTable().getByText('Transfer · Belum dibayar')).toBeVisible();
+    await user.click(ordersTable().getByRole('button', { name: /^konfirmasi lunas pesanan ani/i }));
+    const dialog = within(
+      screen.getByRole('alertdialog', { name: 'Konfirmasi pembayaran diterima?' }),
+    );
+    await user.click(dialog.getByRole('button', { name: 'Ya, Sudah Lunas' }));
+
+    expect(await screen.findByText(/pembayaran pesanan ani wijaya.*ditandai lunas/i)).toBeVisible();
+    expect(ordersTable().getByText('Transfer · Lunas')).toBeVisible();
+    expect(
+      ordersTable().queryByRole('button', { name: /^konfirmasi lunas/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      fakeApi.calls.some(
+        (c) =>
+          c.method === 'POST' &&
+          c.path === '/bookings/55555555-5555-4555-8555-555555555501/confirm-payment',
+      ),
+    ).toBe(true);
+
+    // Pesanan yang belum diterima tidak bisa ditandai lunas.
+    await user.click(ordersTable().getByRole('button', { name: /^lihat pesanan budi/i }));
+    expect(
+      ordersTable().queryByRole('button', { name: /^konfirmasi lunas/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('menonaktifkan dan mengaktifkan semua layanan sekaligus', async () => {
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+    const user = userEvent.setup();
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+    const section = within(screen.getByRole('region', { name: /layanan saya/i }));
+    await section.findByText('Servis Kipas Angin');
+
+    await user.click(section.getByRole('button', { name: 'Nonaktifkan Semua' }));
+    await user.click(
+      within(screen.getByRole('alertdialog', { name: 'Nonaktifkan semua layanan?' })).getByRole(
+        'button',
+        { name: 'Ya, Nonaktifkan Semua' },
+      ),
+    );
+    expect(await section.findByText('Nonaktif')).toBeInTheDocument();
+    expect(section.queryByRole('button', { name: 'Nonaktifkan Semua' })).not.toBeInTheDocument();
+
+    await user.click(section.getByRole('button', { name: 'Aktifkan Semua' }));
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Ya, Aktifkan Semua' }),
+    );
+    expect(await section.findByText('Aktif')).toBeInTheDocument();
+    expect(
+      fakeApi.calls.filter((c) => c.path === '/provider/services/active').map((c) => c.body),
+    ).toEqual([{ is_active: false }, { is_active: true }]);
+  });
+
+  it('mengelola tujuan pembayaran: validasi, tambah rekening & QRIS, dan hapus', async () => {
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+    const user = userEvent.setup();
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+    const panel = within(screen.getByRole('region', { name: 'Tujuan Pembayaran' }));
+    expect(await panel.findByText(/belum ada tujuan pembayaran/i)).toBeVisible();
+
+    await user.click(panel.getByRole('button', { name: 'Tambah Tujuan' }));
+    await user.type(panel.getByLabelText('Nama bank *'), 'BCA');
+    await user.type(panel.getByLabelText('Nomor rekening *'), '12ab');
+    await user.click(panel.getByRole('button', { name: 'Simpan Tujuan' }));
+    expect(panel.getByLabelText('Nomor rekening *')).toBeInvalid();
+    expect(panel.getByLabelText('Nomor rekening *')).toHaveAccessibleDescription(/6–30 angka/);
+    expect(panel.getByLabelText('Nama pemilik *')).toBeInvalid();
+
+    await user.clear(panel.getByLabelText('Nomor rekening *'));
+    await user.type(panel.getByLabelText('Nomor rekening *'), '1234 5678-90');
+    await user.type(panel.getByLabelText('Nama pemilik *'), 'Deni Setiawan');
+    await user.click(panel.getByRole('button', { name: 'Simpan Tujuan' }));
+    expect(await panel.findByText('BCA · 1234567890')).toBeVisible();
+
+    await user.click(panel.getByRole('button', { name: 'Tambah Tujuan' }));
+    await user.selectOptions(panel.getByLabelText('Jenis tujuan *'), 'qris');
+    await user.upload(
+      panel.getByLabelText(/gambar qris/i),
+      new File(['x'], 'qris.png', { type: 'image/png' }),
+    );
+    await user.click(panel.getByRole('button', { name: 'Simpan Tujuan' }));
+    expect(await panel.findByRole('img', { name: 'Kode QRIS QRIS' })).toBeVisible();
+    const posts = fakeApi.calls.filter(
+      (c) => c.method === 'POST' && c.path === '/provider/payment-accounts',
+    );
+    expect(posts[0].body).toEqual({
+      type: 'bank',
+      provider_name: 'BCA',
+      account_number: '1234567890',
+      account_holder: 'Deni Setiawan',
+    });
+    expect(posts[1].body).toEqual({
+      type: 'qris',
+      image: expect.stringMatching(/^data:image\/png;base64,/),
+    });
+
+    await user.click(panel.getByRole('button', { name: 'Hapus BCA 1234567890' }));
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Ya, Hapus' }),
+    );
+    await waitFor(() => expect(panel.queryByText('BCA · 1234567890')).not.toBeInTheDocument());
+    expect(fakeApi.calls.some((c) => c.method === 'DELETE' && c.path.endsWith('/acc-1'))).toBe(
+      true,
+    );
+  });
+
+  it('tujuan pembayaran dibatasi 5', async () => {
+    fakeApi.provider.paymentAccounts = Array.from({ length: 5 }, (_, i) => ({
+      id: `acc-${i}`,
+      type: 'bank',
+      provider_name: `Bank ${i}`,
+      account_number: `12345678${i}`,
+      account_holder: 'Deni',
+      qris_image_url: null,
+    }));
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+    const panel = within(screen.getByRole('region', { name: 'Tujuan Pembayaran' }));
+    expect(await panel.findByText('Bank 4 · 123456784')).toBeVisible();
+    expect(panel.getByRole('button', { name: 'Tambah Tujuan' })).toBeDisabled();
+  });
+
   it('jadwal mingguan: agenda hari terpilih & navigasi minggu', async () => {
     const user = userEvent.setup();
     renderAt('/dashboard/provider', { user: DEMO_ACCOUNTS.provider });

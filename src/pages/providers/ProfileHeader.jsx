@@ -2,7 +2,6 @@ import { Link } from 'react-router';
 import { buildBookingPath, PATHS } from '@/routes/paths';
 import { formatRating, formatRupiah } from '@/lib/format';
 import { COMMUNICATION_PREF_OPTIONS } from '@/features/dashboard/providerDashboardAdapters';
-import { PAYMENT_METHODS } from '@/features/providers/providerProfiles';
 import {
   AwardIcon,
   BriefcaseIcon,
@@ -45,8 +44,8 @@ export default function ProfileHeader({ profile, selectedDate }) {
     },
     profile.experience && { label: 'Pengalaman', value: profile.experience, icon: AwardIcon },
     {
-      label: 'Metode pembayaran',
-      value: profile.paymentMethods.map((key) => PAYMENT_METHODS[key].label).join(', '),
+      label: 'Pembayaran',
+      value: 'Langsung ke penyedia (tunai, transfer, atau QRIS sesuai yang disediakan)',
       icon: CreditCardIcon,
     },
   ].filter(Boolean);

@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import Dialog from '@/components/ui/Dialog';
 import { RESPONSE_HOURS } from '@/features/booking/bookingDraft';
 import { formatBookingRange } from '@/features/booking/customerBookings';
+import { PAYMENT_STATUS, paymentMethodLabel } from '@/features/booking/payment';
 import { PATHS, buildBookingChatPath, buildBookingDetailPath } from '@/routes/paths';
 import { ChatIcon, CheckIcon, ReceiptIcon, XIcon } from '@/components/ui/icons';
 import { StatusBadge, ProviderAvatar } from '@/pages/customer/BookingParts';
@@ -64,7 +65,10 @@ function SuccessContent({ booking, provider, onClose }) {
         {booking.payment && (
           <div>
             <dt>Pembayaran</dt>
-            <dd>{booking.payment.method} · Lunas (simulasi)</dd>
+            <dd>
+              {paymentMethodLabel(booking.payment.method)} ·{' '}
+              {PAYMENT_STATUS[booking.payment.status]}
+            </dd>
           </div>
         )}
       </dl>

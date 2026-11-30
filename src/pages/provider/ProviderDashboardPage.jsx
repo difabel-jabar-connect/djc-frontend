@@ -23,6 +23,7 @@ import {
   acceptBooking,
   cancelProviderBooking,
   completeBooking,
+  confirmBookingPayment,
   createOwnPortfolioItem,
   createOwnService,
   deleteOwnPortfolioItem,
@@ -34,6 +35,7 @@ import {
   listProviderBookings,
   rejectBooking,
   replaceOwnAvailability,
+  setAllServicesActive,
   startBooking,
   updateOwnNik,
   updateOwnProviderPhoto,
@@ -42,6 +44,7 @@ import {
 } from '@/features/dashboard/providerApi';
 import {
   PROVIDER_ORDER_STATUS,
+  canConfirmPayment,
   computeProviderMetrics,
   fromApiProviderBooking,
   fromSampleProviderOrder,
@@ -56,6 +59,7 @@ import {
   profileCompleteness,
   sampleOrders,
 } from '@/features/dashboard/providerDashboardData';
+import { PAYMENT_STATUS, paymentMethodLabel } from '@/features/booking/payment';
 import { getProviderProfile } from '@/features/providers/providerProfiles';
 import { CATEGORIES } from '@/features/search/catalog';
 import { addDays, startOfDay, toISODate } from '@/features/booking/schedule';
@@ -64,7 +68,12 @@ import { formatRating, formatRupiah } from '@/lib/format';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { buildProviderPath } from '@/routes/paths';
 import CustomerLocationMap from './CustomerLocationMap';
-import { ProviderCompleteModal, ProviderReasonModal } from './ProviderOrderModals';
+import {
+  ProviderCompleteModal,
+  ProviderConfirmModal,
+  ProviderReasonModal,
+} from './ProviderOrderModals';
+import ProviderPaymentAccountsPanel from './ProviderPaymentAccountsPanel';
 import ProviderPortfolioPanel from './ProviderPortfolioPanel';
 import ProviderProfileSchedulePanel from './ProviderProfileSchedulePanel';
 import ProviderServicesPanel from './ProviderServicesPanel';
@@ -262,6 +271,7 @@ export default function ProviderDashboardPage() {
   const [busyOrderId, setBusyOrderId] = useState('');
   const [reasonModal, setReasonModal] = useState(null); // { order, mode: 'reject' | 'cancel' }
   const [completeModal, setCompleteModal] = useState(null); // order
+  const [paymentModal, setPaymentModal] = useState(null); // order
   const [feedback, setFeedback] = useState(null); // { tone: 'success' | 'error', text }
   const [weekStart, setWeekStart] = useState(() => mondayOf(today));
   const [selectedDay, setSelectedDay] = useState(() => toISODate(today));
@@ -470,6 +480,27 @@ export default function ProviderDashboardPage() {
     }
     setCompleteModal(null);
     announce(`Pesanan ${order.customer} kini berstatus selesai.`);
+  };
+
+  const handleConfirmPayment = async () => {
+    const order = paymentModal;
+    if (live) {
+      applyOrderUpdate(fromApiProviderBooking(await confirmBookingPayment(order.id)));
+    } else {
+      applyOrderUpdate({ ...order, payment: { ...order.payment, status: 'paid' } });
+    }
+    setPaymentModal(null);
+    announce(`Pembayaran pesanan ${order.customer} (${order.code}) ditandai lunas.`);
+  };
+
+  const handleToggleAllServices = async (isActive) => {
+    if (live) {
+      const { items } = await setAllServicesActive(isActive);
+      setServices(items);
+    } else {
+      setServices((prev) => prev.map((s) => ({ ...s, is_active: isActive })));
+    }
+    announce(`Semua layanan ${isActive ? 'diaktifkan' : 'dinonaktifkan'}.`);
   };
 
   const handleSaveService = async (payload, serviceId) => {
@@ -834,6 +865,11 @@ export default function ProviderDashboardPage() {
                           </td>
                           <td>
                             <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+                            {order.payment && (
+                              <span className="dash-muted orders-table__payment">
+                                {PAYMENT_STATUS[order.payment.status]}
+                              </span>
+                            )}
                           </td>
                           <td>
                             <div className="orders-table__actions">
@@ -929,7 +965,28 @@ export default function ProviderDashboardPage() {
                                   {order.statusReason ? ` (Alasan: ${order.statusReason})` : ''}
                                 </dd>
                               </div>
+                              {order.payment && (
+                                <div>
+                                  <dt>Pembayaran</dt>
+                                  <dd>
+                                    {paymentMethodLabel(order.payment.method)} ·{' '}
+                                    {PAYMENT_STATUS[order.payment.status]}
+                                  </dd>
+                                </div>
+                              )}
                             </dl>
+                            {canConfirmPayment(order) && (
+                              <div className="orders-table__actions">
+                                <button
+                                  type="button"
+                                  className="dash-btn dash-btn--primary"
+                                  aria-label={`Konfirmasi Lunas pesanan ${order.customer}, ${order.code}`}
+                                  onClick={() => setPaymentModal(order)}
+                                >
+                                  Konfirmasi Lunas
+                                </button>
+                              </div>
+                            )}
                             {open &&
                               order.serviceMode === 'at_customer' &&
                               order.lat != null &&
@@ -1049,7 +1106,10 @@ export default function ProviderDashboardPage() {
         categories={categories}
         onSave={handleSaveService}
         onToggleActive={handleToggleService}
+        onToggleAll={handleToggleAllServices}
       />
+
+      <ProviderPaymentAccountsPanel key={live ? user.id : 'demo'} live={live} onNotice={announce} />
 
       <div className="provider-grid provider-grid--stretch">
         <section className="dash-card dash-panel" aria-labelledby="tren-title">
@@ -1181,6 +1241,19 @@ export default function ProviderDashboardPage() {
         onSavePhoto={handleSavePhoto}
         onSaveNik={handleSaveNik}
         onSaveAvailability={handleSaveAvailability}
+      />
+
+      <ProviderConfirmModal
+        open={Boolean(paymentModal)}
+        title="Konfirmasi pembayaran diterima?"
+        description={
+          paymentModal
+            ? `Pesanan ${paymentModal.code} dari ${paymentModal.customer} (${paymentMethodLabel(paymentModal.payment.method)}, ${formatRupiah(paymentModal.finalTotal ?? paymentModal.estimatedTotal)}) akan ditandai lunas dan tidak bisa diurungkan.`
+            : ''
+        }
+        confirmLabel="Ya, Sudah Lunas"
+        onClose={() => setPaymentModal(null)}
+        onConfirm={handleConfirmPayment}
       />
 
       <ProviderReasonModal

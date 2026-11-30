@@ -1,3 +1,4 @@
+import { fromApiPayment } from './payment';
 import { getCategory } from '@/features/search/catalog';
 import { isBackendId } from '@/features/chat/chatSync';
 
@@ -159,6 +160,7 @@ export function fromApiBooking(row, { nowMs = Date.now() } = {}) {
     quantity,
     estimatedTotal,
     finalTotal,
+    payment: fromApiPayment(row.payment),
     note: row.customer_note ?? '',
     contact,
     autoCancelHours:

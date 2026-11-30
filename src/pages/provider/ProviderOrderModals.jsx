@@ -271,3 +271,86 @@ export function ProviderCompleteModal({ order, onClose, onConfirm }) {
     </Dialog>
   );
 }
+
+/** Konfirmasi sederhana tanpa isian (tandai lunas, ubah semua layanan). */
+export function ProviderConfirmModal({
+  open,
+  title,
+  description,
+  confirmLabel,
+  danger = false,
+  onClose,
+  onConfirm,
+}) {
+  const id = useId();
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const handleConfirm = async () => {
+    setError('');
+    setBusy(true);
+    try {
+      await onConfirm();
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Permintaan gagal diproses. Silakan coba lagi.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onClose={() => !busy && onClose()}
+      role="alertdialog"
+      labelledBy={`${id}-title`}
+      describedBy={`${id}-desc`}
+      className="dialog--xs"
+    >
+      <div className="dialog__form">
+        <div className="dialog__head">
+          <div className="dialog__head-text">
+            <h2 id={`${id}-title`} className="dialog__title">
+              {title}
+            </h2>
+            <p id={`${id}-desc`} className="dialog__desc">
+              {description}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="dialog__close"
+            aria-label="Tutup dialog"
+            onClick={onClose}
+            disabled={busy}
+          >
+            <XIcon size={20} />
+          </button>
+        </div>
+        {error && (
+          <p className="form-field__error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="dialog__actions">
+          <button
+            type="button"
+            className="btn btn--outline btn--md"
+            onClick={onClose}
+            disabled={busy}
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            className={`btn btn--md ${danger ? 'btn--danger-solid' : 'btn--primary'}`}
+            onClick={handleConfirm}
+            disabled={busy}
+          >
+            {busy ? 'Memproses...' : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
