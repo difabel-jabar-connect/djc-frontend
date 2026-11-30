@@ -19,11 +19,14 @@ function readStoredUser() {
  * Sesi pengguna di sisi klien. Token tetap di cookie HttpOnly (dikelola backend);
  * yang disimpan di sessionStorage hanya cache tampilan (nama, peran) dan diverifikasi
  * ulang terhadap `GET /auth/me` saat aplikasi dimuat (OWASP A01/A07).
+ * `status` bernilai 'checking' selama tab baru menunggu GET /auth/me, lalu 'ready'.
  */
 export function AuthProvider({ children, initialUser }) {
   const [user, setUser] = useState(() =>
     initialUser !== undefined ? toSessionUser(initialUser) : readStoredUser(),
   );
+  // 'checking' = belum ada cache sesi di tab ini dan GET /auth/me belum selesai; 'ready' = keputusan sesi sudah final.
+  const [status, setStatus] = useState(initialUser !== undefined || user ? 'ready' : 'checking');
   const userIdRef = useRef(user?.id ?? null);
 
   // Verifikasi sesi cookie HttpOnly ke backend saat mount (tidak jalan saat unit test menyuntik initialUser).
@@ -35,14 +38,16 @@ export function AuthProvider({ children, initialUser }) {
       .then((data) => {
         if (ignore) return;
         const verified = toSessionUser(data?.user ?? data);
-        if (!verified) return;
-        userIdRef.current = verified.id ?? null;
-        setUser(verified);
-        try {
-          sessionStorage.setItem(STORAGE_KEY, JSON.stringify(verified));
-        } catch {
-          // abaikan
+        if (verified) {
+          userIdRef.current = verified.id ?? null;
+          setUser(verified);
+          try {
+            sessionStorage.setItem(STORAGE_KEY, JSON.stringify(verified));
+          } catch {
+            // abaikan
+          }
         }
+        setStatus('ready');
       })
       .catch((error) => {
         if (ignore || error?.name === 'AbortError') return;
@@ -55,12 +60,14 @@ export function AuthProvider({ children, initialUser }) {
           } catch {
             // abaikan
           }
+          setStatus('ready');
           return;
         }
         // Saat backend tidak terjangkau, pertahankan akun demo offline hanya di mode development.
         if (!ALLOW_OFFLINE_AUTH_FALLBACK || isBackendId(userIdRef.current)) {
           // Jangan langsung menghapus saat gangguan jaringan sementara untuk akun backend.
         }
+        setStatus('ready');
       });
     return () => {
       ignore = true;
@@ -77,6 +84,7 @@ export function AuthProvider({ children, initialUser }) {
     }
     userIdRef.current = next?.id ?? null;
     setUser(next);
+    setStatus('ready');
     try {
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     } catch {
@@ -96,6 +104,7 @@ export function AuthProvider({ children, initialUser }) {
     resetChatSync();
     userIdRef.current = null;
     setUser(null);
+    setStatus('ready');
     try {
       sessionStorage.removeItem(STORAGE_KEY);
     } catch {
@@ -103,6 +112,6 @@ export function AuthProvider({ children, initialUser }) {
     }
   }, []);
 
-  const value = useMemo(() => ({ user, signIn, signOut }), [user, signIn, signOut]);
+  const value = useMemo(() => ({ user, status, signIn, signOut }), [user, status, signIn, signOut]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

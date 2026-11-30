@@ -1399,3 +1399,11 @@ html:has(.app-header) {
 .booking-avatar--img {
   object-fit: cover;
 }
+
+/* Status pemeriksaan sesi di rute terlindungi (tab baru menunggu GET /auth/me) */
+.route-checking {
+  margin: 0;
+  padding: var(--space-6) var(--margin);
+  color: var(--color-text-muted);
+  font-size: var(--step-body);
+}

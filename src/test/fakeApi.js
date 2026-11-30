@@ -433,6 +433,8 @@ export const fakeApi = {
   calls: [],
   /** true → setiap permintaan gagal seperti server mati (ERR_NET_FAIL di klien). */
   offline: false,
+  /** Pengguna di balik cookie sesi untuk GET /auth/me (format backend), atau null = belum masuk (401). */
+  sessionUser: null,
   /** Respons kustom untuk POST /bookings (mis. error validasi), atau null. */
   bookingResponse: null,
   /** Daftar booking mentah (format backend) untuk GET/PUT /bookings & POST /reviews. */
@@ -449,6 +451,7 @@ export const fakeApi = {
   reset() {
     this.calls = [];
     this.offline = false;
+    this.sessionUser = null;
     this.bookingResponse = null;
     this.bookings = [];
     this.cancelError = null;
@@ -477,6 +480,15 @@ export async function fakeFetch(input, init = {}) {
   if (fakeApi.offline) throw new TypeError('Failed to fetch');
 
   if (method === 'GET' && path === '/health') return json({ data: { status: 'ok' } });
+  if (method === 'GET' && path === '/auth/me') {
+    return fakeApi.sessionUser
+      ? json({ data: { user: fakeApi.sessionUser, provider_profile: null } })
+      : json(
+          { error: { code: 'UNAUTHENTICATED', message: 'Silakan masuk terlebih dahulu.' } },
+          401,
+        );
+  }
+  if (method === 'POST' && path === '/auth/logout') return json({ data: { logged_out: true } });
   if (method === 'GET' && path === '/categories') {
     return json({
       data: CATEGORIES.map((c, idx) => ({

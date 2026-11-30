@@ -6,16 +6,27 @@ import { homePathFor } from '@/features/auth/session';
 import { PATHS } from './paths';
 
 /**
- * Lindungi rute untuk peran tertentu. Belum masuk → ke halaman Masuk sambil membawa tujuan
- * lewat React Router `location.state` + sessionStorage (bukan `?next=` di URL agar path
- * internal/UUID tidak terekspos). Kalau sesi berakhir saat halaman ini terbuka (tombol Keluar),
- * arahkan ke Beranda supaya login berikutnya tidak kembali ke halaman yang ditinggalkan.
+ * Lindungi rute untuk peran tertentu. Selama sesi tab baru masih diverifikasi ke backend
+ * (`status === 'checking'`), tampilkan status pemeriksaan alih-alih mengarahkan ke halaman Masuk.
+ * Belum masuk → ke halaman Masuk sambil membawa tujuan lewat React Router `location.state` +
+ * sessionStorage (bukan `?next=` di URL agar path internal/UUID tidak terekspos). Kalau sesi
+ * berakhir saat halaman ini terbuka (tombol Keluar), arahkan ke Beranda supaya login berikutnya
+ * tidak kembali ke halaman yang ditinggalkan.
  */
 export default function RequireAuth({ allow }) {
-  const { user } = useAuth();
+  const { user, status } = useAuth();
   const location = useLocation();
-  const [openedSignedIn] = useState(Boolean(user));
+  const [openedSignedIn, setOpenedSignedIn] = useState(Boolean(user));
+  // Sesi bisa baru terverifikasi setelah mount (tab baru); catat agar Keluar mengarah ke Beranda, bukan ke Masuk.
+  if (user && !openedSignedIn) setOpenedSignedIn(true);
 
+  if (!user && status === 'checking') {
+    return (
+      <p className="route-checking" role="status">
+        Memeriksa sesi Anda…
+      </p>
+    );
+  }
   if (!user) {
     if (openedSignedIn) return <Navigate to={PATHS.home} replace />;
     const from = `${location.pathname}${location.search}${location.hash}`;
