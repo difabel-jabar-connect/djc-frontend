@@ -482,13 +482,21 @@ export async function fakeFetch(input, init = {}) {
   if (method === 'GET' && path === '/health') return json({ data: { status: 'ok' } });
   if (method === 'GET' && path === '/auth/me') {
     return fakeApi.sessionUser
-      ? json({ data: { user: fakeApi.sessionUser, provider_profile: null } })
+      ? json({
+          data: {
+            user: fakeApi.sessionUser,
+            ...(fakeApi.sessionUser.role === 'provider' ? { provider_profile: null } : {}),
+          },
+        })
       : json(
           { error: { code: 'UNAUTHENTICATED', message: 'Silakan masuk terlebih dahulu.' } },
           401,
         );
   }
-  if (method === 'POST' && path === '/auth/logout') return json({ data: { logged_out: true } });
+  if (method === 'POST' && path === '/auth/logout') {
+    fakeApi.sessionUser = null;
+    return json({ data: { logged_out: true } });
+  }
   if (method === 'GET' && path === '/categories') {
     return json({
       data: CATEGORIES.map((c, idx) => ({

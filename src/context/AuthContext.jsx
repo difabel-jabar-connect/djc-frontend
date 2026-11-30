@@ -25,22 +25,28 @@ export function AuthProvider({ children, initialUser }) {
   const [user, setUser] = useState(() =>
     initialUser !== undefined ? toSessionUser(initialUser) : readStoredUser(),
   );
-  // 'checking' = belum ada cache sesi di tab ini dan GET /auth/me belum selesai; 'ready' = keputusan sesi sudah final.
+  // 'checking' = tab baru tanpa cache sesi & GET /auth/me belum selesai; 'ready' = UI boleh memutuskan navigasi.
   const [status, setStatus] = useState(initialUser !== undefined || user ? 'ready' : 'checking');
+  const [signedOut, setSignedOut] = useState(false);
   const userIdRef = useRef(user?.id ?? null);
+  const authVersionRef = useRef(0);
+  const verifyControllerRef = useRef(null);
 
   // Verifikasi sesi cookie HttpOnly ke backend saat mount (tidak jalan saat unit test menyuntik initialUser).
   useEffect(() => {
     if (initialUser !== undefined) return undefined;
+    const version = ++authVersionRef.current;
     const controller = new AbortController();
+    verifyControllerRef.current = controller;
     let ignore = false;
     getMe({ signal: controller.signal })
       .then((data) => {
-        if (ignore) return;
+        if (ignore || authVersionRef.current !== version) return;
         const verified = toSessionUser(data?.user ?? data);
         if (verified) {
           userIdRef.current = verified.id ?? null;
           setUser(verified);
+          setSignedOut(false);
           try {
             sessionStorage.setItem(STORAGE_KEY, JSON.stringify(verified));
           } catch {
@@ -50,11 +56,12 @@ export function AuthProvider({ children, initialUser }) {
         setStatus('ready');
       })
       .catch((error) => {
-        if (ignore || error?.name === 'AbortError') return;
+        if (ignore || error?.name === 'AbortError' || authVersionRef.current !== version) return;
         // 401/403 dari server = cookie sudah habis atau sessionStorage dipalsukan → bersihkan sesi.
         if (error?.status === 401 || error?.status === 403) {
           userIdRef.current = null;
           setUser(null);
+          setSignedOut(false);
           try {
             sessionStorage.removeItem(STORAGE_KEY);
           } catch {
@@ -63,19 +70,28 @@ export function AuthProvider({ children, initialUser }) {
           setStatus('ready');
           return;
         }
-        // Saat backend tidak terjangkau, pertahankan akun demo offline hanya di mode development.
-        if (!ALLOW_OFFLINE_AUTH_FALLBACK || isBackendId(userIdRef.current)) {
-          // Jangan langsung menghapus saat gangguan jaringan sementara untuk akun backend.
+        // Saat backend tidak terjangkau di produksi, hapus cache sesi non-UUID agar akun demo palsu tidak bertahan.
+        if (!ALLOW_OFFLINE_AUTH_FALLBACK && userIdRef.current && !isBackendId(userIdRef.current)) {
+          userIdRef.current = null;
+          setUser(null);
+          try {
+            sessionStorage.removeItem(STORAGE_KEY);
+          } catch {
+            // abaikan
+          }
         }
         setStatus('ready');
       });
     return () => {
       ignore = true;
       controller.abort();
+      if (verifyControllerRef.current === controller) verifyControllerRef.current = null;
     };
   }, [initialUser]);
 
   const signIn = useCallback((raw) => {
+    authVersionRef.current += 1;
+    verifyControllerRef.current?.abort();
     const next = toSessionUser(raw);
     // Masuk (bukan sekadar memperbarui profil): alamat dimuat ulang dengan sesi yang baru.
     if (next?.id !== userIdRef.current) {
@@ -84,6 +100,7 @@ export function AuthProvider({ children, initialUser }) {
     }
     userIdRef.current = next?.id ?? null;
     setUser(next);
+    setSignedOut(false);
     setStatus('ready');
     try {
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -94,6 +111,8 @@ export function AuthProvider({ children, initialUser }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    authVersionRef.current += 1;
+    verifyControllerRef.current?.abort();
     try {
       await logoutRequest();
     } catch {
@@ -103,6 +122,7 @@ export function AuthProvider({ children, initialUser }) {
     resetAddressBook();
     resetChatSync();
     userIdRef.current = null;
+    setSignedOut(true);
     setUser(null);
     setStatus('ready');
     try {
@@ -112,6 +132,9 @@ export function AuthProvider({ children, initialUser }) {
     }
   }, []);
 
-  const value = useMemo(() => ({ user, status, signIn, signOut }), [user, status, signIn, signOut]);
+  const value = useMemo(
+    () => ({ user, status, signedOut, signIn, signOut }),
+    [user, status, signedOut, signIn, signOut],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

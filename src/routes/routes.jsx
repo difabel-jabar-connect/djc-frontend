@@ -65,7 +65,7 @@ export const routes = [
       { path: PATHS.resetPassword, element: <ResetPasswordPage /> },
       { path: PATHS.resetPasswordSuccess, element: <ResetPasswordSuccessPage /> },
       {
-        element: <RequireAuth allow="provider" />,
+        element: <RequireAuth allow="provider" standalone />,
         children: [
           { path: PATHS.providerDashboard, element: <ProviderDashboardPage /> },
           { path: PATHS.providerChat, element: <ProviderChatPage /> },
@@ -73,7 +73,7 @@ export const routes = [
         ],
       },
       {
-        element: <RequireAuth allow="admin" />,
+        element: <RequireAuth allow="admin" standalone />,
         children: [
           {
             path: PATHS.adminDashboard,
@@ -102,7 +102,7 @@ export const routes = [
         ],
       },
       {
-        element: <RequireAuth allow="admin" />,
+        element: <RequireAuth allow="admin" standalone />,
         children: [
           {
             path: PATHS.pengelola,
