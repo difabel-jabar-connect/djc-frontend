@@ -1,14 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useAuth } from '@/context/useAuth';
+import { apiErrorMessage } from '@/lib/api/client';
 import { homePathFor } from '@/features/auth/session';
 import { useGoogleAuth } from '@/features/auth/useGoogleAuth';
 import { register } from '@/features/auth/authApi';
 import { PASSWORD_MIN, passwordStrength } from '@/features/auth/password';
 import { PHONE_PATTERN, normalizePhone } from '@/features/auth/phone';
-import { DOMICILE_OPTIONS } from '@/features/auth/registerOptions';
-import { CATEGORIES } from '@/features/search/catalog';
 import { PATHS, isBookingNext } from '@/routes/paths';
 import {
   clearAuthRedirect,
@@ -17,15 +16,10 @@ import {
   saveAuthRedirect,
 } from '@/features/auth/redirect';
 import {
-  CheckIcon,
-  ChevronDownIcon,
   CircleCheckIcon,
-  GridIcon,
   HeartIcon,
-  InfoIcon,
   MailIcon,
   MapIcon,
-  MapPinIcon,
   ShieldCheckIcon,
   UserIcon,
 } from '@/components/ui/icons';
@@ -42,38 +36,28 @@ const HIGHLIGHTS = [
   { text: 'Dukung kemandirian alumni difabel', icon: HeartIcon },
 ];
 
-const ROLES = {
-  pengguna: {
-    label: 'Pengguna',
-    help: 'Untuk masyarakat yang ingin mencari dan memesan layanan.',
-    submit: 'Daftar',
-    apiRole: 'customer',
-  },
-  mitra: {
-    label: 'Mitra Penyedia Layanan',
-    help: 'Khusus alumni UPTD PPSGHD Jawa Barat. Akun akan diverifikasi oleh pengelola sebelum aktif.',
-    submit: 'Daftar sebagai Mitra',
-    apiRole: 'provider',
-  },
-};
+/** Pendaftaran mandiri hanya untuk Pengguna (API-04): akun Mitra dibuat oleh pengelola UPTD PPSGHD. */
+const API_ROLE = 'customer';
 
-const FIELD_ORDER = ['nama', 'email', 'wa', 'kota', 'kategori', 'sandi', 'sandi2', 'setuju'];
+const FIELD_ORDER = ['nama', 'email', 'wa', 'sandi', 'sandi2', 'setuju'];
 
 function validate(form) {
   const errors = {};
-  const mitra = form.role === 'mitra';
-  if (!form.name.trim()) errors.nama = 'Nama lengkap wajib diisi.';
+  const trimmedName = form.name.trim();
+  if (!trimmedName) errors.nama = 'Nama lengkap wajib diisi.';
+  else if (trimmedName.length < 2) errors.nama = 'Nama lengkap minimal 2 karakter.';
+  else if (trimmedName.length > 100) errors.nama = 'Nama lengkap maksimal 100 karakter.';
   if (!form.email.trim()) errors.email = 'Email wajib diisi.';
+  else if (form.email.trim().length > 255) errors.email = 'Email maksimal 255 karakter.';
   else if (!EMAIL_PATTERN.test(form.email.trim()))
     errors.email = 'Format email belum benar, contoh: nama@email.com.';
   if (!form.phone) errors.wa = 'Nomor HP wajib diisi.';
   else if (!PHONE_PATTERN.test(normalizePhone(form.phone)))
     errors.wa = 'Nomor HP belum valid, contoh: 81234567890.';
-  if (mitra && !form.city) errors.kota = 'Pilih kota/kabupaten domisili.';
-  if (mitra && !form.category) errors.kategori = 'Pilih kategori keahlian.';
   if (!form.password) errors.sandi = 'Kata sandi wajib diisi.';
   else if (form.password.length < PASSWORD_MIN)
     errors.sandi = `Kata sandi minimal ${PASSWORD_MIN} karakter.`;
+  else if (form.password.length > 72) errors.sandi = 'Kata sandi maksimal 72 karakter.';
   if (!form.confirm) errors.sandi2 = 'Ulangi kata sandi Anda.';
   else if (form.confirm !== form.password) errors.sandi2 = 'Konfirmasi kata sandi tidak sama.';
   if (!form.agree)
@@ -81,8 +65,8 @@ function validate(form) {
   return errors;
 }
 
-/** Isian yang tetap wajib saat daftar dengan Google (nama, email & sandi dari akun Google). */
-const GOOGLE_REQUIRED = ['kota', 'kategori', 'setuju'];
+/** Isian yang tetap wajib saat daftar dengan Google (nomor HP wajib di backend POST /auth/google). */
+const GOOGLE_REQUIRED = ['wa', 'setuju'];
 
 function StrengthMeter({ password }) {
   const strength = passwordStrength(password);
@@ -100,7 +84,7 @@ function StrengthMeter({ password }) {
   );
 }
 
-/** Halaman Daftar Akun (US-CUST-01) — Pengguna atau Mitra Penyedia Layanan (?peran=mitra). */
+/** Halaman Daftar Akun (US-CUST-01) — khusus Pengguna; akun Mitra dibuat oleh pengelola (API-04). */
 export default function RegisterPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -108,37 +92,42 @@ export default function RegisterPage() {
   const [searchParams] = useSearchParams();
   // Tujuan setelah akun siap (mis. lanjut pemesanan) — dibawa lewat location.state, bukan `?next=`.
   const legacyNext = searchParams.get('next');
+  const legacyRole = searchParams.get('peran');
   const next =
     readAuthRedirect(location.state) ?? (legacyNext ? safeRedirectPath(legacyNext, null) : null);
   const loginState = next ? { from: next } : undefined;
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    if (!legacyNext) return;
-    const safe = saveAuthRedirect(legacyNext);
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!legacyNext && !legacyRole) return;
+    const safe = legacyNext ? saveAuthRedirect(legacyNext) : next;
     const cleanParams = new URLSearchParams(searchParams);
     cleanParams.delete('next');
+    cleanParams.delete('peran');
     const qs = cleanParams.toString();
     navigate(qs ? `${PATHS.register}?${qs}` : PATHS.register, {
       replace: true,
       state: safe ? { from: safe } : undefined,
     });
-  }, [legacyNext, navigate, searchParams]);
+  }, [legacyNext, legacyRole, navigate, next, searchParams]);
   const [form, setForm] = useState({
-    role: searchParams.get('peran') === 'mitra' ? 'mitra' : 'pengguna',
     name: '',
     email: '',
     phone: '',
-    city: '',
-    category: '',
     password: '',
     confirm: '',
     agree: false,
   });
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState({ state: 'idle', message: '' });
-  const role = ROLES[form.role];
-  const isMitra = form.role === 'mitra';
-  useDocumentTitle(isMitra ? 'Daftar Mitra' : 'Daftar Akun');
+  useDocumentTitle('Daftar Akun');
 
   const update = (key) => (event) => {
     const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
@@ -147,8 +136,23 @@ export default function RegisterPage() {
     if (Object.keys(errors).length) setErrors(validate(next));
   };
 
+  const google = useGoogleAuth({
+    intent: 'register',
+    errorMessages: { 409: 'Akun Google ini sudah terdaftar.' },
+    onSuccess: (data) => {
+      if (!mountedRef.current) return;
+      const user = data?.user ?? data;
+      clearAuthRedirect();
+      navigate(next ?? homePathFor(signIn(user)?.role), { replace: true });
+    },
+  });
+
+  const loading = status.state === 'loading';
+  const busy = loading || google.loading;
+
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (busy) return;
     const nextErrors = validate(form);
     setErrors(nextErrors);
     const firstInvalid = FIELD_ORDER.find((key) => nextErrors[key]);
@@ -161,46 +165,29 @@ export default function RegisterPage() {
     try {
       const email = form.email.trim();
       await register({
-        role: role.apiRole,
+        role: API_ROLE,
         name: form.name.trim(),
         email,
         phone: `+62${normalizePhone(form.phone)}`,
         password: form.password,
-        ...(isMitra && { city: form.city, category: form.category }),
       });
-      navigate(PATHS.registerSuccess, { state: { email, role: form.role, from: next } });
+      if (!mountedRef.current) return;
+      navigate(PATHS.registerSuccess, { state: { email, from: next } });
     } catch (error) {
+      if (!mountedRef.current) return;
       const message =
         error?.status === 409
           ? 'Email ini sudah terdaftar. Silakan masuk atau gunakan email lain.'
-          : error?.message || 'Terjadi kesalahan. Silakan coba lagi.';
+          : apiErrorMessage(error, 'Terjadi kesalahan. Silakan coba lagi.');
       setStatus({ state: 'error', message });
     }
   };
 
-  const google = useGoogleAuth({
-    intent: 'register',
-    errorMessages: { 409: 'Akun Google ini sudah terdaftar.' },
-    onSuccess: (data) => {
-      const user = data?.user ?? data;
-      if (isMitra) {
-        // Mitra menunggu verifikasi pengelola sebelum bisa masuk.
-        navigate(PATHS.registerSuccess, {
-          state: { email: user?.email, role: 'mitra', via: 'google' },
-        });
-      } else {
-        clearAuthRedirect();
-        navigate(next ?? homePathFor(signIn(user)?.role), { replace: true });
-      }
-    },
-  });
-
   const handleGoogle = () => {
+    if (busy) return;
     const allErrors = validate(form);
-    const phoneFilled = Boolean(form.phone);
-    const keys = [...GOOGLE_REQUIRED, ...(phoneFilled ? ['wa'] : [])];
     const nextErrors = Object.fromEntries(
-      Object.entries(allErrors).filter(([key]) => keys.includes(key)),
+      Object.entries(allErrors).filter(([key]) => GOOGLE_REQUIRED.includes(key)),
     );
     setErrors(nextErrors);
     const firstInvalid = FIELD_ORDER.find((key) => nextErrors[key]);
@@ -209,19 +196,16 @@ export default function RegisterPage() {
       return;
     }
     google.start({
-      role: role.apiRole,
-      ...(phoneFilled && { phone: `+62${normalizePhone(form.phone)}` }),
-      ...(isMitra && { city: form.city, category: form.category }),
+      role: API_ROLE,
+      phone: `+62${normalizePhone(form.phone)}`,
     });
   };
-
-  const loading = status.state === 'loading';
 
   return (
     <div className="auth-page">
       <AuthIntro
         title="Mulai Terhubung Bersama Kami!"
-        text="Daftar sekarang untuk menemukan layanan dari alumni difabel terdekat, atau tawarkan keahlian Anda kepada masyarakat Jawa Barat."
+        text="Daftar sekarang untuk mencari dan memesan layanan dari alumni difabel UPTD PPSGHD di sekitar Anda."
         highlights={HIGHLIGHTS}
       />
 
@@ -237,7 +221,7 @@ export default function RegisterPage() {
             <p>Lengkapi data berikut untuk membuat akun.</p>
           </div>
 
-          {isBookingNext(next) && !isMitra && (
+          {isBookingNext(next) && (
             <p className="auth-info" role="status">
               Setelah akun dibuat dan Anda masuk, pemesanan dilanjutkan ke Detail Pesanan. Layanan
               dan jadwal yang Anda pilih sudah tersimpan.
@@ -250,31 +234,19 @@ export default function RegisterPage() {
             </p>
           )}
 
-          <fieldset className="role-switch">
-            <legend className="auth-label">Daftar sebagai</legend>
-            <div className="role-switch__options">
-              {Object.entries(ROLES).map(([key, option]) => (
-                <label key={key} className="role-switch__option">
-                  <input
-                    type="radio"
-                    name="peran"
-                    value={key}
-                    checked={form.role === key}
-                    onChange={update('role')}
-                    aria-describedby="peran-help"
-                  />
-                  <span>
-                    {form.role === key && <CheckIcon size={18} />}
-                    {option.label}
-                  </span>
-                </label>
-              ))}
-            </div>
-            <p id="peran-help" className="role-switch__help" aria-live="polite">
-              <InfoIcon size={16} />
-              {role.help}
+          <div className="auth-notice" id="info-mitra">
+            <span className="icon-tile icon-tile--primary" aria-hidden="true">
+              <ShieldCheckIcon size={18} />
+            </span>
+            <p>
+              <strong>Ingin menjadi Mitra Penyedia Layanan?</strong> Akun mitra khusus alumni UPTD
+              PPSGHD Jawa Barat dan dibuat oleh pengelola UPTD PPSGHD. Hubungi pengelola UPTD PPSGHD
+              untuk pembuatan akun mitra.{' '}
+              <Link to={`${PATHS.about}#kontak`} className="auth-link auth-link--strong">
+                Pelajari kemitraan
+              </Link>
             </p>
-          </fieldset>
+          </div>
 
           <AuthField id="nama" label="Nama Lengkap" icon={UserIcon} error={errors.nama}>
             {({ describedBy, invalid }) => (
@@ -282,6 +254,7 @@ export default function RegisterPage() {
                 id="nama"
                 type="text"
                 autoComplete="name"
+                maxLength={100}
                 required
                 placeholder="Masukkan nama lengkap"
                 value={form.name}
@@ -298,6 +271,7 @@ export default function RegisterPage() {
                 id="email"
                 type="email"
                 autoComplete="email"
+                maxLength={255}
                 required
                 placeholder="contoh@email.com"
                 value={form.email}
@@ -312,6 +286,11 @@ export default function RegisterPage() {
             id="wa"
             label="Nomor HP"
             error={errors.wa}
+            help={
+              <p className="field-hint">
+                Wajib diisi untuk mendaftar (termasuk lewat Google) sebagai kontak pesanan.
+              </p>
+            }
             prefix={
               <span className="auth-input__prefix" aria-hidden="true">
                 +62
@@ -336,68 +315,6 @@ export default function RegisterPage() {
           <span id="wa-prefix" className="visually-hidden">
             Kode negara +62 sudah ditambahkan otomatis.
           </span>
-
-          {isMitra && (
-            <>
-              <AuthField
-                id="kota"
-                label="Kota/Kabupaten Domisili"
-                icon={MapPinIcon}
-                error={errors.kota}
-              >
-                {({ describedBy, invalid }) => (
-                  <>
-                    <select
-                      id="kota"
-                      required
-                      className={`auth-select${form.city ? '' : ' auth-select--placeholder'}`}
-                      value={form.city}
-                      onChange={update('city')}
-                      aria-invalid={invalid}
-                      aria-describedby={describedBy}
-                    >
-                      <option value="">Pilih kota/kabupaten</option>
-                      {DOMICILE_OPTIONS.map((city) => (
-                        <option key={city} value={city}>
-                          {city}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDownIcon className="auth-select__chevron" />
-                  </>
-                )}
-              </AuthField>
-
-              <AuthField
-                id="kategori"
-                label="Kategori Keahlian"
-                icon={GridIcon}
-                error={errors.kategori}
-              >
-                {({ describedBy, invalid }) => (
-                  <>
-                    <select
-                      id="kategori"
-                      required
-                      className={`auth-select${form.category ? '' : ' auth-select--placeholder'}`}
-                      value={form.category}
-                      onChange={update('category')}
-                      aria-invalid={invalid}
-                      aria-describedby={describedBy}
-                    >
-                      <option value="">Pilih kategori keahlian</option>
-                      {CATEGORIES.map((category) => (
-                        <option key={category.slug} value={category.slug}>
-                          {category.label}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDownIcon className="auth-select__chevron" />
-                  </>
-                )}
-              </AuthField>
-            </>
-          )}
 
           <PasswordField
             id="sandi"
@@ -443,22 +360,13 @@ export default function RegisterPage() {
             )}
           </div>
 
-          {isMitra && (
-            <div className="auth-notice">
-              <span className="icon-tile icon-tile--primary" aria-hidden="true">
-                <ShieldCheckIcon size={18} />
-              </span>
-              <p>Setelah mendaftar, lengkapi profil dan tunggu verifikasi dari UPTD PPSGHD.</p>
-            </div>
-          )}
-
           <button
             type="submit"
             className="btn btn--primary btn--block auth-submit"
-            disabled={loading}
+            disabled={busy}
             aria-busy={loading}
           >
-            {loading ? 'Memproses…' : role.submit}
+            {loading ? 'Memproses…' : 'Daftar'}
           </button>
 
           <div className="auth-divider" aria-hidden="true">
@@ -468,6 +376,7 @@ export default function RegisterPage() {
           <GoogleAuthButton
             label="Daftar dengan Google"
             google={google}
+            disabled={loading}
             onClick={handleGoogle}
             action={
               google.errorCode === 409 && (

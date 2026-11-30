@@ -469,6 +469,19 @@ export default function AboutPage() {
               </li>
             ))}
           </ul>
+          <div className="about-card about-card--row about-partners-note">
+            <span className="about-icon about-icon--lg about-icon--navy" aria-hidden="true">
+              <InfoIcon size={24} />
+            </span>
+            <div>
+              <h3 className="about-partners__name">Cara Menjadi Mitra Penyedia Layanan</h3>
+              <p>
+                Akun mitra khusus bagi alumni UPTD PPSGHD Jawa Barat dan dibuat langsung oleh
+                pengelola. Hubungi pengelola UPTD PPSGHD Jawa Barat dengan membawa data diri dan
+                informasi keahlian Anda untuk verifikasi serta pembuatan akun mitra.
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 

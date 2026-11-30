@@ -542,6 +542,13 @@
   line-height: 28px;
 }
 
+.about-partners-note {
+  max-width: 960px;
+  margin: var(--space-4) auto 0;
+  gap: 18px;
+  padding: 24px 28px;
+}
+
 /* ----- CTA ----- */
 /* Jarak atas sama dengan antar-section lain agar tidak menempel ke kartu mitra. */
 .about-cta-wrap {

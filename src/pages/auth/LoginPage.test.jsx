@@ -175,3 +175,15 @@ describe('Halaman Masuk', () => {
     expect(await screen.findByRole('heading', { level: 1, name: /halo, budi!/i })).toBeVisible();
   });
 });
+
+describe('Tautan kemitraan di halaman Masuk (#44)', () => {
+  it('tidak menawarkan daftar Mitra dan mengarah ke informasi kemitraan', () => {
+    renderAt('/login');
+    expect(screen.queryByRole('link', { name: 'Daftar sebagai Mitra' })).not.toBeInTheDocument();
+    expect(screen.getByText(/akun mitra dibuat oleh pengelola/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Pelajari kemitraan' })).toHaveAttribute(
+      'href',
+      '/tentang#kontak',
+    );
+  });
+});

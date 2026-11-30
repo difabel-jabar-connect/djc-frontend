@@ -52,6 +52,9 @@ describe('Halaman Tentang', () => {
     );
     expect(screen.getByRole('link', { name: /hubungi kami/i })).toHaveAttribute('href', '#kontak');
     expect(document.getElementById('kontak')).toHaveTextContent('UPTD PPSGHD Jawa Barat');
+    expect(document.getElementById('kontak')).toHaveTextContent(
+      'Cara Menjadi Mitra Penyedia Layanan',
+    );
   });
 
   it('peta 3D hero menampilkan titik lokasi yang sama dengan Beranda', () => {
