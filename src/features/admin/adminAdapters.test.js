@@ -14,7 +14,13 @@ describe('adminAdapters', () => {
       alumni_reg_no: 'AL-2024-006',
       city: 'Kota Cimahi',
       district: 'Cimahi Utara',
+      address_detail: 'Jl. Cibabat No. 12',
       has_location: true,
+      has_portfolio: true,
+      has_service: true,
+      has_schedule: false,
+      has_nik: true,
+      nik_submitted_at: '2026-10-18T08:05:00.000Z',
       verification_status: 'pending',
       verified_at: null,
       created_at: '2026-10-18T08:00:00.000Z',
@@ -28,8 +34,14 @@ describe('adminAdapters', () => {
     });
 
     expect(mapped.status).toBe('menunggu');
+    expect(mapped.address).toBe('Jl. Cibabat No. 12');
     expect(mapped.checklist.location).toBe(true);
+    expect(mapped.checklist.portfolio).toBe(true);
+    expect(mapped.checklist.service).toBe(true);
+    expect(mapped.checklist.schedule).toBe(false);
     expect(mapped.checklist.alumni).toBe(true);
+    expect(mapped.hasNik).toBe(true);
+    expect(mapped.nikSubmittedAt).toBe('2026-10-18T08:05:00.000Z');
     expect(mapped.email).toBe('yusuf@djc.test');
     expect(mapped.decision).toBeNull();
   });

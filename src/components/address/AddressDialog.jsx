@@ -166,7 +166,7 @@ function PinMap({ center, onMove, mapRef }) {
   );
 }
 
-function AddressForm({ initialCenter, address, onSave, onClose }) {
+function AddressForm({ initialCenter, address, locationOnly = false, onSave, onClose }) {
   const id = useId();
   const editing = Boolean(address);
   const mapRef = useRef(null);
@@ -296,7 +296,7 @@ function AddressForm({ initialCenter, address, onSave, onClose }) {
     }
   };
 
-  const title = editing ? 'Ubah Alamat' : 'Tambah Alamat';
+  const title = locationOnly ? 'Pilih Titik Lokasi' : editing ? 'Ubah Alamat' : 'Tambah Alamat';
 
   return (
     <form className="dialog__form address-form" noValidate onSubmit={handleSubmit}>
@@ -384,29 +384,31 @@ function AddressForm({ initialCenter, address, onSave, onClose }) {
         )}
       </div>
 
-      <fieldset className="address-labels">
-        <legend className="field-label">Simpan sebagai</legend>
-        <div className="address-labels__options">
-          {ADDRESS_LABELS.map((option) => {
-            const Icon = LABEL_ICONS[option];
-            return (
-              <label key={option} className="address-label-chip">
-                <input
-                  type="radio"
-                  name={`${id}-label`}
-                  value={option}
-                  checked={label === option}
-                  onChange={() => setLabel(option)}
-                />
-                <span>
-                  <Icon size={18} />
-                  {option}
-                </span>
-              </label>
-            );
-          })}
-        </div>
-      </fieldset>
+      {!locationOnly && (
+        <fieldset className="address-labels">
+          <legend className="field-label">Simpan sebagai</legend>
+          <div className="address-labels__options">
+            {ADDRESS_LABELS.map((option) => {
+              const Icon = LABEL_ICONS[option];
+              return (
+                <label key={option} className="address-label-chip">
+                  <input
+                    type="radio"
+                    name={`${id}-label`}
+                    value={option}
+                    checked={label === option}
+                    onChange={() => setLabel(option)}
+                  />
+                  <span>
+                    <Icon size={18} />
+                    {option}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
 
       <div className="field">
         <label htmlFor={`${id}-text`} className="field-label">
@@ -445,32 +447,36 @@ function AddressForm({ initialCenter, address, onSave, onClose }) {
         )}
       </div>
 
-      <div className="field">
-        <label htmlFor={`${id}-detail`} className="field-label">
-          Detail lainnya <span className="address-form__optional">(opsional)</span>
-        </label>
-        <div className="input-shell">
-          <input
-            id={`${id}-detail`}
-            type="text"
-            maxLength={ADDRESS_DETAIL_MAX}
-            className="input-shell__control"
-            placeholder="Contoh: pagar hijau, dekat masjid, lantai 2"
-            value={detail}
-            onChange={(event) => setDetail(event.target.value)}
-          />
-        </div>
-      </div>
+      {!locationOnly && (
+        <>
+          <div className="field">
+            <label htmlFor={`${id}-detail`} className="field-label">
+              Detail lainnya <span className="address-form__optional">(opsional)</span>
+            </label>
+            <div className="input-shell">
+              <input
+                id={`${id}-detail`}
+                type="text"
+                maxLength={ADDRESS_DETAIL_MAX}
+                className="input-shell__control"
+                placeholder="Contoh: pagar hijau, dekat masjid, lantai 2"
+                value={detail}
+                onChange={(event) => setDetail(event.target.value)}
+              />
+            </div>
+          </div>
 
-      {!address?.primary && (
-        <label className="address-primary">
-          <input
-            type="checkbox"
-            checked={primary}
-            onChange={(event) => setPrimary(event.target.checked)}
-          />
-          Jadikan alamat utama
-        </label>
+          {!address?.primary && (
+            <label className="address-primary">
+              <input
+                type="checkbox"
+                checked={primary}
+                onChange={(event) => setPrimary(event.target.checked)}
+              />
+              Jadikan alamat utama
+            </label>
+          )}
+        </>
       )}
 
       {saveError && (
@@ -486,7 +492,7 @@ function AddressForm({ initialCenter, address, onSave, onClose }) {
         </button>
         <button type="submit" className="btn btn--primary" disabled={saving} aria-busy={saving}>
           {saving && <SpinnerIcon size={18} className="spin" />}
-          {saving ? 'Menyimpan…' : 'Simpan Alamat'}
+          {saving ? 'Menyimpan…' : locationOnly ? 'Simpan Titik Lokasi' : 'Simpan Alamat'}
         </button>
       </div>
     </form>
@@ -502,7 +508,14 @@ const isPoint = (point) => Number.isFinite(point?.lat) && Number.isFinite(point?
  * gagal (error dilempar), dan pemanggil menutupnya setelah berhasil. Dirender di <body> agar
  * form-nya tidak bersarang di form pesanan.
  */
-export default function AddressDialog({ open, address, initialCenter, onSave, onClose }) {
+export default function AddressDialog({
+  open,
+  address,
+  initialCenter,
+  locationOnly = false,
+  onSave,
+  onClose,
+}) {
   const start = isPoint(address) ? address : isPoint(initialCenter) ? initialCenter : BANDUNG;
   return createPortal(
     <Dialog
@@ -516,6 +529,7 @@ export default function AddressDialog({ open, address, initialCenter, onSave, on
           key={address?.id ?? 'baru'}
           initialCenter={{ lat: start.lat, lng: start.lng }}
           address={address}
+          locationOnly={locationOnly}
           onSave={onSave}
           onClose={onClose}
         />

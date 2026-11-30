@@ -25,6 +25,12 @@ export async function listAdminProviders({ page = 1, limit = 50, status, q, sign
   return Array.isArray(res?.data) ? res.data : [];
 }
 
+/** Ambil NIK asli terdekripsi milik penyedia untuk verifikasi admin (`GET /admin/providers/:id/nik`). */
+export async function getAdminProviderNik(id) {
+  const res = await api.get(`/admin/providers/${encodeURIComponent(id)}/nik`);
+  return res?.data ?? null;
+}
+
 /** Verifikasi atau tolak penyedia (`PUT /admin/providers/:id/verify`). */
 export async function verifyAdminProvider(id, { status, note }) {
   const payload = note ? { status, note } : { status };

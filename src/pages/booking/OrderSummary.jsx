@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/icons';
 import { formatLongDate } from '@/features/booking/schedule';
 import { isHourly, priceLabel, timeLabel } from '@/features/booking/bookingDraft';
+import { ProviderAvatar } from '@/pages/customer/BookingParts';
 
 /** Rincian biaya (sidebar & langkah 4). Pembayaran langsung ke penyedia, tanpa biaya admin. */
 export function CostBreakdown({ pkg, hours, total, children }) {
@@ -104,13 +105,7 @@ export default function OrderSummary({
           Penyedia layanan
         </p>
         <div className="order-summary__provider" aria-labelledby="ringkasan-penyedia">
-          <span
-            className="order-summary__avatar"
-            style={{ backgroundColor: provider.avatarColor }}
-            aria-hidden="true"
-          >
-            {provider.initials}
-          </span>
+          <ProviderAvatar provider={provider} size={48} />
           <span>
             <strong>{provider.name}</strong>
             <span className="order-summary__muted">

@@ -39,10 +39,18 @@ describe('groupServicesByProvider', () => {
   it('satu kartu per penyedia, harga = layanan termurah, urutan dipertahankan', () => {
     const cards = groupServicesByProvider([
       service('s1', 'p1'),
-      service('s2', 'p2', { provider: provider('p2', { display_name: 'Siti Rahmawati' }) }),
+      service('s2', 'p2', {
+        provider: provider('p2', {
+          display_name: 'Siti Rahmawati',
+          photo_url: 'https://res.cloudinary.test/siti.webp',
+          photo_alt: 'Foto Siti',
+        }),
+      }),
       service('s3', 'p1', { pricing_type: 'hourly', price_amount: 50000 }),
     ]);
     expect(cards.map((card) => card.id)).toEqual(['p1', 'p2']);
+    expect(cards[1].photoUrl).toBe('https://res.cloudinary.test/siti.webp');
+    expect(cards[1].photoAlt).toBe('Foto Siti');
     expect(cards[0]).toMatchObject({
       name: 'Deni Setiawan',
       initials: 'DS',
@@ -64,7 +72,10 @@ describe('groupServicesByProvider', () => {
 
 describe('toProfile', () => {
   const data = {
-    ...provider('p1'),
+    ...provider('p1', {
+      photo_url: 'https://res.cloudinary.test/deni.webp',
+      photo_alt: 'Foto Deni',
+    }),
     bio: 'Alumni pelatihan servis elektronik.',
     communication_prefs: ['chat'],
     service_radius_km: 10,
@@ -85,7 +96,15 @@ describe('toProfile', () => {
       { day_of_week: 1, start_time: '08:00', end_time: '12:00' },
       { day_of_week: 3, start_time: '13:00', end_time: '17:00' },
     ],
-    portfolio: [],
+    portfolio: [
+      {
+        id: 'pf1',
+        title: 'Servis Kipas',
+        item_type: 'work_result',
+        image_url: 'https://res.cloudinary.test/pf1.webp',
+        image_alt: 'Kipas bersih',
+      },
+    ],
   };
 
   it('memetakan paket, hari kerja, dan jam layanan dari jadwal', () => {
@@ -93,6 +112,8 @@ describe('toProfile', () => {
     expect(profile).toMatchObject({
       id: 'p1',
       name: 'Deni Setiawan',
+      photoUrl: 'https://res.cloudinary.test/deni.webp',
+      photoAlt: 'Foto Deni',
       city: 'Bekasi',
       about: ['Alumni pelatihan servis elektronik.'],
       priceFrom: 60000,
@@ -100,6 +121,7 @@ describe('toProfile', () => {
       hours: '08.00 – 17.00 WIB',
       reviews: [],
     });
+    expect(profile.portfolio).toHaveLength(1);
     expect(profile.packages).toEqual([
       expect.objectContaining({
         id: 's1',

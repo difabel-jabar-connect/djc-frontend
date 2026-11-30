@@ -138,6 +138,8 @@ export function fromApiBooking(row, { nowMs = Date.now() } = {}) {
       name: providerName,
       initials: initialsOf(providerName),
       avatarColor: avatarColorFor(row.provider?.id ?? providerName),
+      photoUrl: row.provider?.photo_url ?? null,
+      photoAlt: row.provider?.photo_alt ?? null,
       city: cityLabel(row.provider?.city),
       district: row.provider?.district ?? null,
       rating: Number(row.provider?.rating_avg) || 0,

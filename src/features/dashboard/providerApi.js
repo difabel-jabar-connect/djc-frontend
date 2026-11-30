@@ -12,6 +12,12 @@ export async function updateOwnProviderProfile(payload) {
   return res?.data ?? null;
 }
 
+/** Simpan atau perbarui NIK penyedia untuk verifikasi admin (`PUT /provider/nik`). */
+export async function updateOwnNik(nik) {
+  const res = await api.put('/provider/nik', { nik });
+  return res?.data ?? null;
+}
+
 /** Daftar slot jadwal operasional mingguan (`GET /provider/availability`). */
 export async function getOwnAvailability({ signal } = {}) {
   const res = await api.get('/provider/availability', { signal });
@@ -46,6 +52,24 @@ export async function updateOwnService(id, payload) {
 export async function listOwnPortfolio({ signal } = {}) {
   const res = await api.get('/provider/portfolio', { signal });
   return Array.isArray(res?.data) ? res.data : [];
+}
+
+/** Unggah atau ganti foto profil penyedia (`PUT /provider/photo`). */
+export async function updateOwnProviderPhoto({ image, image_alt }) {
+  const res = await api.put('/provider/photo', { image, image_alt });
+  return res?.data ?? null;
+}
+
+/** Tambah karya portofolio milik penyedia (`POST /provider/portfolio`). */
+export async function createOwnPortfolioItem(payload) {
+  const res = await api.post('/provider/portfolio', payload);
+  return res?.data ?? null;
+}
+
+/** Hapus karya portofolio milik penyedia (`DELETE /provider/portfolio/:id`). */
+export async function deleteOwnPortfolioItem(id) {
+  const res = await api.delete(`/provider/portfolio/${encodeURIComponent(id)}`);
+  return res?.data ?? null;
 }
 
 /** Daftar pesanan masuk milik penyedia (`GET /bookings?limit=50`). */

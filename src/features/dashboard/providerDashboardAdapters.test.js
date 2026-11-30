@@ -105,6 +105,8 @@ describe('providerDashboardAdapters', () => {
         city: 'Bekasi',
         address_detail: 'Jl. Ahmad Yani',
         phone: '+6281234567890',
+        lat: -6.24,
+        lng: 106.98,
         photo_url: null,
       },
       portfolio: [{ id: 'pf1' }],
@@ -117,5 +119,14 @@ describe('providerDashboardAdapters', () => {
     expect(metrics.totalServices).toBe(2);
     expect(metrics.last7Days).toEqual([0, 0, 0, 0, 0, 1, 1]);
     expect(metrics.completeness).toBe(80);
+
+    const withoutCoords = computeProviderMetrics({
+      orders: [],
+      services: [],
+      profile: { display_name: 'Deni', city: 'Bekasi', address_detail: 'Jl. A', phone: '+62812' },
+      portfolio: [],
+      today,
+    });
+    expect(withoutCoords.completeness).toBe(0);
   });
 });

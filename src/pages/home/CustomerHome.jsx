@@ -43,6 +43,7 @@ import RouteMapSection from './RouteMapSection';
 import AccessibilitySection from './AccessibilitySection';
 import SectionHeader from './SectionHeader';
 import { HeroSearchForm, PopularCategories } from './HeroSearch';
+import { ProviderAvatar } from '@/pages/customer/BookingParts';
 import './customerHome.css';
 
 const PROGRESS_STEPS = [
@@ -126,13 +127,7 @@ function ActiveBookingBody({ booking }) {
   return (
     <>
       <div className="active-order__who">
-        <span
-          className="booking-avatar"
-          style={{ backgroundColor: provider.avatarColor }}
-          aria-hidden="true"
-        >
-          {provider.initials}
-        </span>
+        <ProviderAvatar provider={provider} />
         <div>
           <p className="active-order__name">{provider.name}</p>
           <p className="active-order__line">
@@ -224,13 +219,7 @@ function QuickReview({ booking }) {
         Beri Ulasan
       </h3>
       <div className="quick-review__order">
-        <span
-          className="booking-avatar"
-          style={{ backgroundColor: provider.avatarColor, '--avatar-size': '48px' }}
-          aria-hidden="true"
-        >
-          {provider.initials}
-        </span>
+        <ProviderAvatar provider={provider} size={48} />
         <span>
           <strong>
             {booking.service} – {provider.name}

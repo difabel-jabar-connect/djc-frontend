@@ -210,16 +210,32 @@ export function computeProviderMetrics({ orders, services, profile, portfolio = 
   const activeServices = services.filter((s) => s.is_active).length;
 
   const checklist = [
-    { label: 'Foto/Avatar profil', weight: 20, done: Boolean(profile?.photo_url) },
+    {
+      label: 'Foto/Avatar profil',
+      weight: 20,
+      done: Boolean(profile?.photo_url),
+      href: '#foto-profil',
+    },
     {
       label: 'Informasi dasar & alamat',
       weight: 30,
       done: Boolean(
-        profile?.display_name && profile?.city && profile?.address_detail && profile?.phone,
+        profile?.display_name &&
+        profile?.city &&
+        profile?.address_detail &&
+        profile?.phone &&
+        profile?.lat != null &&
+        profile?.lng != null,
       ),
+      href: '#profil',
     },
-    { label: 'Layanan aktif', weight: 35, done: activeServices > 0 },
-    { label: 'Portofolio hasil kerja', weight: 15, done: portfolio.length > 0 },
+    { label: 'Layanan aktif', weight: 35, done: activeServices > 0, href: '#layanan' },
+    {
+      label: 'Portofolio hasil kerja',
+      weight: 15,
+      done: portfolio.length > 0,
+      href: '#portofolio',
+    },
   ];
   const completeness = checklist.reduce((sum, item) => sum + (item.done ? item.weight : 0), 0);
 

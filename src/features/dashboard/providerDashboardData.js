@@ -107,10 +107,10 @@ export const TREND_TOTALS = {
 
 /** Kelengkapan profil; `weight` dalam persen (total 100). */
 export const PROFILE_CHECKLIST = [
-  { label: 'Foto/Avatar profil', weight: 20, done: true },
-  { label: 'Informasi dasar', weight: 30, done: true },
-  { label: 'Deskripsi layanan', weight: 35, done: true },
-  { label: 'Portofolio hasil kerja', weight: 15, done: false },
+  { label: 'Foto/Avatar profil', weight: 20, done: true, href: '#foto-profil' },
+  { label: 'Informasi dasar', weight: 30, done: true, href: '#profil' },
+  { label: 'Deskripsi layanan', weight: 35, done: true, href: '#layanan' },
+  { label: 'Portofolio hasil kerja', weight: 15, done: false, href: '#portofolio' },
 ];
 
 export const profileCompleteness = (items = PROFILE_CHECKLIST) =>

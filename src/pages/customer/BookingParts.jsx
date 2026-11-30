@@ -54,6 +54,16 @@ export function StatusBadge({ status, large = false }) {
 }
 
 export function ProviderAvatar({ provider, size = 52 }) {
+  if (provider?.photoUrl) {
+    return (
+      <img
+        src={provider.photoUrl}
+        alt={provider.photoAlt || provider.name}
+        className="booking-avatar booking-avatar--img"
+        style={{ '--avatar-size': `${size}px` }}
+      />
+    );
+  }
   return (
     <span
       className="booking-avatar"

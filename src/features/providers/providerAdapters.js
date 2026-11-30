@@ -89,6 +89,7 @@ export function groupServicesByProvider(services = []) {
       initials: initialsOf(provider.display_name),
       avatarColor: avatarColorFor(provider.id),
       photoUrl: provider.photo_url ?? null,
+      photoAlt: provider.photo_alt ?? null,
       rating: toNumber(provider.rating_avg) ?? 0,
       reviewCount: provider.rating_count ?? 0,
       categorySlug: slug,
@@ -164,6 +165,7 @@ export function toProfile(data) {
     initials: initialsOf(data.display_name),
     avatarColor: avatarColorFor(data.id),
     photoUrl: data.photo_url ?? null,
+    photoAlt: data.photo_alt ?? null,
     rating: toNumber(data.rating_avg) ?? 0,
     reviewCount: data.rating_count ?? 0,
     categorySlug: slug,
@@ -201,5 +203,6 @@ export function toProfile(data) {
     availability,
     workDays: workDaysFrom(availability),
     packages,
+    portfolio: Array.isArray(data.portfolio) ? data.portfolio : [],
   };
 }

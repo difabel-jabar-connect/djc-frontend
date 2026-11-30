@@ -77,4 +77,71 @@ describe('Halaman Profil Penyedia', () => {
     await user.click(screen.getByRole('button', { name: 'Coba Lagi' }));
     expect(await providerName('Siti Nurjanah')).toBeInTheDocument();
   });
+
+  it('menampilkan foto profil dan daftar portofolio publik jika tersedia dari API', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            data: {
+              id: 'p-ucup',
+              display_name: 'ucup',
+              photo_url: 'https://res.cloudinary.test/ucup.webp',
+              photo_alt: 'Foto ucup di bengkel',
+              bio: 'Siap melayani kebersihan.',
+              communication_prefs: ['chat'],
+              city: 'Kota Bandung',
+              district: 'Bojong',
+              public_lat: -6.92,
+              public_lng: 107.62,
+              service_radius_km: 10,
+              rating_avg: 0,
+              rating_count: 0,
+              skills: [],
+              services: [
+                {
+                  id: 'svc-ucup',
+                  title: 'Bersihin Rumah',
+                  category: { name: 'Kebersihan', slug: 'kebersihan' },
+                  pricing_type: 'fixed',
+                  price_amount: 250000,
+                  min_hours: null,
+                  duration_estimate_min: null,
+                  service_mode: 'at_customer',
+                },
+              ],
+              availability: [{ day_of_week: 1, start_time: '08:00', end_time: '17:00' }],
+              portfolio: [
+                {
+                  id: 'pf-1',
+                  title: 'Bersih Rumah Rapi',
+                  item_type: 'work_result',
+                  image_url: 'https://res.cloudinary.test/pf-ucup.webp',
+                  image_alt: 'Ruang tamu bersih setelah dikerjakan',
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    );
+
+    try {
+      renderAt('/provider/p-ucup');
+      expect(await providerName('ucup')).toBeInTheDocument();
+      expect(screen.getByRole('img', { name: 'Foto ucup di bengkel' })).toHaveAttribute(
+        'src',
+        'https://res.cloudinary.test/ucup.webp',
+      );
+      const portfolioSection = within(screen.getByRole('region', { name: /portofolio karya/i }));
+      expect(portfolioSection.getByText('Bersih Rumah Rapi')).toBeVisible();
+      expect(
+        portfolioSection.getByRole('img', { name: 'Ruang tamu bersih setelah dikerjakan' }),
+      ).toHaveAttribute('src', 'https://res.cloudinary.test/pf-ucup.webp');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

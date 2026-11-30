@@ -9,6 +9,7 @@ import ProfileHeader from './ProfileHeader';
 import {
   AboutSection,
   PackagesSection,
+  PortfolioSection,
   ReviewsSection,
   ScheduleSection,
   StatsSection,
@@ -20,6 +21,7 @@ import './providerProfile.css';
 const SECTION_LINKS = [
   { id: 'tentang', label: 'Tentang' },
   { id: 'layanan', label: 'Layanan' },
+  { id: 'portofolio', label: 'Portofolio' },
   { id: 'jadwal', label: 'Jadwal' },
   { id: 'ulasan', label: 'Ulasan' },
   { id: 'lokasi', label: 'Lokasi' },
@@ -86,7 +88,9 @@ function ProviderProfileView({ profile }) {
 
       <div className="container">
         <nav aria-label="Bagian profil" className="section-tabs">
-          {SECTION_LINKS.map((link) => (
+          {SECTION_LINKS.filter(
+            (link) => link.id !== 'portofolio' || (profile.portfolio?.length ?? 0) > 0,
+          ).map((link) => (
             <a
               key={link.id}
               href={`#${link.id}`}
@@ -114,6 +118,7 @@ function ProviderProfileView({ profile }) {
             onSelectDate={setSelectedDate}
           />
           <PackagesSection profile={profile} selectedDate={selectedDate} />
+          <PortfolioSection profile={profile} />
           <ReviewsSection profile={profile} />
         </div>
         <ProfileSidebar profile={profile} />

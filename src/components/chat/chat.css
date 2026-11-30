@@ -37,6 +37,10 @@
   font-weight: 800;
 }
 
+.chat__avatar--img {
+  object-fit: cover;
+}
+
 .chat__who {
   flex: 1;
   min-width: 0;

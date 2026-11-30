@@ -183,6 +183,43 @@ export function PackagesSection({ profile, selectedDate }) {
   );
 }
 
+const PORTFOLIO_TYPE_LABEL = {
+  work_result: 'Hasil Kerja',
+  physical_product: 'Produk Fisik',
+};
+
+/** d2. Portofolio hasil kerja / produk fisik */
+export function PortfolioSection({ profile }) {
+  const items = profile.portfolio ?? [];
+  if (!items.length) return null;
+
+  return (
+    <section id="portofolio" className="profile-section" aria-labelledby="portofolio-title">
+      <h2 id="portofolio-title" className="profile-section__title">
+        Portofolio Karya
+      </h2>
+      <ul className="card-grid">
+        {items.map((item) => (
+          <li key={item.id} className="portfolio-card">
+            <img
+              src={item.image_url}
+              alt={item.image_alt}
+              className="portfolio-card__img"
+              loading="lazy"
+            />
+            <div className="portfolio-card__body">
+              <h3 className="portfolio-card__title">{item.title}</h3>
+              <span className="portfolio-card__type">
+                {PORTFOLIO_TYPE_LABEL[item.item_type] ?? item.item_type}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** e. Ulasan pelanggan */
 export function ReviewsSection({ profile }) {
   return (

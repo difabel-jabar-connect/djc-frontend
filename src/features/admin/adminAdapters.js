@@ -51,6 +51,8 @@ export function fromApiAdminProvider(row) {
     registeredAt: row.created_at ?? new Date().toISOString(),
     email: row.user?.email || '-',
     phone: row.user?.phone || '-',
+    hasNik: Boolean(row.has_nik),
+    nikSubmittedAt: row.nik_submitted_at ?? null,
     alumni: row.alumni_reg_no
       ? {
           file: `Nomor Alumni ${row.alumni_reg_no}`,
@@ -59,8 +61,10 @@ export function fromApiAdminProvider(row) {
       : null,
     services: [],
     address: hasLocation
-      ? `${row.district ? `${row.district}, ` : ''}${city}`
-      : 'Alamat & koordinat lokasi belum dilengkapi penyedia.',
+      ? row.address_detail || `${row.district ? `${row.district}, ` : ''}${city}`
+      : row.address_detail
+        ? `${row.address_detail} (Titik lokasi peta belum dipilih)`
+        : 'Alamat & koordinat lokasi belum dilengkapi penyedia.',
     workDays: [1, 2, 3, 4, 5, 6],
     hours: 'Mengikuti jadwal operasional penyedia',
     description: row.district
@@ -76,12 +80,12 @@ export function fromApiAdminProvider(row) {
           }
         : null,
     checklist: {
-      portfolio: false,
+      portfolio: Boolean(row.has_portfolio),
       data: Boolean(row.user?.email && row.user?.phone),
       alumni: Boolean(row.alumni_reg_no),
-      service: true,
+      service: row.has_service !== undefined ? Boolean(row.has_service) : true,
       location: hasLocation,
-      schedule: true,
+      schedule: row.has_schedule !== undefined ? Boolean(row.has_schedule) : true,
     },
   };
 }

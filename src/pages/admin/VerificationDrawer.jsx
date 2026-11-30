@@ -1,6 +1,8 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import Drawer from '@/components/ui/Drawer';
 import { useAdmin } from '@/context/useAdmin';
+import { getAdminProviderNik } from '@/features/admin/adminApi';
+import { apiErrorMessage } from '@/lib/api/client';
 import {
   AlertCircleIcon,
   BriefcaseIcon,
@@ -12,6 +14,7 @@ import {
   GraduationIcon,
   MapPinIcon,
   MessageTextIcon,
+  ShieldCheckIcon,
   UserIcon,
   XCircleIcon,
   XIcon,
@@ -77,7 +80,38 @@ export default function VerificationDrawer({
   const id = useId();
   const { live } = useAdmin();
   const [previewNote, setPreviewNote] = useState(false);
+  const [nikState, setNikState] = useState({
+    status: 'idle',
+    nik: '',
+    submittedAt: null,
+    error: '',
+  });
   const open = Boolean(item);
+
+  useEffect(() => {
+    setNikState({ status: 'idle', nik: '', submittedAt: null, error: '' });
+  }, [item?.id]);
+
+  const revealNik = async () => {
+    if (!item?.id) return;
+    setNikState({ status: 'loading', nik: '', submittedAt: null, error: '' });
+    try {
+      const data = await getAdminProviderNik(item.id);
+      setNikState({
+        status: 'ready',
+        nik: data?.nik ?? '',
+        submittedAt: data?.submitted_at ?? item.nikSubmittedAt ?? null,
+        error: '',
+      });
+    } catch (err) {
+      setNikState({
+        status: 'error',
+        nik: '',
+        submittedAt: null,
+        error: apiErrorMessage(err, 'NIK gagal dimuat.'),
+      });
+    }
+  };
   const done = item ? completeness(item) : 0;
   const status = item ? VERIFICATION_STATUS[item.status] : null;
   const checklist = item
@@ -191,6 +225,68 @@ export default function VerificationDrawer({
                 <p className="ad-hint" role="status">
                   {previewNote &&
                     'Pratinjau dokumen tersedia setelah aplikasi terhubung ke server.'}
+                </p>
+              )}
+            </DrawerSection>
+
+            <DrawerSection
+              id={`${id}-nik`}
+              title="Verifikasi Identitas (NIK)"
+              icon={ShieldCheckIcon}
+            >
+              {live ? (
+                item.hasNik ? (
+                  <>
+                    <div className="ad-file">
+                      <ShieldCheckIcon size={22} />
+                      <span className="ad-file__text">
+                        <strong>
+                          {nikState.status === 'ready' ? nikState.nik : 'NIK sudah diisi'}
+                        </strong>
+                        <span>
+                          {nikState.submittedAt || item.nikSubmittedAt
+                            ? `Dikirim ${formatDateTime(nikState.submittedAt ?? item.nikSubmittedAt)}`
+                            : 'Tersimpan terenkripsi di server'}
+                        </span>
+                      </span>
+                      {nikState.status === 'ready' ? (
+                        <button
+                          type="button"
+                          className="btn btn--outline ad-btn-sm"
+                          onClick={() =>
+                            setNikState({ status: 'idle', nik: '', submittedAt: null, error: '' })
+                          }
+                        >
+                          Sembunyikan
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn--outline ad-btn-sm"
+                          aria-label={`Lihat NIK ${item.name}`}
+                          disabled={nikState.status === 'loading'}
+                          onClick={revealNik}
+                        >
+                          {nikState.status === 'loading' ? 'Memuat...' : 'Lihat NIK'}
+                        </button>
+                      )}
+                    </div>
+                    {nikState.status === 'error' && (
+                      <p className="ad-callout tone-danger" role="alert">
+                        <AlertCircleIcon size={20} strokeWidth={2.25} />
+                        {nikState.error}
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <p className="ad-callout tone-danger">
+                    <AlertCircleIcon size={20} strokeWidth={2.25} />
+                    NIK belum diisi oleh penyedia jasa. Penyedia belum dapat disetujui.
+                  </p>
+                )
+              ) : (
+                <p className="ad-hint">
+                  Verifikasi NIK terenkripsi tersedia setelah aplikasi terhubung ke server.
                 </p>
               )}
             </DrawerSection>

@@ -138,6 +138,8 @@ export default function BookingChatPage() {
               name: provider.name,
               initials: provider.initials,
               color: provider.avatarColor,
+              photoUrl: provider.photoUrl,
+              photoAlt: provider.photoAlt,
               subtitle: `${provider.category} · ${provider.city}`,
             }}
             closed={closed}
