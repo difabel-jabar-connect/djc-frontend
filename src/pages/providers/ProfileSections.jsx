@@ -107,8 +107,8 @@ export function ScheduleSection({ profile, days, selectedDate, onSelectDate }) {
               aria-pressed={selectedDate === day.iso}
               onClick={() => onSelectDate(selectedDate === day.iso ? '' : day.iso)}
             >
-              <span className="week-day__name">{day.weekday}</span>
-              <span className="week-day__date">{day.label}</span>
+              <span className="week-day__name">{day.weekday}</span>{' '}
+              <span className="week-day__date">{day.label}</span>{' '}
               {selectedDate === day.iso ? (
                 <span className="week-day__status week-day__status--selected">
                   <CheckBadgeIcon size={16} />
@@ -122,18 +122,12 @@ export function ScheduleSection({ profile, days, selectedDate, onSelectDate }) {
               )}
             </button>
           ) : (
-            <button
-              key={day.iso}
-              type="button"
-              className="week-day"
-              disabled
-              aria-label={`${day.weekday} ${day.label}, tidak tersedia`}
-            >
-              <span className="week-day__name">{day.weekday}</span>
-              <span className="week-day__date">{day.label}</span>
+            <button key={day.iso} type="button" className="week-day" disabled>
+              <span className="week-day__name">{day.weekday}</span>{' '}
+              <span className="week-day__date">{day.label}</span>{' '}
               <span className="week-day__status week-day__status--closed">
                 <XIcon size={16} />
-                Libur
+                Libur<span className="visually-hidden">, tidak tersedia</span>
               </span>
             </button>
           ),

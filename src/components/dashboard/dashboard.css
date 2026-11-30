@@ -543,7 +543,7 @@ a.dash-side__item:hover {
 
 .dash-status--success {
   background: #e8f5ec;
-  color: #15803d;
+  color: #166534; /* 6,6:1 */
 }
 
 .dash-status--warning {

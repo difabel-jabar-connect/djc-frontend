@@ -1,7 +1,25 @@
 import { useId, useState } from 'react';
 import Dialog from '@/components/ui/Dialog';
 import { BriefcaseIcon, XIcon } from '@/components/ui/icons';
-import { apiErrorMessage } from '@/lib/api/client';
+import { apiErrorMessage, apiFieldErrors } from '@/lib/api/client';
+import { FieldError } from './FormFields';
+
+const FIELDS = ['name', 'email', 'phone', 'alumni_reg_no', 'city', 'password'];
+
+function validate(form) {
+  const errors = {};
+  if (form.name.trim().length < 2) errors.name = 'Nama lengkap minimal 2 karakter.';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+    errors.email = 'Format email tidak valid.';
+  }
+  if (!/^\+62\d{8,13}$/.test(form.phone.trim())) {
+    errors.phone = 'Nomor telepon harus diawali +62, contoh +6281234567890.';
+  }
+  if (!form.alumni_reg_no.trim()) errors.alumni_reg_no = 'Nomor registrasi alumni wajib diisi.';
+  if (form.city.trim().length < 2) errors.city = 'Kota/Kabupaten minimal 2 karakter.';
+  if (form.password.length < 8) errors.password = 'Kata sandi awal minimal 8 karakter.';
+  return errors;
+}
 
 /** Dialog pembuatan akun Mitra Penyedia langsung ke `POST /admin/providers` (mode live). */
 export default function AddProviderDialog({ open, onClose, onCreate }) {
@@ -14,48 +32,54 @@ export default function AddProviderDialog({ open, onClose, onCreate }) {
     alumni_reg_no: '',
     city: 'Kota Bandung',
   });
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const set = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
+  const fieldId = (key) => `${id}-field-${key}`;
+  const set = (key, value) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    setErrors((prev) => ({ ...prev, [key]: undefined }));
+  };
+  /** Tampilkan error di kolomnya dan fokuskan kolom pertama yang salah. */
+  const showErrors = (next) => {
+    setErrors(next);
+    const first = FIELDS.find((key) => next[key]);
+    if (first) requestAnimationFrame(() => document.getElementById(fieldId(first))?.focus());
+  };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (form.name.trim().length < 2) {
-      setError('Nama lengkap minimal 2 karakter.');
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
-      setError('Format email tidak valid.');
-      return;
-    }
-    if (!/^\+62\d{8,13}$/.test(form.phone.trim())) {
-      setError('Nomor telepon harus diawali +62, contoh +6281234567890.');
-      return;
-    }
-    if (form.password.length < 8) {
-      setError('Kata sandi awal minimal 8 karakter.');
-      return;
-    }
-    if (!form.alumni_reg_no.trim()) {
-      setError('Nomor registrasi alumni wajib diisi.');
-      return;
-    }
-    if (form.city.trim().length < 2) {
-      setError('Kota/Kabupaten minimal 2 karakter.');
+    if (busy) return;
+    setSubmitError('');
+    const invalid = validate(form);
+    if (Object.keys(invalid).length) {
+      showErrors(invalid);
       return;
     }
 
-    setError('');
+    setErrors({});
     setBusy(true);
     try {
       await onCreate(form);
     } catch (err) {
-      setError(apiErrorMessage(err, 'Gagal membuat akun mitra penyedia.'));
+      const fromApi = apiFieldErrors(err, FIELDS);
+      if (err?.code === 'CONFLICT' && !Object.keys(fromApi).length) fromApi.email = err.message;
+      if (Object.keys(fromApi).length) showErrors(fromApi);
+      else setSubmitError(apiErrorMessage(err, 'Gagal membuat akun mitra penyedia.'));
     } finally {
       setBusy(false);
     }
   };
+
+  const field = (key) => ({
+    id: fieldId(key),
+    value: form[key],
+    disabled: busy,
+    'aria-invalid': Boolean(errors[key]),
+    'aria-describedby': errors[key] ? `${fieldId(key)}-error` : undefined,
+    onChange: (event) => set(key, event.target.value),
+  });
 
   return (
     <Dialog open={open} onClose={() => !busy && onClose()} labelledBy={`${id}-title`}>
@@ -85,106 +109,88 @@ export default function AddProviderDialog({ open, onClose, onCreate }) {
         </div>
 
         <div className="ad-field">
-          <label htmlFor={`${id}-name`} className="form-label">
+          <label htmlFor={fieldId('name')} className="form-label">
             Nama lengkap *
           </label>
           <input
-            id={`${id}-name`}
+            {...field('name')}
             className="ad-text-input"
             type="text"
             required
             maxLength={100}
-            value={form.name}
-            disabled={busy}
-            onChange={(event) => set('name', event.target.value)}
           />
+          <FieldError id={`${fieldId('name')}-error`}>{errors.name}</FieldError>
         </div>
 
         <div className="ad-field">
-          <label htmlFor={`${id}-email`} className="form-label">
+          <label htmlFor={fieldId('email')} className="form-label">
             Email *
           </label>
           <input
-            id={`${id}-email`}
+            {...field('email')}
             className="ad-text-input"
             type="email"
             required
             maxLength={255}
-            value={form.email}
-            disabled={busy}
-            onChange={(event) => set('email', event.target.value)}
           />
+          <FieldError id={`${fieldId('email')}-error`}>{errors.email}</FieldError>
         </div>
 
         <div className="ad-field">
-          <label htmlFor={`${id}-phone`} className="form-label">
+          <label htmlFor={fieldId('phone')} className="form-label">
             Nomor WhatsApp (+62) *
           </label>
           <input
-            id={`${id}-phone`}
+            {...field('phone')}
             className="ad-text-input"
             type="tel"
             required
             placeholder="+6281234567890"
-            value={form.phone}
-            disabled={busy}
-            onChange={(event) => set('phone', event.target.value)}
           />
+          <FieldError id={`${fieldId('phone')}-error`}>{errors.phone}</FieldError>
         </div>
 
         <div className="ad-field">
-          <label htmlFor={`${id}-alumni`} className="form-label">
+          <label htmlFor={fieldId('alumni_reg_no')} className="form-label">
             Nomor Registrasi Alumni *
           </label>
           <input
-            id={`${id}-alumni`}
+            {...field('alumni_reg_no')}
             className="ad-text-input"
             type="text"
             required
             maxLength={50}
             placeholder="Contoh: AL-2026-010"
-            value={form.alumni_reg_no}
-            disabled={busy}
-            onChange={(event) => set('alumni_reg_no', event.target.value)}
           />
+          <FieldError id={`${fieldId('alumni_reg_no')}-error`}>{errors.alumni_reg_no}</FieldError>
         </div>
 
         <div className="ad-field">
-          <label htmlFor={`${id}-city`} className="form-label">
+          <label htmlFor={fieldId('city')} className="form-label">
             Kota / Kabupaten *
           </label>
-          <input
-            id={`${id}-city`}
-            className="ad-text-input"
-            type="text"
-            required
-            maxLength={50}
-            value={form.city}
-            disabled={busy}
-            onChange={(event) => set('city', event.target.value)}
-          />
+          <input {...field('city')} className="ad-text-input" type="text" required maxLength={50} />
+          <FieldError id={`${fieldId('city')}-error`}>{errors.city}</FieldError>
         </div>
 
         <div className="ad-field">
-          <label htmlFor={`${id}-password`} className="form-label">
+          <label htmlFor={fieldId('password')} className="form-label">
             Kata sandi awal (min. 8 karakter) *
           </label>
           <input
-            id={`${id}-password`}
+            {...field('password')}
             className="ad-text-input"
             type="password"
             required
             minLength={8}
             maxLength={72}
-            value={form.password}
-            disabled={busy}
-            onChange={(event) => set('password', event.target.value)}
           />
+          <FieldError id={`${fieldId('password')}-error`}>{errors.password}</FieldError>
         </div>
 
-        {error && (
+        {submitError && (
           <p className="ad-callout tone-danger" role="alert">
-            {error}
+            {submitError}
           </p>
         )}
 

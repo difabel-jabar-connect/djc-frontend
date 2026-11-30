@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import Dialog from '@/components/ui/Dialog';
 import { XIcon } from '@/components/ui/icons';
 import { buildCompletePayload } from '@/features/dashboard/providerDashboardAdapters';
@@ -10,6 +10,7 @@ export function ProviderReasonModal({ order, mode, onClose, onConfirm }) {
   const id = useId();
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
+  const fieldRef = useRef(null);
   const [busy, setBusy] = useState(false);
 
   const isReject = mode === 'reject';
@@ -24,6 +25,7 @@ export function ProviderReasonModal({ order, mode, onClose, onConfirm }) {
     const trimmed = reason.trim();
     if (trimmed.length < 10) {
       setError('Alasan wajib diisi minimal 10 karakter.');
+      fieldRef.current?.focus();
       return;
     }
     setError('');
@@ -76,6 +78,7 @@ export function ProviderReasonModal({ order, mode, onClose, onConfirm }) {
               Alasan {isReject ? 'penolakan' : 'pembatalan'} *
             </label>
             <textarea
+              ref={fieldRef}
               id={`${id}-reason`}
               className="form-textarea"
               rows={3}
@@ -85,10 +88,12 @@ export function ProviderReasonModal({ order, mode, onClose, onConfirm }) {
               placeholder="Contoh: Jadwal penuh di hari tersebut atau lokasi di luar jangkauan."
               value={reason}
               disabled={busy}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? `${id}-error` : undefined}
               onChange={(event) => setReason(event.target.value)}
             />
             {error && (
-              <p className="form-field__error" role="alert">
+              <p id={`${id}-error`} className="form-field__error" role="alert">
                 {error}
               </p>
             )}
@@ -200,9 +205,11 @@ export function ProviderCompleteModal({ order, onClose, onConfirm }) {
                 required
                 value={actualQuantity}
                 disabled={busy}
+                aria-invalid={Boolean(error)}
+                aria-describedby={`${error ? `${id}-error ` : ''}${id}-qty-hint`}
                 onChange={(event) => setActualQuantity(event.target.value)}
               />
-              <p className="provider-modal__hint">
+              <p id={`${id}-qty-hint`} className="provider-modal__hint">
                 Tarif {formatRupiah(order.unitPrice)}/jam → Total akhir:{' '}
                 <strong>{formatRupiah(previewTotal)}</strong>
               </p>
@@ -223,9 +230,11 @@ export function ProviderCompleteModal({ order, onClose, onConfirm }) {
                 required
                 value={finalTotal}
                 disabled={busy}
+                aria-invalid={Boolean(error)}
+                aria-describedby={`${error ? `${id}-error ` : ''}${id}-total-hint`}
                 onChange={(event) => setFinalTotal(event.target.value)}
               />
-              <p className="provider-modal__hint">
+              <p id={`${id}-total-hint`} className="provider-modal__hint">
                 Minimal {formatRupiah(order.unitPrice)} (harga awal layanan).
               </p>
             </div>
@@ -239,7 +248,7 @@ export function ProviderCompleteModal({ order, onClose, onConfirm }) {
           )}
 
           {error && (
-            <p className="form-field__error" role="alert">
+            <p id={`${id}-error`} className="form-field__error" role="alert">
               {error}
             </p>
           )}

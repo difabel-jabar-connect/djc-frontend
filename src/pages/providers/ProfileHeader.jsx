@@ -154,13 +154,13 @@ export default function ProfileHeader({ profile, selectedDate }) {
         <dl className="profile-summary__list">
           {summary.map(({ label, value, icon: Icon, emphasis }) => (
             <div key={label} className="profile-summary__item">
-              <span className="icon-tile" aria-hidden="true">
-                <Icon size={22} />
-              </span>
-              <div>
-                <dt>{label}</dt>
-                <dd className={emphasis ? 'profile-summary__price' : undefined}>{value}</dd>
-              </div>
+              <dt>
+                <span className="icon-tile" aria-hidden="true">
+                  <Icon size={22} />
+                </span>
+                {label}
+              </dt>
+              <dd className={emphasis ? 'profile-summary__price' : undefined}>{value}</dd>
             </div>
           ))}
         </dl>

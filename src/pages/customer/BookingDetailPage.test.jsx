@@ -76,7 +76,7 @@ describe('Halaman Detail Pesanan', () => {
 
     const contact = within(screen.getByRole('region', { name: 'Kontak & Lokasi' }));
     expect(contact.queryByText(/whatsapp/i)).not.toBeInTheDocument();
-    expect(contact.getByRole('link', { name: /^chat dengan deni setiawan/i })).toHaveAttribute(
+    expect(contact.getByRole('link', { name: /^chat penyedia deni setiawan/i })).toHaveAttribute(
       'href',
       '/bookings/BK-0011/chat',
     );

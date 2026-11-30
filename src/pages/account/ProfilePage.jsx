@@ -91,6 +91,7 @@ function IdentityPanel({ user }) {
             accept={PHOTO_TYPES.join(',')}
             className="visually-hidden"
             tabIndex={-1}
+            aria-label={user.avatar_url ? 'Pilih foto pengganti' : 'Pilih foto profil'}
             onChange={changePhoto}
           />
           <button

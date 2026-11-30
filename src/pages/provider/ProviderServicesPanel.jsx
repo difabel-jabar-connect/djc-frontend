@@ -6,8 +6,17 @@ import {
   PRICING_TYPE_LABELS,
   SERVICE_MODE_LABELS,
 } from '@/features/dashboard/providerDashboardAdapters';
-import { apiErrorMessage } from '@/lib/api/client';
+import { apiErrorMessage, apiFieldErrors } from '@/lib/api/client';
 import { formatRupiah } from '@/lib/format';
+
+const SERVICE_FIELDS = [
+  'title',
+  'category_id',
+  'price_amount',
+  'min_hours',
+  'duration_estimate_min',
+  'description',
+];
 
 function ServiceFormDialog({ open, service, categories, onClose, onSave }) {
   const id = useId();
@@ -24,44 +33,63 @@ function ServiceFormDialog({ open, service, categories, onClose, onSave }) {
     service_mode: service?.service_mode ?? 'at_customer',
     is_active: service?.is_active ?? true,
   }));
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const set = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
+  const fieldId = (key) => `${id}-field-${key}`;
+  const set = (key, value) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    setErrors((prev) => ({ ...prev, [key]: undefined }));
+  };
+  const showErrors = (next) => {
+    setErrors(next);
+    const first = SERVICE_FIELDS.find((key) => next[key]);
+    if (first) requestAnimationFrame(() => document.getElementById(fieldId(first))?.focus());
+  };
+  const errorProps = (key) => ({
+    id: fieldId(key),
+    'aria-invalid': Boolean(errors[key]),
+    'aria-describedby': errors[key] ? `${fieldId(key)}-error` : undefined,
+  });
+  const errorText = (key) =>
+    errors[key] && (
+      <p id={`${fieldId(key)}-error`} className="form-field__error">
+        {errors[key]}
+      </p>
+    );
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (busy) return;
+    const invalid = {};
     const title = form.title.trim();
     const priceAmount = Number(form.price_amount);
-    if (title.length < 3) {
-      setError('Judul layanan minimal 3 karakter.');
-      return;
-    }
-    if (!form.category_id) {
-      setError('Pilih kategori layanan terlebih dahulu.');
-      return;
-    }
+    if (title.length < 3) invalid.title = 'Judul layanan minimal 3 karakter.';
+    if (!form.category_id) invalid.category_id = 'Pilih kategori layanan terlebih dahulu.';
     if (!Number.isInteger(priceAmount) || priceAmount < 1) {
-      setError('Harga harus berupa bilangan bulat positif.');
-      return;
+      invalid.price_amount = 'Harga harus berupa bilangan bulat positif.';
     }
     let minHours = null;
     if (form.pricing_type === 'hourly') {
       minHours = Number(form.min_hours);
       if (!Number.isInteger(minHours) || minHours < 1 || minHours > 24) {
-        setError('Minimal jam untuk tarif per jam harus 1–24.');
-        return;
+        invalid.min_hours = 'Minimal jam untuk tarif per jam harus 1–24.';
       }
     }
     const durationMin = form.duration_estimate_min.trim()
       ? Number(form.duration_estimate_min)
       : null;
     if (durationMin !== null && (!Number.isInteger(durationMin) || durationMin < 1)) {
-      setError('Estimasi durasi (menit) harus bilangan bulat positif.');
+      invalid.duration_estimate_min = 'Estimasi durasi (menit) harus bilangan bulat positif.';
+    }
+    setSubmitError('');
+    if (Object.keys(invalid).length) {
+      showErrors(invalid);
       return;
     }
 
-    setError('');
+    setErrors({});
     setBusy(true);
     try {
       await onSave(
@@ -80,7 +108,9 @@ function ServiceFormDialog({ open, service, categories, onClose, onSave }) {
       );
       onClose();
     } catch (err) {
-      setError(apiErrorMessage(err, 'Gagal menyimpan layanan.'));
+      const fromApi = apiFieldErrors(err, SERVICE_FIELDS);
+      if (Object.keys(fromApi).length) showErrors(fromApi);
+      else setSubmitError(apiErrorMessage(err, 'Gagal menyimpan layanan.'));
     } finally {
       setBusy(false);
     }
@@ -106,11 +136,11 @@ function ServiceFormDialog({ open, service, categories, onClose, onSave }) {
 
         <div className="provider-form-grid">
           <div className="form-field">
-            <label htmlFor={`${id}-title-input`} className="form-label">
+            <label htmlFor={fieldId('title')} className="form-label">
               Judul layanan *
             </label>
             <input
-              id={`${id}-title-input`}
+              {...errorProps('title')}
               className="form-input"
               type="text"
               required
@@ -120,14 +150,15 @@ function ServiceFormDialog({ open, service, categories, onClose, onSave }) {
               disabled={busy}
               onChange={(event) => set('title', event.target.value)}
             />
+            {errorText('title')}
           </div>
 
           <div className="form-field">
-            <label htmlFor={`${id}-cat`} className="form-label">
+            <label htmlFor={fieldId('category_id')} className="form-label">
               Kategori *
             </label>
             <select
-              id={`${id}-cat`}
+              {...errorProps('category_id')}
               className="form-input"
               value={form.category_id}
               disabled={busy}
@@ -139,6 +170,7 @@ function ServiceFormDialog({ open, service, categories, onClose, onSave }) {
                 </option>
               ))}
             </select>
+            {errorText('category_id')}
           </div>
 
           <div className="form-field">
@@ -161,11 +193,11 @@ function ServiceFormDialog({ open, service, categories, onClose, onSave }) {
           </div>
 
           <div className="form-field">
-            <label htmlFor={`${id}-price`} className="form-label">
+            <label htmlFor={fieldId('price_amount')} className="form-label">
               Harga (Rp) *
             </label>
             <input
-              id={`${id}-price`}
+              {...errorProps('price_amount')}
               className="form-input"
               type="number"
               min="1"
@@ -175,15 +207,16 @@ function ServiceFormDialog({ open, service, categories, onClose, onSave }) {
               disabled={busy}
               onChange={(event) => set('price_amount', event.target.value)}
             />
+            {errorText('price_amount')}
           </div>
 
           {form.pricing_type === 'hourly' && (
             <div className="form-field">
-              <label htmlFor={`${id}-min-hours`} className="form-label">
+              <label htmlFor={fieldId('min_hours')} className="form-label">
                 Minimal jam *
               </label>
               <input
-                id={`${id}-min-hours`}
+                {...errorProps('min_hours')}
                 className="form-input"
                 type="number"
                 min="1"
@@ -193,6 +226,7 @@ function ServiceFormDialog({ open, service, categories, onClose, onSave }) {
                 disabled={busy}
                 onChange={(event) => set('min_hours', event.target.value)}
               />
+              {errorText('min_hours')}
             </div>
           )}
 
@@ -216,11 +250,11 @@ function ServiceFormDialog({ open, service, categories, onClose, onSave }) {
           </div>
 
           <div className="form-field">
-            <label htmlFor={`${id}-dur`} className="form-label">
+            <label htmlFor={fieldId('duration_estimate_min')} className="form-label">
               Estimasi durasi (menit)
             </label>
             <input
-              id={`${id}-dur`}
+              {...errorProps('duration_estimate_min')}
               className="form-input"
               type="number"
               min="1"
@@ -230,15 +264,16 @@ function ServiceFormDialog({ open, service, categories, onClose, onSave }) {
               disabled={busy}
               onChange={(event) => set('duration_estimate_min', event.target.value)}
             />
+            {errorText('duration_estimate_min')}
           </div>
         </div>
 
         <div className="form-field">
-          <label htmlFor={`${id}-desc`} className="form-label">
+          <label htmlFor={fieldId('description')} className="form-label">
             Deskripsi layanan
           </label>
           <textarea
-            id={`${id}-desc`}
+            {...errorProps('description')}
             className="form-textarea"
             rows={3}
             maxLength={2000}
@@ -247,6 +282,7 @@ function ServiceFormDialog({ open, service, categories, onClose, onSave }) {
             disabled={busy}
             onChange={(event) => set('description', event.target.value)}
           />
+          {errorText('description')}
         </div>
 
         <label className="provider-checkbox">
@@ -259,9 +295,9 @@ function ServiceFormDialog({ open, service, categories, onClose, onSave }) {
           <span>Tampilkan layanan ini secara aktif ke pelanggan</span>
         </label>
 
-        {error && (
+        {submitError && (
           <p className="form-field__error" role="alert">
-            {error}
+            {submitError}
           </p>
         )}
 

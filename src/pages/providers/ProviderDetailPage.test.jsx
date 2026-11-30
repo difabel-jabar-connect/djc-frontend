@@ -38,7 +38,7 @@ describe('Halaman Profil Penyedia', () => {
     await providerName('Siti Nurjanah');
     const days = screen.getByRole('group', { name: /pilih hari layanan/i });
     expect(
-      within(days).getByRole('button', { name: /min 25 okt, tidak tersedia/i }),
+      within(days).getByRole('button', { name: /min 25 okt libur ?, tidak tersedia/i }),
     ).toBeDisabled();
 
     await user.click(within(days).getByRole('button', { name: /rab/i }));

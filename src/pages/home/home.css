@@ -548,7 +548,7 @@
   align-items: center;
   gap: calc(10 * var(--px));
   width: calc(196 * var(--px));
-  height: calc(52 * var(--px));
+  min-height: calc(52 * var(--px));
   padding: 0 calc(16 * var(--px));
   border-radius: calc(10 * var(--px));
   background: #ffffff;
@@ -558,7 +558,8 @@
   color: var(--color-text);
   font-size: calc(15 * var(--px));
   font-weight: 700;
-  white-space: nowrap;
+  line-height: 1.2; /* boleh membungkus saat jarak teks diperbesar (RS-03) */
+  overflow-wrap: anywhere;
   transition:
     transform 0.15s,
     box-shadow 0.15s;

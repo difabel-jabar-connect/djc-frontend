@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { DEMO_ACCOUNTS } from '@/features/auth/session';
@@ -94,7 +94,9 @@ describe('Dashboard Penyedia', () => {
     expect(await ordersTable().findByText('Budi S.')).toBeVisible();
 
     // 1. Terima (requested → accepted)
-    await user.click(ordersTable().getByRole('button', { name: 'Terima pesanan Budi S.' }));
+    await user.click(
+      ordersTable().getByRole('button', { name: 'Terima pesanan Budi S., DJC-20261019-0001' }),
+    );
     expect(await screen.findByText(/kini berstatus diterima/i)).toBeInTheDocument();
 
     // 2. Mulai (accepted → in_progress)
@@ -180,7 +182,7 @@ describe('Dashboard Penyedia', () => {
     renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
 
     await user.click(
-      await ordersTable().findByRole('button', { name: 'Lihat pesanan Ani Wijaya' }),
+      await ordersTable().findByRole('button', { name: /^lihat pesanan ani wijaya, djc-/i }),
     );
     const route = await screen.findByRole('link', { name: /buka rute di google maps/i });
     expect(route).toHaveAttribute(
@@ -191,14 +193,18 @@ describe('Dashboard Penyedia', () => {
     expect(screen.getByRole('region', { name: /peta lokasi ani wijaya/i })).toBeInTheDocument();
 
     // Pesanan dengan navigation_url dari backend (djc-backend#45): pakai tautan dari API.
-    await user.click(ordersTable().getByRole('button', { name: 'Lihat pesanan Bambang H.' }));
+    await user.click(
+      ordersTable().getByRole('button', { name: /^lihat pesanan bambang h\., djc-/i }),
+    );
     expect(await screen.findByRole('link', { name: /buka rute di google maps/i })).toHaveAttribute(
       'href',
       'https://www.google.com/maps/dir/?api=1&destination=-6.21,106.99',
     );
 
     // Pesanan yang belum diterima: titik pelanggan masih privat, jadi tidak ada peta/rute.
-    await user.click(ordersTable().getByRole('button', { name: 'Lihat pesanan Citra P.' }));
+    await user.click(
+      ordersTable().getByRole('button', { name: /^lihat pesanan citra p\., djc-/i }),
+    );
     expect(screen.queryByRole('link', { name: /buka rute di google maps/i })).toBeNull();
   });
 
@@ -229,8 +235,10 @@ describe('Dashboard Penyedia', () => {
     renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
     await ordersTable().findByText('Ani W.');
 
-    await user.click(ordersTable().getByRole('button', { name: 'Tolak pesanan Ani W.' }));
+    await user.click(ordersTable().getByRole('button', { name: /^tolak pesanan ani w\., djc-/i }));
     const dialog = within(screen.getByRole('dialog', { name: /tolak pesanan/i }));
+    const reasonField = dialog.getByRole('textbox', { name: /alasan penolakan/i });
+    expect(reasonField).toHaveAttribute('aria-invalid', 'false');
     await user.type(dialog.getByLabelText(/alasan penolakan/i), 'Singkat');
     await user.click(dialog.getByRole('button', { name: 'Ya, Tolak Pesanan' }));
     expect(dialog.getByText(/minimal 10 karakter/i)).toBeInTheDocument();
@@ -240,6 +248,10 @@ describe('Dashboard Penyedia', () => {
     await user.click(dialog.getByRole('button', { name: 'Ya, Tolak Pesanan' }));
 
     expect(await screen.findByText(/pesanan ani w\. telah ditolak/i)).toBeInTheDocument();
+    // KB-07: tombol Tolak sudah hilang, jadi fokus kembali ke kontrol di baris yang sama.
+    await waitFor(() =>
+      expect(ordersTable().getByRole('button', { name: /^lihat pesanan ani w\./i })).toHaveFocus(),
+    );
     const rejectCall = fakeApi.calls.find((c) => c.path.endsWith('/reject'));
     expect(rejectCall.body).toEqual({ reason: 'Jadwal penuh pada jam tersebut.' });
   });
@@ -429,6 +441,35 @@ describe('Dashboard Penyedia', () => {
     await waitFor(() => expect(portfolioSection.queryByText('Servis Kipas')).toBeNull());
   });
 
+  it('dialog tolak: error terhubung ke kolom, dan Escape mengembalikan fokus ke tombol pembuka', async () => {
+    const user = userEvent.setup();
+    renderAt('/dashboard/provider', { user: DEMO_ACCOUNTS.provider });
+    const opener = ordersTable().getAllByRole('button', { name: /^tolak pesanan/i })[0];
+    opener.focus();
+    await user.click(opener);
+
+    const dialogEl = screen.getByRole('dialog', { name: /tolak pesanan/i });
+    const dialog = within(dialogEl);
+    await user.click(dialog.getByRole('button', { name: 'Ya, Tolak Pesanan' }));
+    const field = dialog.getByRole('textbox', { name: /alasan penolakan/i });
+    expect(field).toBeInvalid();
+    expect(field).toHaveAccessibleDescription('Alasan wajib diisi minimal 10 karakter.');
+    expect(field).toHaveFocus();
+
+    act(() => {
+      dialogEl.dispatchEvent(new Event('cancel', { cancelable: true }));
+    });
+    await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it('tombol aksi tiap pesanan punya nama unik (memuat kode pesanan)', () => {
+    renderAt('/dashboard/provider', { user: DEMO_ACCOUNTS.provider });
+    const names = ordersTable()
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('aria-label'));
+    expect(new Set(names).size).toBe(names.length);
+  });
+
   it('jadwal mingguan: agenda hari terpilih & navigasi minggu', async () => {
     const user = userEvent.setup();
     renderAt('/dashboard/provider', { user: DEMO_ACCOUNTS.provider });
@@ -436,11 +477,11 @@ describe('Dashboard Penyedia', () => {
 
     expect(schedule.getByText('19 – 25 Oktober 2026')).toBeInTheDocument();
     expect(
-      schedule.getByRole('button', { name: /senin 19 okt, hari ini, ada jadwal/i }),
+      schedule.getByRole('button', { name: /sen 19 okt, hari ini, ada jadwal/i }),
     ).toHaveAttribute('aria-current', 'date');
     expect(schedule.getByText('Servis TV')).toBeInTheDocument();
 
-    await user.click(schedule.getByRole('button', { name: /selasa 20 okt/i }));
+    await user.click(schedule.getByRole('button', { name: /sel 20 okt/i }));
     expect(schedule.getByText('Servis Kipas Angin')).toBeInTheDocument();
 
     await user.click(schedule.getByRole('button', { name: 'Minggu berikutnya' }));

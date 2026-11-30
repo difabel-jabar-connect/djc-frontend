@@ -100,12 +100,13 @@ function AccountActions({ user }) {
       {user.role === 'customer' && <Notifications />}
       <UserMenu
         className="account-menu"
-        label={`Menu akun ${user.name}`}
         buttonContent={
           <>
             <span className="account-menu__avatar" aria-hidden="true">
               {user.avatar_url ? <img src={user.avatar_url} alt="" /> : user.initials}
             </span>
+            {/* Nama aksesibel tetap ada saat nama disembunyikan di layar kecil. */}
+            <span className="visually-hidden">Menu akun {user.name}</span>
             <span className="account-menu__name" aria-hidden="true">
               {user.name}
             </span>
@@ -126,12 +127,13 @@ export default function Header() {
   return (
     <header className={`app-header${user ? ' app-header--signed-in' : ''}`}>
       <div className="container app-header__inner">
-        <Link to={PATHS.home} className="brand" aria-label="Difabel Jabar Connect, ke beranda">
+        <Link to={PATHS.home} className="brand">
           <img src={logo} alt="" width="44" height="44" className="brand__logo" />
-          <span className="brand__text" aria-hidden="true">
-            <span className="brand__name">Difabel Jabar</span>
+          <span className="brand__text">
+            <span className="brand__name">Difabel Jabar</span>{' '}
             <span className="brand__tagline">Connect</span>
           </span>
+          <span className="visually-hidden">, ke beranda</span>
         </Link>
         <nav className="app-header__nav" aria-label="Navigasi utama">
           <ul className="nav-list">
