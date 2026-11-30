@@ -310,6 +310,11 @@ p.selection-note {
   background: var(--color-paper);
 }
 
+.address-options[aria-invalid='true'] .address-option:has(input:checked),
+.address-options[aria-invalid='true']:not(:has(input:checked)) .address-option {
+  border-color: var(--color-danger);
+}
+
 .address-option:has(input:focus-visible) {
   box-shadow:
     0 0 0 2px #ffffff,
@@ -344,6 +349,15 @@ p.selection-note {
 .address-option__text {
   color: var(--color-text-body);
   line-height: 24px;
+}
+
+/* Penanda alamat tanpa titik peta untuk layanan di lokasi pelanggan (#52) */
+.address-option__nopin {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--color-danger);
+  font-size: var(--step-small);
+  font-weight: 600;
 }
 
 .address-option__chosen {
