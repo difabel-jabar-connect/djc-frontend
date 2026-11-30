@@ -1,6 +1,12 @@
 const AUTH_REDIRECT_KEY = 'djc.auth.from';
 
-const AUTH_PREFIXES = ['/login', '/register', '/lupa-kata-sandi', '/reset-kata-sandi'];
+const AUTH_PREFIXES = [
+  '/login',
+  '/register',
+  '/lupa-kata-sandi',
+  '/reset-kata-sandi',
+  '/ganti-kata-sandi',
+];
 
 /**
  * Validasi tujuan redirect setelah login/daftar (OWASP A01 Open Redirect):
