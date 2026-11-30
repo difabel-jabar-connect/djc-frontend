@@ -19,32 +19,36 @@ async function fillCommon(user, { password = 'Rahasia123!' } = {}) {
 }
 
 describe('Halaman Daftar', () => {
-  it('default Pengguna; ?peran=mitra memilih Mitra dan menampilkan field tambahan', () => {
+  it('hanya formulir Pengguna dengan informasi cara menjadi mitra', () => {
     renderAt('/register');
-    expect(screen.getByRole('radio', { name: 'Pengguna' })).toBeChecked();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/kota\/kabupaten domisili/i)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Daftar' })).toBeInTheDocument();
+    expect(screen.getByText(/dibuat oleh pengelola uptd ppsghd/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Pelajari kemitraan' })).toHaveAttribute(
+      'href',
+      '/tentang#kontak',
+    );
   });
 
-  it('beralih ke Mitra menampilkan kota, kategori, dan catatan verifikasi', async () => {
-    const user = userEvent.setup();
-    renderAt('/register');
-    await user.click(screen.getByRole('radio', { name: /mitra penyedia layanan/i }));
-    expect(screen.getByLabelText(/kota\/kabupaten domisili/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/kategori keahlian/i)).toBeInTheDocument();
-    expect(screen.getByText(/khusus alumni uptd ppsghd/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Daftar sebagai Mitra' })).toBeInTheDocument();
+  it('tautan lama ?peran=mitra tetap menampilkan formulir Pengguna', () => {
+    renderAt('/register?peran=mitra');
+    expect(screen.queryByLabelText(/kota\/kabupaten domisili/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/kategori keahlian/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Daftar sebagai Mitra' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Daftar' })).toBeInTheDocument();
+    expect(screen.getByText(/dibuat oleh pengelola uptd ppsghd/i)).toBeInTheDocument();
   });
 
   it('memvalidasi isian dan memfokuskan field pertama yang salah', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     const user = userEvent.setup();
-    renderAt('/register?peran=mitra');
+    renderAt('/register');
 
-    await user.click(screen.getByRole('button', { name: 'Daftar sebagai Mitra' }));
+    await user.click(screen.getByRole('button', { name: 'Daftar' }));
     expect(screen.getByText('Nama lengkap wajib diisi.')).toBeInTheDocument();
-    expect(screen.getByText('Pilih kategori keahlian.')).toBeInTheDocument();
+    expect(screen.queryByText('Pilih kategori keahlian.')).not.toBeInTheDocument();
     expect(screen.getByText(/perlu menyetujui/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/nama lengkap/i)).toHaveFocus();
 
@@ -65,34 +69,30 @@ describe('Halaman Daftar', () => {
     expect(screen.getByText(/kekuatan sandi/i)).toHaveTextContent('kuat');
   });
 
-  it('daftar Mitra mengirim data lalu menampilkan halaman berhasil', async () => {
+  it('tautan lama ?peran=mitra mendaftar sebagai customer tanpa kota dan kategori', async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: { id: 7 } }, 201));
     vi.stubGlobal('fetch', fetchMock);
     const user = userEvent.setup();
     const { router } = renderAt('/register?peran=mitra');
 
     await fillCommon(user);
-    await user.selectOptions(screen.getByLabelText(/kota\/kabupaten domisili/i), 'Kota Depok');
-    await user.selectOptions(screen.getByLabelText(/kategori keahlian/i), 'jahit');
-    await user.click(screen.getByRole('button', { name: 'Daftar sebagai Mitra' }));
+    await user.click(screen.getByRole('button', { name: 'Daftar' }));
 
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('http://api.test/api/v1/auth/register');
     expect(JSON.parse(init.body)).toEqual({
-      role: 'provider',
+      role: 'customer',
       name: 'Rina Amalia',
       email: 'rina.amalia@gmail.com',
       phone: '+6281234567890',
       password: 'Rahasia123!',
-      city: 'Kota Depok',
-      category: 'jahit',
     });
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/register/berhasil'));
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Pendaftaran Berhasil!' }),
     ).toBeVisible();
     expect(screen.getByText('rina•••@gmail.com')).toBeInTheDocument();
-    expect(screen.getByText(/menunggu verifikasi pengelola/i)).toBeInTheDocument();
+    expect(screen.queryByText(/menunggu verifikasi pengelola/i)).not.toBeInTheDocument();
   });
 
   it('daftar Pengguna tidak menampilkan kotak khusus Mitra; email terdaftar → pesan 409', async () => {

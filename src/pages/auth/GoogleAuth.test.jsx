@@ -232,41 +232,22 @@ describe('Daftar dengan Google', () => {
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/'));
   });
 
-  it('Mitra: kota & kategori wajib, lalu ke halaman berhasil (menunggu verifikasi)', async () => {
+  it('?peran=mitra: Daftar dengan Google tetap mendaftar sebagai Pengguna', async () => {
     mockGoogle();
-    const fetchMock = respond(
-      {
-        data: {
-          user: { name: 'Siti', email: 'siti.nurjanah@gmail.com', role: 'provider' },
-        },
-      },
-      201,
-    );
+    const fetchMock = respond({ data: { user: { name: 'Siti', role: 'customer' } } }, 201);
     vi.stubGlobal('fetch', fetchMock);
     const user = userEvent.setup();
-    renderAt('/register?peran=mitra');
+    const { router } = renderAt('/register?peran=mitra');
 
     await user.click(screen.getByRole('checkbox', { name: /saya menyetujui/i }));
     await user.click(screen.getByRole('button', { name: 'Daftar dengan Google' }));
-    expect(screen.getByLabelText(/kota\/kabupaten domisili/i)).toHaveFocus();
-    expect(googleCalls(fetchMock)).toHaveLength(0);
 
-    const kota = screen.getByLabelText(/kota\/kabupaten domisili/i);
-    await user.selectOptions(kota, kota.querySelectorAll('option')[1]);
-    const kategori = screen.getByLabelText(/kategori keahlian/i);
-    await user.selectOptions(kategori, kategori.querySelectorAll('option')[1]);
-    await user.click(screen.getByRole('button', { name: 'Daftar dengan Google' }));
-
-    const body = JSON.parse(googleCalls(fetchMock)[0][1].body);
-    expect(body).toMatchObject({ intent: 'register', role: 'provider' });
-    expect(body.city).toBeTruthy();
-    expect(body.category).toBeTruthy();
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Pendaftaran Berhasil!' }),
-    ).toBeVisible();
-    expect(screen.getByText(/terhubung dengan google/i)).toHaveTextContent('siti•••@gmail.com');
-    expect(screen.getByText(/menunggu verifikasi pengelola/i)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Kirim ulang' })).not.toBeInTheDocument();
+    expect(JSON.parse(googleCalls(fetchMock)[0][1].body)).toEqual({
+      code: 'kode-google',
+      intent: 'register',
+      role: 'customer',
+    });
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/'));
   });
 
   it('akun Google sudah terdaftar (409) mengarahkan ke Masuk', async () => {

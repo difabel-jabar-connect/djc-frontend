@@ -5,7 +5,7 @@ import { resendVerification } from '@/features/auth/authApi';
 import { maskEmail } from '@/features/auth/password';
 import { PATHS } from '@/routes/paths';
 import { readAuthRedirect, safeRedirectPath } from '@/features/auth/redirect';
-import { ArrowRightIcon, ClockSmallIcon } from '@/components/ui/icons';
+import { ArrowRightIcon } from '@/components/ui/icons';
 import AuthIntro, { AuthPageFooter } from './AuthIntro';
 import './auth.css';
 
@@ -53,14 +53,12 @@ function MailSentArt() {
 
 /**
  * Pendaftaran Berhasil. Email & peran diterima dari halaman Daftar lewat state navigasi
- * (tidak lewat URL agar email tidak tersimpan di riwayat). Kotak "Khusus Mitra" hanya
- * untuk pendaftar Mitra.
+ * (tidak lewat URL agar email tidak tersimpan di riwayat).
  */
 export default function RegisterSuccessPage() {
   useDocumentTitle('Pendaftaran Berhasil');
   const { state } = useLocation();
   const email = state?.email ?? '';
-  const isMitra = state?.role === 'mitra';
   // Daftar dengan Google: email sudah terverifikasi Google, tidak perlu tautan verifikasi.
   const viaGoogle = state?.via === 'google';
   // Daftar di tengah pemesanan → setelah masuk langsung lanjut ke pemesanan (via state, bukan URL).
@@ -120,16 +118,6 @@ export default function RegisterSuccessPage() {
               </p>
             )}
           </div>
-
-          {isMitra && (
-            <div className="auth-pending" role="status">
-              <ClockSmallIcon size={20} className="auth-pending__icon" />
-              <span>
-                <strong>Khusus Mitra Penyedia Layanan</strong>
-                Akun Anda sedang menunggu verifikasi pengelola.
-              </span>
-            </div>
-          )}
 
           <Link
             to={PATHS.login}

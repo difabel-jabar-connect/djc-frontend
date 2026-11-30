@@ -330,9 +330,9 @@ export default function LoginPage() {
                 </Link>
               </p>
               <p>
-                Alumni PPSGHD?{' '}
-                <Link to={`${PATHS.register}?peran=mitra`} className="auth-link auth-link--strong">
-                  Daftar sebagai Mitra
+                Alumni UPTD PPSGHD? Akun mitra dibuat oleh pengelola.{' '}
+                <Link to={`${PATHS.about}#kontak`} className="auth-link auth-link--strong">
+                  Pelajari kemitraan
                 </Link>
               </p>
             </div>

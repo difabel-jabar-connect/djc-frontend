@@ -21,10 +21,7 @@ export async function getMe({ signal } = {}) {
   return res?.data;
 }
 
-/**
- * POST /auth/register — `role`: 'customer' (Pengguna) atau 'provider' (Mitra, menunggu
- * verifikasi pengelola). Backend mengirim email verifikasi.
- */
+/** POST /auth/register — pendaftaran mandiri khusus Pengguna (`role: 'customer'`); akun Mitra dibuat admin (API-04). */
 export async function register(payload) {
   const res = await api.post('/auth/register', payload);
   return res?.data;
