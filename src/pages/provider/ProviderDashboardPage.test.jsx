@@ -629,6 +629,42 @@ describe('Dashboard Penyedia', () => {
     expect(panel.getByRole('button', { name: 'Tambah Tujuan' })).toBeDisabled();
   });
 
+  it('riwayat ulasan dari GET /provider/reviews, termasuk yang disembunyikan beserta alasannya', async () => {
+    fakeApi.provider.reviews = [
+      {
+        id: 'r-1',
+        rating: 5,
+        comment: 'Cepat dan rapi.',
+        reviewer_name: 'Citra P.',
+        service_title: 'Servis kipas angin',
+        booking_code: 'DJC-0004',
+        is_hidden: false,
+        hidden_reason: null,
+        created_at: '2026-10-15T08:00:00.000Z',
+      },
+      {
+        id: 'r-2',
+        rating: 1,
+        comment: 'Promosi tidak relevan.',
+        reviewer_name: 'Ani W.',
+        service_title: 'Servis kipas angin',
+        booking_code: 'DJC-0005',
+        is_hidden: true,
+        hidden_reason: 'Ulasan berisi promosi.',
+        created_at: '2026-10-14T08:00:00.000Z',
+      },
+    ];
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+
+    const list = within(await screen.findByRole('list', { name: 'Riwayat ulasan' }));
+    const [shown, hidden] = list.getAllByRole('listitem');
+    expect(shown).toHaveTextContent(/citra p\..*15 oktober 2026.*djc-0004.*tampil publik/i);
+    expect(hidden).toHaveTextContent('Disembunyikan admin');
+    expect(hidden).toHaveTextContent('Alasan disembunyikan: Ulasan berisi promosi.');
+    expect(shown).not.toHaveTextContent(/alasan disembunyikan/i);
+  });
+
   it('jadwal mingguan: agenda hari terpilih & navigasi minggu', async () => {
     const user = userEvent.setup();
     renderAt('/dashboard/provider', { user: DEMO_ACCOUNTS.provider });

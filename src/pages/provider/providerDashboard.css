@@ -799,3 +799,47 @@
   display: block;
   margin-top: 4px;
 }
+
+/* Riwayat ulasan penyedia */
+.provider-reviews {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.provider-reviews__item {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--color-paper);
+}
+
+.provider-reviews__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.provider-reviews__who {
+  display: grid;
+  gap: 2px;
+}
+
+.provider-reviews__text,
+.provider-reviews__reason {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.provider-reviews__reason {
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+}

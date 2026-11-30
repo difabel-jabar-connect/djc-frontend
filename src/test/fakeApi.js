@@ -233,9 +233,12 @@ const demoProviderState = () => ({
   ],
   portfolio: [],
   paymentAccounts: [],
+  reviews: [],
 });
 
 const demoAdminState = () => ({
+  bookings: [],
+  audit: [],
   providers: [
     {
       id: 'aaaa1111-1111-4111-8111-111111111111',
@@ -692,6 +695,32 @@ export async function fakeFetch(input, init = {}) {
     row.hidden_reason = row.is_hidden ? (body?.reason ?? null) : null;
     return json({ data: { ...row } });
   }
+  if (path === '/admin/bookings' && method === 'GET') {
+    const params = url.searchParams;
+    const statuses = params.get('status')?.split(',') ?? null;
+    const q = lower(params.get('q'));
+    const rows = fakeApi.admin.bookings.filter(
+      (b) =>
+        (!statuses || statuses.includes(b.status)) &&
+        (!q ||
+          [b.code, b.customer.name, b.provider.display_name, b.service.title].some((text) =>
+            lower(text).includes(q),
+          )) &&
+        (!params.get('date_from') || b.scheduled_date >= params.get('date_from')) &&
+        (!params.get('date_to') || b.scheduled_date <= params.get('date_to')),
+    );
+    return json(pageOf(rows, params));
+  }
+  if (path === '/admin/audit' && method === 'GET') {
+    const params = url.searchParams;
+    const rows = fakeApi.admin.audit.filter(
+      (row) =>
+        (!params.get('action') || row.action === params.get('action')) &&
+        (!params.get('target_type') || row.target_type === params.get('target_type')) &&
+        (!params.get('admin_id') || row.admin.id === params.get('admin_id')),
+    );
+    return json(pageOf(rows, params));
+  }
   if (path === '/admin/users' && method === 'GET') {
     return json({
       data: fakeApi.admin.users,
@@ -809,6 +838,9 @@ export async function fakeFetch(input, init = {}) {
       is_active: body.is_active,
     }));
     return json({ data: { changed, items: fakeApi.provider.services } });
+  }
+  if (path === '/provider/reviews' && method === 'GET') {
+    return json(pageOf(fakeApi.provider.reviews, url.searchParams));
   }
   if (path === '/provider/payment-accounts') {
     if (method === 'GET') return json({ data: fakeApi.provider.paymentAccounts });

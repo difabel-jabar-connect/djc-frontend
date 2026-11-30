@@ -303,6 +303,7 @@ export function DetailList({ rows }) {
 const AUDIT_ICONS = {
   setujui_penyedia: CheckCircleIcon,
   tolak_penyedia: XCircleIcon,
+  lihat_nik: EyeIcon,
   buat_akun: UserPlusIcon,
   kirim_undangan: MailIcon,
   suspensi_akun: BanIcon,

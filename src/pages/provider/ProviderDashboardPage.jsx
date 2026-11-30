@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { useLocation } from 'react-router';
 import DashboardShell from '@/components/dashboard/DashboardShell';
 import { LineChart } from '@/components/dashboard/charts';
 import { PanelHead, StatCard, StatusBadge, Trend } from '@/components/dashboard/DashboardWidgets';
@@ -75,6 +75,7 @@ import {
 } from './ProviderOrderModals';
 import ProviderPaymentAccountsPanel from './ProviderPaymentAccountsPanel';
 import ProviderPortfolioPanel from './ProviderPortfolioPanel';
+import ProviderReviewsPanel from './ProviderReviewsPanel';
 import ProviderProfileSchedulePanel from './ProviderProfileSchedulePanel';
 import ProviderServicesPanel from './ProviderServicesPanel';
 import { providerNavItems } from './providerNav';
@@ -1109,7 +1110,11 @@ export default function ProviderDashboardPage() {
         onToggleAll={handleToggleAllServices}
       />
 
-      <ProviderPaymentAccountsPanel key={live ? user.id : 'demo'} live={live} onNotice={announce} />
+      <ProviderPaymentAccountsPanel
+        key={`pembayaran-${live ? user.id : 'demo'}`}
+        live={live}
+        onNotice={announce}
+      />
 
       <div className="provider-grid provider-grid--stretch">
         <section className="dash-card dash-panel" aria-labelledby="tren-title">
@@ -1205,27 +1210,11 @@ export default function ProviderDashboardPage() {
         </section>
       </div>
 
-      <section id="ulasan" className="dash-card dash-panel" aria-labelledby="ulasan-title">
-        <PanelHead id="ulasan-title" title="Ulasan Pelanggan">
-          <Link to={`${buildProviderPath(activeProfile.id)}#ulasan`} className="dash-panel__link">
-            Lihat di profil publik
-            <ArrowRightIcon size={16} />
-          </Link>
-        </PanelHead>
-        <div className="provider-reviews-summary">
-          <div className="provider-reviews-summary__score">
-            <strong>{formatRating(activeProfile.rating)}</strong>
-            <RatingStars value={activeProfile.rating} size={20} />
-            <span className="dash-muted">
-              Berdasarkan {activeProfile.reviewCount} ulasan pelanggan
-            </span>
-          </div>
-          <p className="dash-panel__note">
-            Pelanggan dapat memberikan ulasan setelah pesanan berstatus <strong>Selesai</strong>.
-            Ulasan yang dipublikasikan akan otomatis memperbarui skor rating Anda.
-          </p>
-        </div>
-      </section>
+      <ProviderReviewsPanel
+        key={`ulasan-${live ? user.id : 'demo'}`}
+        live={live}
+        profile={activeProfile}
+      />
 
       <ProviderPortfolioPanel
         portfolio={portfolio}

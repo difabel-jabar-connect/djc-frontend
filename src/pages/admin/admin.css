@@ -2346,3 +2346,13 @@
   border-radius: 999px;
   background: var(--badge-border, var(--color-primary));
 }
+
+/* Filter tanggal (Monitoring Pesanan) */
+.ad-date {
+  min-height: 40px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+}
