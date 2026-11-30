@@ -711,3 +711,11 @@
   font-size: var(--font-size-sm);
   font-weight: 600;
 }
+
+/* Muat lebih banyak ulasan */
+.profile-section__more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}

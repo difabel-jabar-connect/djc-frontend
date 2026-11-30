@@ -1,6 +1,10 @@
+import { useCallback } from 'react';
 import { Link } from 'react-router';
 import { buildBookingPath } from '@/routes/paths';
-import { formatRating, formatRupiah } from '@/lib/format';
+import { avatarColorFor, initialsOf } from '@/features/providers/providerAdapters';
+import { listProviderReviews } from '@/features/reviews/reviewsApi';
+import { useReviewPages } from '@/features/reviews/useReviewPages';
+import { formatDateWib, formatRating, formatRupiah } from '@/lib/format';
 import RatingStars from '@/components/ui/RatingStars';
 import {
   ArrowRightIcon,
@@ -220,8 +224,14 @@ export function PortfolioSection({ profile }) {
   );
 }
 
-/** e. Ulasan pelanggan */
+/** e. Ulasan pelanggan (P4: nama pengulas sudah berupa nama depan + inisial dari backend). */
 export function ReviewsSection({ profile }) {
+  const fetchPage = useCallback(
+    ({ page, signal }) => listProviderReviews(profile.id, { page, signal }),
+    [profile.id],
+  );
+  const { status, items, totalItems, hasMore, loadMore, retry } = useReviewPages(fetchPage);
+
   return (
     <section id="ulasan" className="profile-section" aria-labelledby="ulasan-title">
       <div className="profile-section__head">
@@ -229,33 +239,63 @@ export function ReviewsSection({ profile }) {
           Ulasan Pelanggan
         </h2>
       </div>
-      {profile.reviews.length ? (
+      {items.length > 0 && (
         <ul className="card-grid">
-          {profile.reviews.map((review) => (
+          {items.map((review) => (
             <li key={review.id} className="review-card">
               <div className="review-card__author">
                 <span
                   className="review-card__avatar"
-                  style={{ backgroundColor: review.color }}
+                  style={{ backgroundColor: avatarColorFor(review.id) }}
                   aria-hidden="true"
                 >
-                  {review.initials}
+                  {initialsOf(review.reviewer_name)}
                 </span>
                 <span>
-                  <strong>{review.name}</strong>
-                  <span className="review-card__when">{review.when}</span>
+                  <strong>{review.reviewer_name}</strong>
+                  <span className="review-card__when">
+                    <time dateTime={review.created_at}>{formatDateWib(review.created_at)}</time>
+                    {review.service_title ? ` · ${review.service_title}` : ''}
+                  </span>
                 </span>
               </div>
               <RatingStars value={review.rating} />
-              <p className="review-card__text">{review.text}</p>
+              {review.comment && <p className="review-card__text">{review.comment}</p>}
             </li>
           ))}
         </ul>
-      ) : (
-        <p className="profile-section__empty">
-          Belum ada ulasan tertulis untuk penyedia ini. Rating {formatRating(profile.rating)} dari{' '}
-          {profile.reviewCount} pelanggan.
+      )}
+      {status === 'loading' && (
+        <p className="profile-section__empty" role="status">
+          Memuat ulasan…
         </p>
+      )}
+      {status === 'ready' && items.length === 0 && (
+        <p className="profile-section__empty">Belum ada ulasan untuk penyedia ini.</p>
+      )}
+      {status === 'error' && (
+        <div className="profile-section__empty" role="alert">
+          <p>Ulasan belum bisa dimuat.</p>
+          <button type="button" className="btn btn--outline" onClick={retry}>
+            Coba lagi
+          </button>
+        </div>
+      )}
+      {(status === 'more' || (status === 'ready' && hasMore)) && (
+        <div className="profile-section__more">
+          <button
+            type="button"
+            className="btn btn--outline"
+            disabled={status === 'more'}
+            aria-busy={status === 'more'}
+            onClick={loadMore}
+          >
+            {status === 'more' ? 'Memuat…' : 'Muat lebih banyak ulasan'}
+          </button>
+          <span className="muted">
+            {items.length} dari {totalItems} ulasan
+          </span>
+        </div>
       )}
     </section>
   );

@@ -427,6 +427,21 @@ function accountRoute(method, path, body) {
   return null;
 }
 
+/** Potongan halaman + meta seperti backend. */
+function pageOf(rows, params) {
+  const page = Number(params.get('page') ?? 1);
+  const limit = Number(params.get('limit') ?? 10);
+  return {
+    data: rows.slice((page - 1) * limit, page * limit),
+    meta: {
+      page,
+      limit,
+      total_items: rows.length,
+      total_pages: Math.ceil(rows.length / limit),
+    },
+  };
+}
+
 /** Status tiruan yang bisa diatur test. */
 export const fakeApi = {
   /** Semua permintaan yang diterima: { method, path, body }. */
@@ -444,6 +459,8 @@ export const fakeApi = {
   reviewError: null,
   /** Akun di balik endpoint /me; test bisa mengubah isinya (mis. `addresses = []`). */
   account: demoAccount(),
+  /** Ulasan publik per id penyedia untuk GET /providers/:id/reviews. */
+  providerReviews: {},
   /** Data milik provider di balik endpoint /provider/*. */
   provider: demoProviderState(),
   /** Data milik admin di balik endpoint /admin/*. */
@@ -457,6 +474,7 @@ export const fakeApi = {
     this.cancelError = null;
     this.reviewError = null;
     this.account = demoAccount();
+    this.providerReviews = {};
     this.provider = demoProviderState();
     this.admin = demoAdminState();
     bookingSeq = 0;
@@ -513,6 +531,12 @@ export async function fakeFetch(input, init = {}) {
   if (method === 'GET' && provider) {
     const profile = providerProfile(decodeURIComponent(provider[1]));
     return profile ? json({ data: profile }) : notFound('Penyedia jasa tidak ditemukan.');
+  }
+
+  const publicReviews = /^\/providers\/([^/]+)\/reviews$/.exec(path);
+  if (method === 'GET' && publicReviews) {
+    const id = decodeURIComponent(publicReviews[1]);
+    return json(pageOf(fakeApi.providerReviews[id] ?? [], url.searchParams));
   }
 
   if (path === '/me' || path.startsWith('/me/')) {
