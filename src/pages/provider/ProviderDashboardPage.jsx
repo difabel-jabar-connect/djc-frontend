@@ -23,7 +23,9 @@ import {
   acceptBooking,
   cancelProviderBooking,
   completeBooking,
+  createOwnPortfolioItem,
   createOwnService,
+  deleteOwnPortfolioItem,
   getOwnAvailability,
   getOwnProviderProfile,
   listActiveCategories,
@@ -33,6 +35,8 @@ import {
   rejectBooking,
   replaceOwnAvailability,
   startBooking,
+  updateOwnNik,
+  updateOwnProviderPhoto,
   updateOwnProviderProfile,
   updateOwnService,
 } from '@/features/dashboard/providerApi';
@@ -61,6 +65,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { buildProviderPath } from '@/routes/paths';
 import CustomerLocationMap from './CustomerLocationMap';
 import { ProviderCompleteModal, ProviderReasonModal } from './ProviderOrderModals';
+import ProviderPortfolioPanel from './ProviderPortfolioPanel';
 import ProviderProfileSchedulePanel from './ProviderProfileSchedulePanel';
 import ProviderServicesPanel from './ProviderServicesPanel';
 import { providerNavItems } from './providerNav';
@@ -511,6 +516,71 @@ export default function ProviderDashboardPage() {
       setApiProfile((prev) => ({ ...(prev ?? activeProfile.raw), ...payload }));
     }
     announce('Profil penyedia berhasil disimpan.');
+  };
+
+  const handleSaveNik = async (nik) => {
+    if (live) {
+      const saved = await updateOwnNik(nik);
+      setApiProfile((prev) => ({
+        ...(prev ?? activeProfile.raw),
+        has_nik: Boolean(saved?.has_nik),
+        nik_masked: saved?.nik_masked ?? null,
+        nik_submitted_at: saved?.nik_submitted_at ?? new Date().toISOString(),
+      }));
+    } else {
+      const masked = `${nik.slice(0, 4)}••••••••${nik.slice(-4)}`;
+      setApiProfile((prev) => ({
+        ...(prev ?? activeProfile.raw),
+        has_nik: true,
+        nik_masked: masked,
+        nik_submitted_at: new Date().toISOString(),
+      }));
+    }
+    announce('NIK berhasil disimpan untuk verifikasi admin.');
+  };
+
+  const handleSavePhoto = async ({ image, image_alt }) => {
+    if (live) {
+      const saved = await updateOwnProviderPhoto({ image, image_alt });
+      setApiProfile((prev) => ({
+        ...(prev ?? activeProfile.raw),
+        photo_url: saved?.photo_url ?? prev?.photo_url ?? null,
+        photo_alt: saved?.photo_alt ?? image_alt,
+      }));
+    } else {
+      setApiProfile((prev) => ({
+        ...(prev ?? activeProfile.raw),
+        photo_url: image,
+        photo_alt: image_alt,
+      }));
+    }
+    announce('Foto profil penyedia berhasil diperbarui.');
+  };
+
+  const handleCreatePortfolio = async (payload) => {
+    if (live) {
+      const created = await createOwnPortfolioItem(payload);
+      setPortfolio((prev) => [...prev, created]);
+    } else {
+      const localItem = {
+        id: `demo-pf-${Date.now()}`,
+        title: payload.title,
+        description: payload.description ?? null,
+        item_type: payload.item_type,
+        image_url: payload.image,
+        image_alt: payload.image_alt,
+      };
+      setPortfolio((prev) => [...prev, localItem]);
+    }
+    announce(`Karya "${payload.title}" ditambahkan ke portofolio.`);
+  };
+
+  const handleDeletePortfolio = async (item) => {
+    if (live) {
+      await deleteOwnPortfolioItem(item.id);
+    }
+    setPortfolio((prev) => prev.filter((row) => row.id !== item.id));
+    announce(`Karya "${item.title}" dihapus dari portofolio.`);
   };
 
   const handleSaveAvailability = async (slots) => {
@@ -1047,7 +1117,11 @@ export default function ProviderDashboardPage() {
                 {item.done ? (
                   <span className="checklist__status">Lengkap</span>
                 ) : (
-                  <a href="#profil" className="dash-soon">
+                  <a
+                    href={item.href ?? '#profil'}
+                    className="dash-soon"
+                    aria-label={`Lengkapi ${item.label}`}
+                  >
                     Lengkapi
                   </a>
                 )}
@@ -1079,11 +1153,19 @@ export default function ProviderDashboardPage() {
         </div>
       </section>
 
+      <ProviderPortfolioPanel
+        portfolio={portfolio}
+        onCreate={handleCreatePortfolio}
+        onDelete={handleDeletePortfolio}
+      />
+
       <ProviderProfileSchedulePanel
         key={`${activeProfile.id}-${loadState}`}
         profile={activeProfile.raw}
         availability={availability}
         onSaveProfile={handleSaveProfile}
+        onSavePhoto={handleSavePhoto}
+        onSaveNik={handleSaveNik}
         onSaveAvailability={handleSaveAvailability}
       />
 

@@ -14,13 +14,21 @@ export default function ServiceCard({ provider, headingLevel = 3 }) {
   return (
     <article className="service-card">
       <div className="service-card__top">
-        <span
-          className="service-card__avatar"
-          style={{ backgroundColor: provider.avatarColor }}
-          aria-hidden="true"
-        >
-          {provider.initials}
-        </span>
+        {provider.photoUrl ? (
+          <img
+            src={provider.photoUrl}
+            alt={provider.photoAlt || provider.name}
+            className="service-card__avatar service-card__avatar--img"
+          />
+        ) : (
+          <span
+            className="service-card__avatar"
+            style={{ backgroundColor: provider.avatarColor }}
+            aria-hidden="true"
+          >
+            {provider.initials}
+          </span>
+        )}
         {category && (
           <span className="service-card__category">
             <img src={category.icon} alt="" width="16" height="16" />

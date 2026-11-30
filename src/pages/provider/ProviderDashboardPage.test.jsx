@@ -302,6 +302,83 @@ describe('Dashboard Penyedia', () => {
     ]);
   });
 
+  it('memvalidasi dan mengirim NIK 16 digit ke PUT /provider/nik', async () => {
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+    const user = userEvent.setup();
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+    await screen.findByText('Servis Kipas Angin');
+
+    const profileSection = within(screen.getByRole('region', { name: /profil penyedia/i }));
+    const nikInput = profileSection.getByLabelText(/nik \(16 digit angka/i);
+
+    await user.type(nikInput, '32750112');
+    await user.click(profileSection.getByRole('button', { name: /simpan nik/i }));
+    expect(profileSection.getByRole('alert')).toHaveTextContent(/16 digit angka/i);
+
+    await user.clear(nikInput);
+    await user.type(nikInput, '3275011205950001');
+    await user.click(profileSection.getByRole('button', { name: /simpan nik/i }));
+
+    expect(
+      await profileSection.findByText(/3275••••••••0001 tersimpan terenkripsi/i),
+    ).toBeVisible();
+    const putNik = fakeApi.calls.find((c) => c.method === 'PUT' && c.path === '/provider/nik');
+    expect(putNik.body).toEqual({ nik: '3275011205950001' });
+  });
+
+  it('tautan Lengkapi mengarah ke bagian masing-masing serta mendukung upload foto & portofolio', async () => {
+    fakeApi.provider.profile.photo_url = null;
+    fakeApi.provider.services = [];
+    fakeApi.provider.portfolio = [];
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+
+    const user = userEvent.setup();
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+    await screen.findByText(/lengkapi profil anda/i);
+
+    const progress = within(screen.getByRole('region', { name: /lengkapi profil anda/i }));
+    await waitFor(() =>
+      expect(progress.getByRole('link', { name: 'Lengkapi Layanan aktif' })).toHaveAttribute(
+        'href',
+        '#layanan',
+      ),
+    );
+    expect(progress.getByRole('link', { name: 'Lengkapi Foto/Avatar profil' })).toHaveAttribute(
+      'href',
+      '#foto-profil',
+    );
+    expect(progress.getByRole('link', { name: 'Lengkapi Portofolio hasil kerja' })).toHaveAttribute(
+      'href',
+      '#portofolio',
+    );
+
+    const photoForm = document.getElementById('foto-profil');
+    const photoScope = within(photoForm);
+    await user.upload(
+      photoScope.getByLabelText(/foto\/avatar profil/i),
+      new File(['png'], 'foto.png', { type: 'image/png' }),
+    );
+    await user.type(photoScope.getByLabelText(/teks alternatif foto/i), 'Foto Deni');
+    await user.click(photoScope.getByRole('button', { name: /simpan foto/i }));
+    expect(await screen.findByText(/foto profil penyedia berhasil diperbarui/i)).toBeVisible();
+
+    const portfolioSection = within(
+      screen.getByRole('region', { name: /portofolio hasil kerja/i }),
+    );
+    await user.click(portfolioSection.getByRole('button', { name: /tambah karya/i }));
+    await user.type(portfolioSection.getByLabelText(/judul karya/i), 'Servis Kipas');
+    await user.upload(
+      portfolioSection.getByLabelText(/foto karya/i),
+      new File(['png'], 'karya.png', { type: 'image/png' }),
+    );
+    await user.type(portfolioSection.getByLabelText(/deskripsi gambar/i), 'Kipas selesai diservis');
+    await user.click(portfolioSection.getByRole('button', { name: /simpan karya/i }));
+
+    expect(await portfolioSection.findByText('Servis Kipas')).toBeVisible();
+    await user.click(portfolioSection.getByRole('button', { name: 'Hapus karya Servis Kipas' }));
+    await waitFor(() => expect(portfolioSection.queryByText('Servis Kipas')).toBeNull());
+  });
+
   it('jadwal mingguan: agenda hari terpilih & navigasi minggu', async () => {
     const user = userEvent.setup();
     renderAt('/dashboard/provider', { user: DEMO_ACCOUNTS.provider });

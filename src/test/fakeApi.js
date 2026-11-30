@@ -204,6 +204,8 @@ const demoProviderState = () => ({
     verification_status: 'verified',
     rating_avg: 4.8,
     rating_count: 12,
+    has_nik: false,
+    nik_submitted_at: null,
     phone: '+6281234567890',
   },
   services: [
@@ -241,6 +243,9 @@ const demoAdminState = () => ({
       city: 'Kota Cimahi',
       district: 'Cimahi Utara',
       has_location: true,
+      has_nik: true,
+      nik_submitted_at: '2026-10-18T08:05:00.000Z',
+      nik_plain: '3275011205950001',
       verification_status: 'pending',
       verified_at: null,
       rating_avg: 0,
@@ -261,6 +266,9 @@ const demoAdminState = () => ({
       city: 'Kota Bekasi',
       district: 'Bekasi Selatan',
       has_location: true,
+      has_nik: true,
+      nik_submitted_at: '2026-09-20T08:05:00.000Z',
+      nik_plain: '3275011205950002',
       verification_status: 'verified',
       verified_at: '2026-10-01T08:00:00.000Z',
       rating_avg: 4.8,
@@ -551,6 +559,8 @@ export async function fakeFetch(input, init = {}) {
       city: body?.city,
       district: null,
       has_location: false,
+      has_nik: false,
+      nik_submitted_at: null,
       verification_status: 'pending',
       verified_at: null,
       rating_avg: 0,
@@ -569,6 +579,14 @@ export async function fakeFetch(input, init = {}) {
       },
       201,
     );
+  }
+  const adminNik = /^\/admin\/providers\/([^/]+)\/nik$/.exec(path);
+  if (adminNik && method === 'GET') {
+    const id = decodeURIComponent(adminNik[1]);
+    const row = fakeApi.admin.providers.find((p) => p.id === id);
+    if (!row) return notFound('Penyedia jasa tidak ditemukan.');
+    if (!row.has_nik || !row.nik_plain) return notFound('Penyedia jasa ini belum mengisi NIK.');
+    return json({ data: { nik: row.nik_plain, submitted_at: row.nik_submitted_at } });
   }
   const adminVerify = /^\/admin\/providers\/([^/]+)\/verify$/.exec(path);
   if (adminVerify && method === 'PUT') {
@@ -652,6 +670,31 @@ export async function fakeFetch(input, init = {}) {
       return json({ data: fakeApi.provider.profile });
     }
   }
+  if (path === '/provider/nik' && method === 'PUT') {
+    const nik = String(body?.nik ?? '');
+    const now = '2026-11-30T05:50:00.000Z';
+    fakeApi.provider.profile = {
+      ...fakeApi.provider.profile,
+      has_nik: true,
+      nik_submitted_at: now,
+    };
+    return json({
+      data: {
+        has_nik: true,
+        nik_masked: `${nik.slice(0, 4)}••••••••${nik.slice(-4)}`,
+        nik_submitted_at: now,
+      },
+    });
+  }
+  if (path === '/provider/photo' && method === 'PUT') {
+    const url = 'https://res.cloudinary.test/provider-photo.webp';
+    fakeApi.provider.profile = {
+      ...fakeApi.provider.profile,
+      photo_url: url,
+      photo_alt: body?.image_alt ?? '',
+    };
+    return json({ data: { photo_url: url, photo_alt: body?.image_alt ?? '' } });
+  }
   if (path === '/provider/availability') {
     if (method === 'GET') return json({ data: fakeApi.provider.availability });
     if (method === 'PUT') {
@@ -659,8 +702,27 @@ export async function fakeFetch(input, init = {}) {
       return json({ data: fakeApi.provider.availability });
     }
   }
-  if (path === '/provider/portfolio' && method === 'GET') {
-    return json({ data: fakeApi.provider.portfolio });
+  if (path === '/provider/portfolio') {
+    if (method === 'GET') return json({ data: fakeApi.provider.portfolio });
+    if (method === 'POST') {
+      const created = {
+        id: `pf-${Date.now().toString(36)}`,
+        title: body?.title,
+        description: body?.description ?? null,
+        item_type: body?.item_type,
+        image_url: 'https://res.cloudinary.test/portfolio.webp',
+        image_alt: body?.image_alt ?? '',
+        sort_order: fakeApi.provider.portfolio.length,
+      };
+      fakeApi.provider.portfolio = [...fakeApi.provider.portfolio, created];
+      return json({ data: created }, 201);
+    }
+  }
+  const providerPortfolioOne = /^\/provider\/portfolio\/([^/]+)$/.exec(path);
+  if (providerPortfolioOne && method === 'DELETE') {
+    const id = decodeURIComponent(providerPortfolioOne[1]);
+    fakeApi.provider.portfolio = fakeApi.provider.portfolio.filter((p) => p.id !== id);
+    return json({ data: { deleted: true } });
   }
   if (path === '/provider/services') {
     if (method === 'GET') return json({ data: fakeApi.provider.services });

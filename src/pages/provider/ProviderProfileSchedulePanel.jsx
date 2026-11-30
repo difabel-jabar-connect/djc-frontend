@@ -1,6 +1,13 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
+import AddressDialog from '@/components/address/AddressDialog';
 import { PanelHead } from '@/components/dashboard/DashboardWidgets';
+import { MapPinIcon } from '@/components/ui/icons';
 import { COMMUNICATION_PREF_OPTIONS } from '@/features/dashboard/providerDashboardAdapters';
+import {
+  PROVIDER_IMAGE_TYPES,
+  readImageAsDataUrl,
+  validateProviderImageFile,
+} from '@/features/dashboard/providerImage';
 import { apiErrorMessage } from '@/lib/api/client';
 
 const DAYS = [
@@ -38,22 +45,39 @@ export default function ProviderProfileSchedulePanel({
   profile,
   availability,
   onSaveProfile,
+  onSavePhoto,
+  onSaveNik,
   onSaveAvailability,
 }) {
   const id = useId();
+  const photoInputRef = useRef(null);
   const [form, setForm] = useState(() => ({
     display_name: profile?.display_name ?? profile?.name ?? '',
     phone: profile?.phone ?? '',
     city: profile?.city ?? '',
     district: profile?.district ?? '',
     address_detail: profile?.address_detail ?? '',
+    lat: profile?.lat ?? null,
+    lng: profile?.lng ?? null,
     service_radius_km: profile?.service_radius_km ? String(profile.service_radius_km) : '10',
     disability_type: profile?.disability_type ?? '',
     bio: profile?.bio ?? '',
     communication_prefs: profile?.communication_prefs ?? ['chat'],
   }));
+  const [mapOpen, setMapOpen] = useState(false);
   const [profileError, setProfileError] = useState('');
   const [profileBusy, setProfileBusy] = useState(false);
+
+  const [nik, setNik] = useState('');
+  const [nikError, setNikError] = useState('');
+  const [nikBusy, setNikBusy] = useState(false);
+  const [nikNotice, setNikNotice] = useState('');
+
+  const [photoFile, setPhotoFile] = useState(null);
+  const [photoAlt, setPhotoAlt] = useState(() => profile?.photo_alt ?? '');
+  const [photoError, setPhotoError] = useState('');
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoNotice, setPhotoNotice] = useState('');
 
   const [days, setDays] = useState(() => buildDayRows(availability));
   const [scheduleError, setScheduleError] = useState('');
@@ -96,6 +120,7 @@ export default function ProviderProfileSchedulePanel({
       return;
     }
 
+    const hasCoords = Number.isFinite(form.lat) && Number.isFinite(form.lng);
     setProfileError('');
     setProfileBusy(true);
     try {
@@ -105,6 +130,7 @@ export default function ProviderProfileSchedulePanel({
         city,
         district: form.district.trim() || null,
         ...(form.address_detail.trim() ? { address_detail: form.address_detail.trim() } : {}),
+        ...(hasCoords ? { lat: form.lat, lng: form.lng } : {}),
         service_radius_km: radius,
         disability_type: form.disability_type.trim() || null,
         bio: form.bio.trim() || null,
@@ -114,6 +140,57 @@ export default function ProviderProfileSchedulePanel({
       setProfileError(apiErrorMessage(err, 'Gagal menyimpan profil penyedia.'));
     } finally {
       setProfileBusy(false);
+    }
+  };
+
+  const handlePhotoSubmit = async (event) => {
+    event.preventDefault();
+    const fileError = validateProviderImageFile(photoFile);
+    if (fileError) {
+      setPhotoError(fileError);
+      return;
+    }
+    const cleanAlt = photoAlt.trim();
+    if (!cleanAlt) {
+      setPhotoError('Teks alternatif foto profil (alt text) wajib diisi.');
+      return;
+    }
+    setPhotoError('');
+    setPhotoNotice('');
+    setPhotoBusy(true);
+    try {
+      const image = await readImageAsDataUrl(photoFile);
+      await onSavePhoto?.({ image, image_alt: cleanAlt });
+      setPhotoFile(null);
+      if (photoInputRef.current) photoInputRef.current.value = '';
+      setPhotoNotice('Foto profil berhasil diperbarui.');
+    } catch (err) {
+      setPhotoError(apiErrorMessage(err, 'Gagal mengunggah foto profil.'));
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const handleNikSubmit = async (event) => {
+    event.preventDefault();
+    const cleaned = nik.trim();
+    if (!/^\d{16}$/.test(cleaned)) {
+      setNikError('NIK harus terdiri dari 16 digit angka.');
+      return;
+    }
+    setNikError('');
+    setNikNotice('');
+    setNikBusy(true);
+    try {
+      await onSaveNik?.(cleaned);
+      setNik('');
+      setNikNotice(
+        `NIK ${cleaned.slice(0, 4)}••••••••${cleaned.slice(-4)} tersimpan terenkripsi untuk verifikasi admin.`,
+      );
+    } catch (err) {
+      setNikError(apiErrorMessage(err, 'Gagal menyimpan NIK.'));
+    } finally {
+      setNikBusy(false);
     }
   };
 
@@ -200,6 +277,73 @@ export default function ProviderProfileSchedulePanel({
     <div className="provider-grid provider-grid--stretch">
       <section id="profil" className="dash-card dash-panel" aria-labelledby="profil-form-title">
         <PanelHead id="profil-form-title" title="Profil Penyedia" />
+        <form
+          id="foto-profil"
+          className="provider-settings-form provider-photo-box"
+          noValidate
+          onSubmit={handlePhotoSubmit}
+        >
+          <div className="provider-photo-box__preview">
+            {profile?.photo_url ? (
+              <img
+                src={profile.photo_url}
+                alt={profile.photo_alt || 'Foto profil penyedia'}
+                className="provider-photo-box__img"
+              />
+            ) : (
+              <span className="provider-photo-box__empty" aria-hidden="true">
+                Belum ada foto
+              </span>
+            )}
+            <div className="provider-form-grid provider-photo-box__fields">
+              <div className="form-field">
+                <label htmlFor={`${id}-photo-file`} className="form-label">
+                  Foto/Avatar profil (JPG/PNG/WebP, maks 5 MB)
+                </label>
+                <input
+                  ref={photoInputRef}
+                  id={`${id}-photo-file`}
+                  className="form-input"
+                  type="file"
+                  accept={PROVIDER_IMAGE_TYPES.join(',')}
+                  disabled={photoBusy}
+                  onChange={(event) => setPhotoFile(event.target.files?.[0] ?? null)}
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor={`${id}-photo-alt`} className="form-label">
+                  Teks alternatif foto (alt text) *
+                </label>
+                <input
+                  id={`${id}-photo-alt`}
+                  className="form-input"
+                  type="text"
+                  maxLength={250}
+                  placeholder="Mis. Foto Deni tersenyum di bengkel"
+                  value={photoAlt}
+                  disabled={photoBusy}
+                  onChange={(event) => setPhotoAlt(event.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+          {photoError && (
+            <p className="form-field__error" role="alert">
+              {photoError}
+            </p>
+          )}
+          {photoNotice && (
+            <p className="dash-muted" role="status">
+              {photoNotice}
+            </p>
+          )}
+          <div>
+            <button type="submit" className="dash-btn dash-btn--outline" disabled={photoBusy}>
+              {photoBusy ? 'Mengunggah...' : profile?.photo_url ? 'Ganti Foto' : 'Simpan Foto'}
+            </button>
+          </div>
+        </form>
+
         <form className="provider-settings-form" noValidate onSubmit={handleProfileSubmit}>
           <div className="provider-form-grid">
             <div className="form-field">
@@ -309,6 +453,27 @@ export default function ProviderProfileSchedulePanel({
             />
           </div>
 
+          <div className="provider-location-picker">
+            <div className="provider-location-picker__status">
+              <MapPinIcon size={18} />
+              <span>
+                {Number.isFinite(form.lat) && Number.isFinite(form.lng)
+                  ? `Titik peta terpasang (${form.lat.toFixed(4)}, ${form.lng.toFixed(4)}). Publik hanya melihat koordinat kasar ~1 km.`
+                  : 'Titik lokasi peta belum ditentukan (wajib dipilih agar admin dapat memverifikasi akun Anda).'}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="dash-btn dash-btn--outline"
+              disabled={profileBusy}
+              onClick={() => setMapOpen(true)}
+            >
+              {Number.isFinite(form.lat) && Number.isFinite(form.lng)
+                ? 'Ubah Titik di Peta'
+                : 'Pilih Titik di Peta'}
+            </button>
+          </div>
+
           <div className="form-field">
             <label htmlFor={`${id}-bio`} className="form-label">
               Bio singkat
@@ -350,6 +515,52 @@ export default function ProviderProfileSchedulePanel({
           <div>
             <button type="submit" className="dash-btn dash-btn--primary" disabled={profileBusy}>
               {profileBusy ? 'Menyimpan...' : 'Simpan Profil'}
+            </button>
+          </div>
+        </form>
+
+        <form
+          className="provider-settings-form provider-nik-box"
+          noValidate
+          onSubmit={handleNikSubmit}
+        >
+          <div className="form-field">
+            <label htmlFor={`${id}-nik`} className="form-label">
+              NIK (16 digit angka, untuk verifikasi admin)
+            </label>
+            <input
+              id={`${id}-nik`}
+              className="form-input"
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={16}
+              placeholder="Contoh: 3275011205950001"
+              value={nik}
+              disabled={nikBusy}
+              onChange={(event) => setNik(event.target.value.replace(/\D/g, '').slice(0, 16))}
+            />
+            <p className="field-hint">
+              {profile?.has_nik
+                ? `NIK sudah tersimpan${profile.nik_masked ? ` (${profile.nik_masked})` : ''}. Isi lagi hanya jika ingin mengganti NIK.`
+                : 'Wajib diisi agar admin dapat memverifikasi akun Anda. Disimpan terenkripsi dan tidak tampil di profil publik.'}
+            </p>
+          </div>
+
+          {nikError && (
+            <p className="form-field__error" role="alert">
+              {nikError}
+            </p>
+          )}
+          {nikNotice && (
+            <p className="dash-muted" role="status">
+              {nikNotice}
+            </p>
+          )}
+
+          <div>
+            <button type="submit" className="dash-btn dash-btn--outline" disabled={nikBusy}>
+              {nikBusy ? 'Menyimpan NIK...' : profile?.has_nik ? 'Perbarui NIK' : 'Simpan NIK'}
             </button>
           </div>
         </form>
@@ -438,6 +649,29 @@ export default function ProviderProfileSchedulePanel({
           </div>
         </form>
       </section>
+      <AddressDialog
+        open={mapOpen}
+        locationOnly
+        address={
+          Number.isFinite(form.lat) && Number.isFinite(form.lng)
+            ? {
+                id: 'provider-location',
+                text: form.address_detail,
+                lat: form.lat,
+                lng: form.lng,
+              }
+            : null
+        }
+        onClose={() => setMapOpen(false)}
+        onSave={async ({ text, area, lat, lng }) => {
+          const districtPatch =
+            !form.district.trim() && area ? { district: area.slice(0, 50) } : {};
+          const patch = { address_detail: text, lat, lng, ...districtPatch };
+          await onSaveProfile(patch);
+          setForm((prev) => ({ ...prev, ...patch }));
+          setMapOpen(false);
+        }}
+      />
     </div>
   );
 }

@@ -131,12 +131,18 @@ describe('Dashboard Admin', () => {
     expect(screen.getByRole('list', { name: /distribusi status pesanan database/i })).toBeVisible();
     expect(screen.queryByText(/207 pesanan/)).not.toBeInTheDocument();
 
-    // 2. Verifikasi penyedia → PUT /admin/providers/:id/verify
+    // 2. Verifikasi penyedia → GET /admin/providers/:id/nik & PUT /admin/providers/:id/verify
     const nav = screen.getByRole('navigation', { name: /menu admin/i });
     await user.click(within(nav).getByRole('link', { name: /verifikasi penyedia/i }));
     await user.click(
       await screen.findByRole('button', { name: 'Tinjau pendaftaran Yusuf Hidayat' }),
     );
+    const drawer = within(screen.getByRole('dialog', { name: 'Yusuf Hidayat' }));
+    await user.click(drawer.getByRole('button', { name: 'Lihat NIK Yusuf Hidayat' }));
+    expect(await drawer.findByText('3275011205950001')).toBeVisible();
+    await user.click(drawer.getByRole('button', { name: 'Sembunyikan' }));
+    expect(drawer.queryByText('3275011205950001')).not.toBeInTheDocument();
+
     await user.click(screen.getByRole('button', { name: 'Setujui' }));
     const verifyDialog = within(screen.getByRole('dialog', { name: 'Setujui penyedia?' }));
     await user.click(verifyDialog.getByRole('button', { name: 'Ya, Setujui' }));
@@ -197,6 +203,7 @@ describe('Dashboard Admin', () => {
       expect.arrayContaining([
         'GET /admin/dashboard',
         'GET /admin/providers',
+        'GET /admin/providers/aaaa1111-1111-4111-8111-111111111111/nik',
         'POST /admin/providers',
         'GET /admin/categories',
         'GET /admin/reviews',

@@ -3,6 +3,7 @@ import { formatRating } from '@/lib/format';
 import { priceLabel } from '@/features/booking/bookingDraft';
 import { buildProviderPath } from '@/routes/paths';
 import { CheckBadgeIcon, ClockIcon, MapPinIcon, StarFilledIcon } from '@/components/ui/icons';
+import { ProviderAvatar } from '@/pages/customer/BookingParts';
 import { StepHeading } from './StepParts';
 
 /** Langkah 1 — penyedia & paket layanan. */
@@ -21,13 +22,7 @@ export default function StepService({ profile, draft, update }) {
         </h3>
         <div className="booking-provider">
           <div className="booking-provider__identity">
-            <span
-              className="booking-provider__avatar"
-              style={{ backgroundColor: profile.avatarColor }}
-              aria-hidden="true"
-            >
-              {profile.initials}
-            </span>
+            <ProviderAvatar provider={profile} size={64} />
             <div>
               <p className="booking-provider__name">{profile.name}</p>
               <p className="booking-provider__meta">

@@ -218,6 +218,8 @@ describe('Halaman Detail Pesanan', () => {
         provider: {
           ...apiBooking().provider,
           display_name: 'Deni Setiawan',
+          photo_url: 'https://res.cloudinary.test/deni.webp',
+          photo_alt: 'Foto Deni Setiawan',
           phone: null,
           address_detail: null,
         },
@@ -228,6 +230,10 @@ describe('Halaman Detail Pesanan', () => {
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(
       'Detail pesanan DJC-0005',
     );
+    expect(screen.getByRole('img', { name: 'Foto Deni Setiawan' })).toHaveAttribute(
+      'src',
+      'https://res.cloudinary.test/deni.webp',
+    );
 
     // Simulasi error 409 terlebih dahulu — dialog tetap terbuka dan tampilkan pesan error.
     fakeApi.reviewError = [
@@ -236,6 +242,10 @@ describe('Halaman Detail Pesanan', () => {
     ];
     await user.click(screen.getByRole('button', { name: 'Beri ulasan untuk Deni Setiawan' }));
     const dialog = screen.getByRole('dialog', { name: 'Beri Ulasan' });
+    expect(within(dialog).getByRole('img', { name: 'Foto Deni Setiawan' })).toHaveAttribute(
+      'src',
+      'https://res.cloudinary.test/deni.webp',
+    );
     await user.click(within(dialog).getByRole('radio', { name: '5 bintang, Sangat Baik' }));
     await user.type(within(dialog).getByLabelText(/ceritakan pengalaman/i), 'Sangat memuaskan!');
     await user.click(within(dialog).getByRole('button', { name: 'Kirim Ulasan' }));

@@ -21,6 +21,8 @@ export function bookingProvider(booking) {
         .map((word) => word[0]?.toUpperCase() ?? '')
         .join(''),
     avatarColor: saved.avatarColor || '#0b3c6e',
+    photoUrl: saved.photoUrl ?? null,
+    photoAlt: saved.photoAlt ?? null,
     city: saved.city ?? '',
     rating: saved.rating ?? 0,
     reviewCount: saved.reviewCount ?? 0,
@@ -34,6 +36,8 @@ export const providerSnapshot = (profile) => ({
   name: profile.name,
   initials: profile.initials,
   avatarColor: profile.avatarColor,
+  photoUrl: profile.photoUrl ?? null,
+  photoAlt: profile.photoAlt ?? null,
   city: profile.city,
   rating: profile.rating,
   reviewCount: profile.reviewCount,

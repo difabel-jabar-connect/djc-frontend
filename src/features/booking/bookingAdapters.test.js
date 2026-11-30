@@ -8,6 +8,8 @@ const baseRow = (overrides = {}) => ({
   provider: {
     id: '44444444-4444-4444-8444-444444444401',
     display_name: 'Siti Rahmawati',
+    photo_url: 'https://res.cloudinary.test/siti.webp',
+    photo_alt: 'Foto Siti',
     city: 'Kota Bandung',
     district: 'Coblong',
     phone: '+6281234567891',
@@ -57,6 +59,8 @@ describe('bookingAdapters', () => {
     });
     expect(accepted.startTime).toBe('10:30');
     expect(accepted.provider.city).toBe('Bandung');
+    expect(accepted.provider.photoUrl).toBe('https://res.cloudinary.test/siti.webp');
+    expect(accepted.provider.photoAlt).toBe('Foto Siti');
 
     const requested = fromApiBooking(
       baseRow({

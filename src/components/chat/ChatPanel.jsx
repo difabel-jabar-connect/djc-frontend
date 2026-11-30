@@ -168,9 +168,17 @@ export default function ChatPanel({
   return (
     <div className="chat">
       <header className="chat__head">
-        <span className="chat__avatar" style={{ backgroundColor: peer.color }} aria-hidden="true">
-          {peer.initials}
-        </span>
+        {peer.photoUrl ? (
+          <img
+            src={peer.photoUrl}
+            alt={peer.photoAlt || peer.name}
+            className="chat__avatar chat__avatar--img"
+          />
+        ) : (
+          <span className="chat__avatar" style={{ backgroundColor: peer.color }} aria-hidden="true">
+            {peer.initials}
+          </span>
+        )}
         <div className="chat__who">
           <h2 className="chat__name" id={`chat-title-${code}`}>
             {peer.name}

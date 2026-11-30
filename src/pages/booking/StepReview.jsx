@@ -19,6 +19,7 @@ import {
   UserIcon,
 } from '@/components/ui/icons';
 import { PAYMENT_GROUPS } from '@/features/booking/payment';
+import { ProviderAvatar } from '@/pages/customer/BookingParts';
 import { CostBreakdown } from './OrderSummary';
 import { StepHeading } from './StepParts';
 
@@ -66,13 +67,7 @@ export default function StepReview({
           <dl>
             <ReviewRow label="Layanan" editLabel="Ubah layanan" onEdit={() => goTo(1)}>
               <div className="review-provider">
-                <span
-                  className="booking-avatar"
-                  style={{ backgroundColor: profile.avatarColor }}
-                  aria-hidden="true"
-                >
-                  {profile.initials}
-                </span>
+                <ProviderAvatar provider={profile} />
                 <span>
                   <strong>{profile.name}</strong>
                   <span className="review-provider__rating">

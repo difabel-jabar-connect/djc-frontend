@@ -42,13 +42,21 @@ export default function ProfileHeader({ profile, selectedDate }) {
             <GraduationIcon size={18} />
             Alumni PPSGHD Jawa Barat
           </span>
-          <span
-            className="profile-card__avatar"
-            style={{ backgroundColor: profile.avatarColor }}
-            aria-hidden="true"
-          >
-            {profile.initials}
-          </span>
+          {profile.photoUrl ? (
+            <img
+              src={profile.photoUrl}
+              alt={profile.photoAlt || profile.name}
+              className="profile-card__avatar profile-card__avatar--img"
+            />
+          ) : (
+            <span
+              className="profile-card__avatar"
+              style={{ backgroundColor: profile.avatarColor }}
+              aria-hidden="true"
+            >
+              {profile.initials}
+            </span>
+          )}
         </div>
 
         <div className="profile-card__body">

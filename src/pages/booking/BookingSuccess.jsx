@@ -5,7 +5,7 @@ import { RESPONSE_HOURS } from '@/features/booking/bookingDraft';
 import { formatBookingRange } from '@/features/booking/customerBookings';
 import { PATHS, buildBookingChatPath, buildBookingDetailPath } from '@/routes/paths';
 import { ChatIcon, CheckIcon, ReceiptIcon, XIcon } from '@/components/ui/icons';
-import { StatusBadge } from '@/pages/customer/BookingParts';
+import { StatusBadge, ProviderAvatar } from '@/pages/customer/BookingParts';
 
 function SuccessContent({ booking, provider, onClose }) {
   const titleRef = useRef(null);
@@ -53,13 +53,7 @@ function SuccessContent({ booking, provider, onClose }) {
         <div>
           <dt>Penyedia</dt>
           <dd>
-            <span
-              className="booking-avatar"
-              style={{ backgroundColor: provider.avatarColor, '--avatar-size': '28px' }}
-              aria-hidden="true"
-            >
-              {provider.initials}
-            </span>
+            <ProviderAvatar provider={provider} size={28} />
             {provider.name}
           </dd>
         </div>
