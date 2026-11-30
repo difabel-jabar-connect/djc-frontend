@@ -107,15 +107,22 @@ function readFavorites() {
  * - Untuk akun demo lokal (`u-budi`) atau `initialBookings` pada unit test: memakai data lokal.
  */
 export function CustomerProvider({ children, initialBookings }) {
-  const { user } = useAuth();
+  const { user, status: authStatus } = useAuth();
+  const checkingAuth = initialBookings === undefined && authStatus === 'checking';
   const useBackend =
     initialBookings === undefined && user?.role === 'customer' && isBackendId(user?.id);
 
   const [bookings, dispatch] = useReducer(
     bookingsReducer,
-    initialBookings !== undefined ? initialBookings : useBackend ? [] : SAMPLE_BOOKINGS,
+    initialBookings !== undefined
+      ? initialBookings
+      : checkingAuth || useBackend
+        ? []
+        : SAMPLE_BOOKINGS,
   );
-  const [bookingsStatus, setBookingsStatus] = useState(() => (useBackend ? 'loading' : 'ready'));
+  const [bookingsStatus, setBookingsStatus] = useState(() =>
+    checkingAuth || useBackend ? 'loading' : 'ready',
+  );
   const [bookingsError, setBookingsError] = useState(null);
   const [refreshTick, setRefreshTick] = useState(0);
   const [favorites, setFavorites] = useState(readFavorites);
@@ -124,6 +131,12 @@ export function CustomerProvider({ children, initialBookings }) {
 
   useEffect(() => {
     if (initialBookings !== undefined) return undefined;
+    if (checkingAuth) {
+      dispatch({ type: 'replace', bookings: [] });
+      setBookingsStatus('loading');
+      setBookingsError(null);
+      return undefined;
+    }
     if (!useBackend) {
       dispatch({ type: 'replace', bookings: SAMPLE_BOOKINGS });
       setBookingsStatus('ready');
@@ -133,6 +146,7 @@ export function CustomerProvider({ children, initialBookings }) {
 
     const controller = new AbortController();
     let ignore = false;
+    dispatch({ type: 'replace', bookings: [] });
     setBookingsStatus('loading');
     setBookingsError(null);
 
@@ -152,7 +166,7 @@ export function CustomerProvider({ children, initialBookings }) {
       ignore = true;
       controller.abort();
     };
-  }, [useBackend, user?.id, initialBookings, refreshTick]);
+  }, [checkingAuth, useBackend, user?.id, initialBookings, refreshTick]);
 
   const refreshBookings = useCallback(() => {
     if (useBackend) setRefreshTick((n) => n + 1);

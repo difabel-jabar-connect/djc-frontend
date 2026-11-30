@@ -120,7 +120,7 @@ function AccountActions({ user }) {
 
 export default function Header() {
   const { pathname } = useLocation();
-  const { user } = useAuth();
+  const { user, status } = useAuth();
   const navItems = user?.role === 'customer' ? CUSTOMER_NAV_ITEMS : NAV_ITEMS;
 
   return (
@@ -153,7 +153,7 @@ export default function Header() {
         <div className="app-header__actions">
           {user ? (
             <AccountActions user={user} />
-          ) : (
+          ) : status === 'checking' ? null : (
             <Link to={PATHS.login} className="btn btn--outline">
               <img src={loginIcon} alt="" width="20" height="20" />
               Masuk
