@@ -316,6 +316,65 @@ describe('Pesan Layanan', () => {
     );
   });
 
+  it('alamat tanpa titik peta menahan pesanan di langkah Detail Pesanan', async () => {
+    fakeApi.account.addresses = [
+      {
+        id: 'rumah',
+        label: 'Rumah',
+        address: 'Jl. Cigadung Raya No. 12, Cibeunying Kaler, Bandung',
+        detail: null,
+        area: 'Cibeunying Kaler',
+        lat: null,
+        lng: null,
+        is_primary: true,
+      },
+    ];
+    const user = userEvent.setup();
+    renderAt('/pesan/rizki-maulana?tanggal=2026-10-21', customer);
+    await loaded();
+    await next(user);
+    await user.click(await screen.findByRole('button', { name: '10.00 WIB' }));
+    await next(user);
+    await screen.findByRole('heading', { level: 2, name: /detail pesanan/i });
+    expect(await screen.findByText('Belum ada titik peta')).toBeInTheDocument();
+
+    await next(user);
+    expect(screen.getByRole('alert')).toHaveTextContent('belum memiliki titik lokasi di peta');
+    expect(screen.getByRole('heading', { level: 2, name: /detail pesanan/i })).toBeVisible();
+    expect(screen.getByRole('group', { name: /pilih alamat/i })).toHaveAccessibleDescription(
+      /belum memiliki titik lokasi di peta/i,
+    );
+    expect(bookingRequests()).toHaveLength(0);
+  });
+
+  it('error backend titik lokasi mengarah ke langkah Detail Pesanan', async () => {
+    const user = userEvent.setup();
+    fakeApi.bookingResponse = [
+      {
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Data yang dikirim belum valid.',
+          details: [
+            {
+              field: 'location_lat',
+              message: 'Pilih titik lokasi di peta (pin) untuk layanan di lokasi customer.',
+            },
+          ],
+        },
+      },
+      400,
+    ];
+    const { router } = renderAt('/pesan/rizki-maulana?tanggal=2026-10-21', customer);
+    await loaded();
+    await fillAndSend(user);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Pilih titik lokasi di peta (pin)');
+    await user.click(within(alert).getByRole('button', { name: 'Ubah detail pesanan' }));
+    expect(await screen.findByRole('heading', { level: 2, name: /detail pesanan/i })).toBeVisible();
+    expect(new URLSearchParams(router.state.location.search).get('langkah')).toBe('3');
+  });
+
   it('error validasi dari backend ditampilkan beserta tombol menuju langkah terkait', async () => {
     const user = userEvent.setup();
     fakeApi.bookingResponse = [

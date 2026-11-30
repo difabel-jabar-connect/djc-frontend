@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { DEFAULT_RADIUS_KM, NOTE_MAX } from '@/features/booking/bookingDraft';
+import {
+  DEFAULT_RADIUS_KM,
+  NOTE_MAX,
+  hasPin,
+  serviceModeOf,
+} from '@/features/booking/bookingDraft';
 import {
   addAddress,
   addressLine,
@@ -145,6 +150,9 @@ export default function StepDetails({ profile, user, draft, update, errors }) {
   const radiusKm = profile.serviceRadiusKm ?? DEFAULT_RADIUS_KM;
   const phoneError = errors['booking-phone'];
   const addressError = errors['booking-address'];
+  // Layanan di lokasi pelanggan wajib memakai alamat bertitik peta (backend B1, issue #52).
+  const needsPin =
+    serviceModeOf(profile.packages.find((p) => p.id === draft.packageId)) === 'at_customer';
   const providerPoint = { lat: profile.lat, lng: profile.lng };
   const savedDistance = saved ? (distanceKm(providerPoint, saved) ?? saved.distanceKm) : undefined;
 
@@ -287,6 +295,9 @@ export default function StepDetails({ profile, user, draft, update, errors }) {
                         {address.primary && <span className="address-badge">Utama</span>}
                       </span>
                       <span className="address-option__text">{addressLine(address)}</span>
+                      {needsPin && !hasPin(address) && (
+                        <span className="address-option__nopin">Belum ada titik peta</span>
+                      )}
                       {checked && (
                         <span className="address-option__chosen">
                           <CheckCircleIcon size={16} strokeWidth={2.25} />

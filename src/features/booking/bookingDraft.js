@@ -114,6 +114,9 @@ export function clearDraft(providerId) {
   }
 }
 
+/** Alamat punya titik peta (pin) yang valid? Wajib untuk layanan di lokasi pelanggan (backend B1). */
+export const hasPin = (address) => Number.isFinite(address?.lat) && Number.isFinite(address?.lng);
+
 /** Alamat terpilih sebagai objek tampilan, atau null bila belum dipilih. */
 export function selectedAddress(draft, user) {
   // Draf lama (sebelum ada daftar alamat) masih bisa berisi alamat ketik bebas.
@@ -161,8 +164,13 @@ export function validateStep(step, { draft, profile, user, today, now }) {
         errors['booking-phone'] = 'Nomor HP belum valid, contoh: 81234567890.';
       }
     }
-    if (!selectedAddress(draft, user)) {
+    const address = selectedAddress(draft, user);
+    const pkg = profile.packages.find((p) => p.id === draft.packageId);
+    if (!address) {
       errors['booking-address'] = 'Pilih atau tambahkan alamat lokasi layanan.';
+    } else if (serviceModeOf(pkg) === 'at_customer' && !hasPin(address)) {
+      errors['booking-address'] =
+        `Alamat "${address.label}" belum memiliki titik lokasi di peta. Tambahkan alamat dengan titik peta, atau atur titiknya di Profil Saya.`;
     }
   }
   if (step === 4) {
@@ -220,9 +228,7 @@ export function draftToApiPayload({ draft, profile, user }) {
           location_area: areaOf(address, user),
           location_address: (address?.text ?? '').slice(0, 500),
           // Titik peta dari pop-up Tambah Alamat (drop pin), bila ada.
-          ...(Number.isFinite(address?.lat) && Number.isFinite(address?.lng)
-            ? { location_lat: address.lat, location_lng: address.lng }
-            : {}),
+          ...(hasPin(address) ? { location_lat: address.lat, location_lng: address.lng } : {}),
         }
       : {}),
     ...(note ? { customer_note: note } : {}),

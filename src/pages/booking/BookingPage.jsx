@@ -113,6 +113,8 @@ const FIELD_STEP = {
   quantity: 2,
   location_area: 3,
   location_address: 3,
+  location_lat: 3,
+  location_lng: 3,
   customer_note: 3,
 };
 const STEP_LABEL = { 1: 'Ubah layanan', 2: 'Ubah jadwal', 3: 'Ubah detail pesanan' };
