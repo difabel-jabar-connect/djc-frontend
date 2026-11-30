@@ -73,6 +73,8 @@ export function PasswordField({
   error,
   help,
   placeholder,
+  autoComplete = 'new-password',
+  maxLength,
 }) {
   const [shown, setShown] = useState(false);
   return (
@@ -99,7 +101,8 @@ export function PasswordField({
         <input
           id={id}
           type={shown ? 'text' : 'password'}
-          autoComplete="new-password"
+          autoComplete={autoComplete}
+          maxLength={maxLength}
           required
           placeholder={placeholder}
           value={value}

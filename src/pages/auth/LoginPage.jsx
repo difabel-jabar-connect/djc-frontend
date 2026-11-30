@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { ALLOW_OFFLINE_AUTH_FALLBACK, SHOW_DEMO_ACCOUNTS } from '@/config/devFlags';
 import { useAuth } from '@/context/useAuth';
-import { DEMO_ACCOUNTS, homePathFor } from '@/features/auth/session';
+import { DEMO_ACCOUNTS, homePathFor, needsInitialPasswordChange } from '@/features/auth/session';
 import { login } from '@/features/auth/authApi';
 import { useGoogleAuth } from '@/features/auth/useGoogleAuth';
 import {
@@ -85,6 +85,10 @@ export default function LoginPage() {
   /** Kembali ke halaman tujuan (dari location.state/sessionStorage) atau halaman awal sesuai peran. */
   const goAfterLogin = (sessionUser) => {
     clearAuthRedirect();
+    if (needsInitialPasswordChange(sessionUser)) {
+      navigate(PATHS.changePassword, { replace: true });
+      return;
+    }
     navigate(next ?? homePathFor(sessionUser?.role), { replace: true });
   };
 

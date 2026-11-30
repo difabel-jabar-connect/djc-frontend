@@ -22,6 +22,7 @@ describe('safeRedirectPath', () => {
     ['javascript:alert(1)'],
     ['/login'],
     ['/register?peran=mitra'],
+    ['/ganti-kata-sandi'],
   ])('menolak tujuan tidak aman atau loop auth %s', (next) => {
     expect(safeRedirectPath(next)).toBe('/');
   });

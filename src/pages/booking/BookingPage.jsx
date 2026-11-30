@@ -32,7 +32,7 @@ import {
 import { findBooking } from '@/features/booking/customerBookings';
 import { useAddressBook } from '@/features/booking/addressBook';
 import { findPaymentMethod, seededDigits } from '@/features/booking/payment';
-import { homePathFor } from '@/features/auth/session';
+import { homePathFor, needsInitialPasswordChange } from '@/features/auth/session';
 import { saveAuthRedirect } from '@/features/auth/redirect';
 import { lastVisitedPath } from '@/hooks/useNavigationTrail';
 import { ensureThread } from '@/features/chat/chatStore';
@@ -84,6 +84,7 @@ const NOT_ORIGIN = [
   PATHS.register,
   PATHS.forgotPassword,
   PATHS.resetPassword,
+  PATHS.changePassword,
 ];
 const isOrigin = (path) => !NOT_ORIGIN.some((prefix) => path.startsWith(prefix));
 
@@ -167,6 +168,8 @@ export default function BookingPage() {
   const { status, profile, retry } = useProviderProfile(id);
   useDocumentTitle(profile || status !== 'notfound' ? 'Pesan Layanan' : 'Penyedia tidak ditemukan');
 
+  // Akun ber-kata sandi sementara wajib mengganti sandi sebelum memesan (QA-02 R-10).
+  if (needsInitialPasswordChange(user)) return <Navigate to={PATHS.changePassword} replace />;
   // Akun penyedia/admin/pengelola tidak memesan layanan.
   if (user && user.role !== 'customer') return <Navigate to={homePathFor(user.role)} replace />;
 

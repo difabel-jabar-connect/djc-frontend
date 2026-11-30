@@ -58,3 +58,11 @@ export function toSessionUser(raw) {
 /** Halaman awal setelah masuk, sesuai peran. */
 export const homePathFor = (role) =>
   ({ provider: PATHS.providerDashboard, admin: PATHS.adminDashboard })[role] ?? PATHS.home;
+
+/**
+ * Apakah akun wajib mengganti kata sandi awal sebelum memakai aplikasi (QA-02 R-10)?
+ * Akun `suspended` dikecualikan agar tidak terjebak di /ganti-kata-sandi (backend `PUT /me/password`
+ * menolak akun suspended dengan 403 ACCOUNT_SUSPENDED).
+ */
+export const needsInitialPasswordChange = (user) =>
+  Boolean(user?.must_change_password && user.status !== 'suspended');

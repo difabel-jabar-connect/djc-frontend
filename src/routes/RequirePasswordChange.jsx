@@ -1,5 +1,6 @@
 import { Navigate, Outlet } from 'react-router';
 import { useAuth } from '@/context/useAuth';
+import { needsInitialPasswordChange } from '@/features/auth/session';
 import { PATHS } from './paths';
 
 /**
@@ -8,6 +9,6 @@ import { PATHS } from './paths';
  */
 export default function RequirePasswordChange() {
   const { user } = useAuth();
-  if (user?.must_change_password) return <Navigate to={PATHS.changePassword} replace />;
+  if (needsInitialPasswordChange(user)) return <Navigate to={PATHS.changePassword} replace />;
   return <Outlet />;
 }
