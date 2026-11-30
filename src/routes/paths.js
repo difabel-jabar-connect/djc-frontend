@@ -14,6 +14,7 @@ export const PATHS = {
   forgotPasswordSent: '/lupa-kata-sandi/cek-email',
   resetPassword: '/reset-kata-sandi',
   resetPasswordSuccess: '/reset-kata-sandi/berhasil',
+  changePassword: '/ganti-kata-sandi',
   register: '/register',
   registerSuccess: '/register/berhasil',
   customerBookings: '/bookings',

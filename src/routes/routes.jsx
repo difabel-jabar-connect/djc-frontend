@@ -13,6 +13,7 @@ import ForgotPasswordPage from '@/pages/auth/ForgotPasswordPage';
 import CheckEmailPage from '@/pages/auth/CheckEmailPage';
 import ResetPasswordPage from '@/pages/auth/ResetPasswordPage';
 import ResetPasswordSuccessPage from '@/pages/auth/ResetPasswordSuccessPage';
+import ChangeInitialPasswordPage from '@/pages/auth/ChangeInitialPasswordPage';
 import RegisterSuccessPage from '@/pages/auth/RegisterSuccessPage';
 import CustomerBookingsPage from '@/pages/customer/CustomerBookingsPage';
 import BookingDetailPage from '@/pages/customer/BookingDetailPage';
@@ -45,6 +46,7 @@ import PengelolaVerificationPage from '@/pages/pengelola/PengelolaVerificationPa
 import ReportsPage from '@/pages/pengelola/ReportsPage';
 import { ServiceTabs } from '@/pages/pengelola/PengelolaParts';
 import RequireAuth from './RequireAuth';
+import RequirePasswordChange from './RequirePasswordChange';
 import { PATHS } from './paths';
 
 /**
@@ -65,36 +67,50 @@ export const routes = [
       { path: PATHS.resetPassword, element: <ResetPasswordPage /> },
       { path: PATHS.resetPasswordSuccess, element: <ResetPasswordSuccessPage /> },
       {
+        element: <RequireAuth standalone />,
+        children: [{ path: PATHS.changePassword, element: <ChangeInitialPasswordPage /> }],
+      },
+      {
         element: <RequireAuth allow="provider" standalone />,
         children: [
-          { path: PATHS.providerDashboard, element: <ProviderDashboardPage /> },
-          { path: PATHS.providerChat, element: <ProviderChatPage /> },
-          { path: PATHS.providerChatThread, element: <ProviderChatPage /> },
+          {
+            element: <RequirePasswordChange />,
+            children: [
+              { path: PATHS.providerDashboard, element: <ProviderDashboardPage /> },
+              { path: PATHS.providerChat, element: <ProviderChatPage /> },
+              { path: PATHS.providerChatThread, element: <ProviderChatPage /> },
+            ],
+          },
         ],
       },
       {
         element: <RequireAuth allow="admin" standalone />,
         children: [
           {
-            path: PATHS.adminDashboard,
-            element: <AdminLayout />,
+            element: <RequirePasswordChange />,
             children: [
-              { index: true, element: <AdminDashboardPage /> },
-              { path: PATHS.adminVerification, element: <VerificationPage /> },
-              { path: PATHS.adminUsers, element: <UsersPage /> },
-              { path: PATHS.adminCategories, element: <CategoriesPage /> },
-              { path: PATHS.adminReviews, element: <ReviewsPage /> },
-              { path: PATHS.adminOrders, element: <OrdersPage /> },
-              { path: PATHS.adminAudit, element: <AuditLogPage /> },
               {
-                path: PATHS.adminSettings,
-                element: <SettingsLayout />,
+                path: PATHS.adminDashboard,
+                element: <AdminLayout />,
                 children: [
-                  { index: true, element: <ProfileSettings /> },
-                  { path: PATHS.adminSettingsSecurity, element: <SecuritySettings /> },
-                  { path: PATHS.adminSettingsNotifications, element: <NotificationSettings /> },
-                  { path: PATHS.adminSettingsPlatform, element: <PlatformInfoSettings /> },
-                  { path: PATHS.adminSettingsRules, element: <SystemRulesSettings /> },
+                  { index: true, element: <AdminDashboardPage /> },
+                  { path: PATHS.adminVerification, element: <VerificationPage /> },
+                  { path: PATHS.adminUsers, element: <UsersPage /> },
+                  { path: PATHS.adminCategories, element: <CategoriesPage /> },
+                  { path: PATHS.adminReviews, element: <ReviewsPage /> },
+                  { path: PATHS.adminOrders, element: <OrdersPage /> },
+                  { path: PATHS.adminAudit, element: <AuditLogPage /> },
+                  {
+                    path: PATHS.adminSettings,
+                    element: <SettingsLayout />,
+                    children: [
+                      { index: true, element: <ProfileSettings /> },
+                      { path: PATHS.adminSettingsSecurity, element: <SecuritySettings /> },
+                      { path: PATHS.adminSettingsNotifications, element: <NotificationSettings /> },
+                      { path: PATHS.adminSettingsPlatform, element: <PlatformInfoSettings /> },
+                      { path: PATHS.adminSettingsRules, element: <SystemRulesSettings /> },
+                    ],
+                  },
                 ],
               },
             ],
@@ -105,36 +121,44 @@ export const routes = [
         element: <RequireAuth allow="admin" standalone />,
         children: [
           {
-            path: PATHS.pengelola,
-            element: <PengelolaLayout />,
+            element: <RequirePasswordChange />,
             children: [
-              { index: true, element: <OverviewPage /> },
-              { path: PATHS.pengelolaAlumni, element: <AlumniPage /> },
-              { path: PATHS.pengelolaAlumniDetail, element: <AlumniDetailPage /> },
-              { path: PATHS.pengelolaServices, element: <PengelolaServicesPage /> },
               {
-                path: PATHS.pengelolaCategories,
-                element: (
-                  <CategoriesPage
-                    title="Data Layanan"
-                    lead="Pantau layanan yang ditawarkan alumni dan kelola kategorinya."
-                    tabs={<ServiceTabs />}
-                  />
-                ),
-              },
-              { path: PATHS.pengelolaOrders, element: <PengelolaOrdersPage /> },
-              { path: PATHS.pengelolaRegions, element: <RegionsPage /> },
-              { path: PATHS.pengelolaVerification, element: <PengelolaVerificationPage /> },
-              { path: PATHS.pengelolaReports, element: <ReportsPage /> },
-              {
-                path: PATHS.pengelolaSettings,
-                element: <SettingsLayout />,
+                path: PATHS.pengelola,
+                element: <PengelolaLayout />,
                 children: [
-                  { index: true, element: <ProfileSettings /> },
-                  { path: PATHS.pengelolaSettingsSecurity, element: <SecuritySettings /> },
-                  { path: PATHS.pengelolaSettingsNotifications, element: <NotificationSettings /> },
-                  { path: PATHS.pengelolaSettingsPlatform, element: <PlatformInfoSettings /> },
-                  { path: PATHS.pengelolaSettingsRules, element: <SystemRulesSettings /> },
+                  { index: true, element: <OverviewPage /> },
+                  { path: PATHS.pengelolaAlumni, element: <AlumniPage /> },
+                  { path: PATHS.pengelolaAlumniDetail, element: <AlumniDetailPage /> },
+                  { path: PATHS.pengelolaServices, element: <PengelolaServicesPage /> },
+                  {
+                    path: PATHS.pengelolaCategories,
+                    element: (
+                      <CategoriesPage
+                        title="Data Layanan"
+                        lead="Pantau layanan yang ditawarkan alumni dan kelola kategorinya."
+                        tabs={<ServiceTabs />}
+                      />
+                    ),
+                  },
+                  { path: PATHS.pengelolaOrders, element: <PengelolaOrdersPage /> },
+                  { path: PATHS.pengelolaRegions, element: <RegionsPage /> },
+                  { path: PATHS.pengelolaVerification, element: <PengelolaVerificationPage /> },
+                  { path: PATHS.pengelolaReports, element: <ReportsPage /> },
+                  {
+                    path: PATHS.pengelolaSettings,
+                    element: <SettingsLayout />,
+                    children: [
+                      { index: true, element: <ProfileSettings /> },
+                      { path: PATHS.pengelolaSettingsSecurity, element: <SecuritySettings /> },
+                      {
+                        path: PATHS.pengelolaSettingsNotifications,
+                        element: <NotificationSettings />,
+                      },
+                      { path: PATHS.pengelolaSettingsPlatform, element: <PlatformInfoSettings /> },
+                      { path: PATHS.pengelolaSettingsRules, element: <SystemRulesSettings /> },
+                    ],
+                  },
                 ],
               },
             ],
@@ -157,10 +181,15 @@ export const routes = [
       {
         element: <RequireAuth allow="customer" />,
         children: [
-          { path: PATHS.customerBookings, element: <CustomerBookingsPage /> },
-          { path: PATHS.bookingDetail, element: <BookingDetailPage /> },
-          { path: PATHS.bookingChat, element: <BookingChatPage /> },
-          { path: PATHS.profile, element: <ProfilePage /> },
+          {
+            element: <RequirePasswordChange />,
+            children: [
+              { path: PATHS.customerBookings, element: <CustomerBookingsPage /> },
+              { path: PATHS.bookingDetail, element: <BookingDetailPage /> },
+              { path: PATHS.bookingChat, element: <BookingChatPage /> },
+              { path: PATHS.profile, element: <ProfilePage /> },
+            ],
+          },
         ],
       },
       { path: '*', element: <NotFoundPage /> },
