@@ -5,10 +5,13 @@ import { PencilIcon, PlusIcon, PowerIcon, XIcon } from '@/components/ui/icons';
 import {
   PRICING_TYPE_LABELS,
   SERVICE_MODE_LABELS,
+  longestSessionHours,
 } from '@/features/dashboard/providerDashboardAdapters';
 import { ProviderConfirmModal } from './ProviderOrderModals';
 import { apiErrorMessage, apiFieldErrors } from '@/lib/api/client';
 import { formatRupiah } from '@/lib/format';
+
+const formatHours = (hours) => hours.toLocaleString('id-ID', { maximumFractionDigits: 1 });
 
 const SERVICE_FIELDS = [
   'title',
@@ -19,7 +22,7 @@ const SERVICE_FIELDS = [
   'description',
 ];
 
-function ServiceFormDialog({ open, service, categories, onClose, onSave }) {
+function ServiceFormDialog({ open, service, categories, maxSessionHours, onClose, onSave }) {
   const id = useId();
   const [form, setForm] = useState(() => ({
     title: service?.title ?? '',
@@ -27,7 +30,7 @@ function ServiceFormDialog({ open, service, categories, onClose, onSave }) {
     description: service?.description ?? '',
     pricing_type: service?.pricing_type ?? 'starting_from',
     price_amount: service?.price_amount ? String(service.price_amount) : '',
-    min_hours: service?.min_hours ? String(service.min_hours) : '1',
+    min_hours: service?.min_hours ? String(service.min_hours) : '',
     duration_estimate_min: service?.duration_estimate_min
       ? String(service.duration_estimate_min)
       : '',
@@ -76,6 +79,8 @@ function ServiceFormDialog({ open, service, categories, onClose, onSave }) {
       minHours = Number(form.min_hours);
       if (!Number.isInteger(minHours) || minHours < 1 || minHours > 24) {
         invalid.min_hours = 'Minimal jam untuk tarif per jam harus 1–24.';
+      } else if (maxSessionHours > 0 && minHours > maxSessionHours) {
+        invalid.min_hours = `Minimal jam melebihi sesi terpanjang di jadwal Anda (${formatHours(maxSessionHours)} jam), sehingga layanan tidak bisa dipesan.`;
       }
     }
     const durationMin = form.duration_estimate_min.trim()
@@ -223,6 +228,7 @@ function ServiceFormDialog({ open, service, categories, onClose, onSave }) {
                 min="1"
                 max="24"
                 required
+                placeholder="Contoh: 2"
                 value={form.min_hours}
                 disabled={busy}
                 onChange={(event) => set('min_hours', event.target.value)}
@@ -324,6 +330,7 @@ function ServiceFormDialog({ open, service, categories, onClose, onSave }) {
 export default function ProviderServicesPanel({
   services,
   categories,
+  availability,
   onSave,
   onToggleActive,
   onToggleAll,
@@ -484,6 +491,7 @@ export default function ProviderServicesPanel({
           open
           service={editing.service}
           categories={categories}
+          maxSessionHours={longestSessionHours(availability)}
           onClose={() => setEditing(null)}
           onSave={onSave}
         />

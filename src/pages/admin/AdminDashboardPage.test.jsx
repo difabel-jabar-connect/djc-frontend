@@ -129,12 +129,14 @@ describe('Dashboard Admin', () => {
     await user.type(dialog.getByLabelText(/nama lengkap/i), 'Agus Salim');
     await user.type(dialog.getByLabelText(/email/i), 'agus@djc.test');
     const phone = dialog.getByLabelText(/nomor whatsapp/i);
-    await user.clear(phone);
+    // Kolom awal kosong sehingga ketikan tidak tergabung dengan isian bawaan.
+    expect(phone).toHaveValue('');
+    expect(dialog.getByLabelText(/kota/i)).toHaveValue('');
     await user.type(phone, '0812');
     await user.click(dialog.getByRole('button', { name: 'Buat Akun Mitra' }));
 
     expect(phone).toBeInvalid();
-    expect(phone).toHaveAccessibleDescription(/harus diawali \+62/i);
+    expect(phone).toHaveAccessibleDescription(/nomor belum valid/i);
     await waitFor(() => expect(phone).toHaveFocus());
     expect(dialog.getByLabelText(/kata sandi awal/i)).toHaveAccessibleDescription(
       'Kata sandi awal minimal 8 karakter.',
@@ -205,16 +207,14 @@ describe('Dashboard Admin', () => {
 
     // 4. Moderasi ulasan → PUT /admin/reviews/:id/moderate
     await user.click(within(nav).getByRole('link', { name: /moderasi ulasan/i }));
-    await user.click(
-      await screen.findByRole('button', { name: /sembunyikan ulasan bk-eeee1111/i }),
-    );
+    await user.click(await screen.findByRole('button', { name: /sembunyikan ulasan djc-0004/i }));
     const revDialog = within(screen.getByRole('dialog', { name: 'Sembunyikan ulasan?' }));
     await user.type(
       revDialog.getByRole('textbox', { name: /alasan/i }),
       'Ulasan mengandung spam promosi.',
     );
     await user.click(revDialog.getByRole('button', { name: 'Ya, Sembunyikan' }));
-    expect(await screen.findByText(/ulasan bk-eeee1111 disembunyikan/i)).toBeInTheDocument();
+    expect(await screen.findByText(/ulasan djc-0004 disembunyikan/i)).toBeInTheDocument();
 
     // 5. Tambah Mitra Penyedia → POST /admin/providers & Suspensi akun → PUT /admin/users/:id/suspend
     await user.click(within(nav).getByRole('link', { name: 'Kelola User' }));
@@ -224,12 +224,15 @@ describe('Dashboard Admin', () => {
     );
     await user.type(addProvDialog.getByLabelText(/nama lengkap/i), 'Agus Salim');
     await user.type(addProvDialog.getByLabelText(/email/i), 'agus@djc.test');
-    await user.clear(addProvDialog.getByLabelText(/nomor whatsapp/i));
-    await user.type(addProvDialog.getByLabelText(/nomor whatsapp/i), '+6281234567899');
+    await user.type(addProvDialog.getByLabelText(/nomor whatsapp/i), '0812 3456 7899');
+    await user.type(addProvDialog.getByLabelText(/kota/i), 'Kota Bandung');
     await user.type(addProvDialog.getByLabelText(/nomor registrasi alumni/i), 'AL-2026-099');
     await user.type(addProvDialog.getByLabelText(/kata sandi awal/i), 'Rahasia123');
     await user.click(addProvDialog.getByRole('button', { name: 'Buat Akun Mitra' }));
     expect(await screen.findByText(/akun mitra agus salim berhasil dibuat/i)).toBeInTheDocument();
+    expect(
+      fakeApi.calls.find((c) => c.method === 'POST' && c.path === '/admin/providers').body,
+    ).toMatchObject({ phone: '+6281234567899', city: 'Kota Bandung' });
 
     const budiRow = (await screen.findByText('Budi Santoso')).closest('tr');
     await user.click(within(budiRow).getByRole('button', { name: 'Aksi lain untuk Budi Santoso' }));

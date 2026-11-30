@@ -866,7 +866,7 @@ export default function ProviderDashboardPage() {
                           </td>
                           <td>
                             <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
-                            {order.payment && (
+                            {order.payment && !['rejected', 'cancelled'].includes(order.status) && (
                               <span className="dash-muted orders-table__payment">
                                 {PAYMENT_STATUS[order.payment.status]}
                               </span>
@@ -1105,6 +1105,7 @@ export default function ProviderDashboardPage() {
       <ProviderServicesPanel
         services={services}
         categories={categories}
+        availability={availability}
         onSave={handleSaveService}
         onToggleActive={handleToggleService}
         onToggleAll={handleToggleAllServices}

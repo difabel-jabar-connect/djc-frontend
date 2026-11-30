@@ -254,6 +254,16 @@ export function computeProviderMetrics({ orders, services, profile, portfolio = 
   };
 }
 
+/** Sesi operasional terpanjang dalam jam (0 bila jadwal kosong). Pesanan harus muat di satu sesi. */
+export function longestSessionHours(availability = []) {
+  const minutes = (time) =>
+    Number(String(time).slice(0, 2)) * 60 + Number(String(time).slice(3, 5));
+  return availability.reduce(
+    (max, slot) => Math.max(max, (minutes(slot.end_time) - minutes(slot.start_time)) / 60),
+    0,
+  );
+}
+
 /** Status pesanan yang pembayarannya boleh ditandai lunas oleh penyedia (PY1). */
 const PAYMENT_CONFIRMABLE = ['accepted', 'in_progress', 'completed'];
 

@@ -665,6 +665,35 @@ describe('Dashboard Penyedia', () => {
     expect(shown).not.toHaveTextContent(/alasan disembunyikan/i);
   });
 
+  it('form layanan per jam: minimal jam awalnya kosong dan tidak boleh melebihi sesi terpanjang', async () => {
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+    const user = userEvent.setup();
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+    const section = within(screen.getByRole('region', { name: /layanan saya/i }));
+    await section.findByText('Servis Kipas Angin');
+    await user.click(section.getByRole('button', { name: /tambah layanan/i }));
+    const dialog = within(screen.getByRole('dialog', { name: /tambah layanan baru/i }));
+    await user.type(dialog.getByLabelText(/judul layanan/i), 'Les komputer');
+    await user.type(dialog.getByLabelText(/harga \(rp\)/i), '60000');
+    await user.selectOptions(dialog.getByLabelText(/model harga/i), 'hourly');
+    const minHours = dialog.getByLabelText(/minimal jam/i);
+    expect(minHours).toHaveValue(null);
+
+    // Jadwal tiruan 08.00–17.00 = sesi terpanjang 9 jam.
+    await user.type(minHours, '12');
+    await user.click(dialog.getByRole('button', { name: 'Simpan Layanan' }));
+    expect(minHours).toBeInvalid();
+    expect(minHours).toHaveAccessibleDescription(/sesi terpanjang di jadwal Anda \(9 jam\)/i);
+
+    await user.clear(minHours);
+    await user.type(minHours, '2');
+    await user.click(dialog.getByRole('button', { name: 'Simpan Layanan' }));
+    expect(await section.findByText('Les komputer')).toBeVisible();
+    expect(
+      fakeApi.calls.find((c) => c.method === 'POST' && c.path === '/provider/services').body,
+    ).toMatchObject({ pricing_type: 'hourly', min_hours: 2 });
+  });
+
   it('jadwal mingguan: agenda hari terpilih & navigasi minggu', async () => {
     const user = userEvent.setup();
     renderAt('/dashboard/provider', { user: DEMO_ACCOUNTS.provider });

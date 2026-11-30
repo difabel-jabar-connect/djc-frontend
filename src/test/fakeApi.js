@@ -311,6 +311,7 @@ const demoAdminState = () => ({
     {
       id: 'dddd1111-1111-4111-8111-111111111111',
       booking_id: 'eeee1111-1111-4111-8111-111111111111',
+      booking_code: 'DJC-0004',
       rating: 5,
       comment: 'Sangat rapi dan tepat waktu.',
       is_hidden: false,

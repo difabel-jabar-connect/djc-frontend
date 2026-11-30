@@ -113,9 +113,7 @@ export function fromApiAdminReview(row) {
   const hidden = Boolean(row.is_hidden);
   return {
     id: row.id,
-    bookingCode: row.booking_id
-      ? `BK-${String(row.booking_id).slice(0, 8).toUpperCase()}`
-      : 'BK-UNKNOWN',
+    bookingCode: row.booking_code ?? '–',
     rating: Number(row.rating ?? 0),
     text: row.comment || '(Tanpa komentar tertulis)',
     status: hidden ? 'disembunyikan' : 'ditampilkan',
@@ -133,7 +131,8 @@ export function fromApiAdminReview(row) {
       color: avatarColor(customerName),
     },
     provider: row.provider?.display_name || 'Penyedia Jasa',
-    category: 'Layanan',
+    // AD8 belum mengirim nama layanan/kategori ulasan.
+    category: '',
     createdAt: row.created_at ?? new Date().toISOString(),
   };
 }

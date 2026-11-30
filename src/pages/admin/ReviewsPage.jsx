@@ -230,7 +230,8 @@ export default function ReviewsPage() {
                           <strong>{review.author.name}</strong>
                         </span>
                         <span>
-                          untuk <strong>{review.provider}</strong> · {review.category}
+                          untuk <strong>{review.provider}</strong>
+                          {review.category && ` · ${review.category}`}
                         </span>
                         <span className="ad-code">{review.bookingCode}</span>
                         <time dateTime={review.createdAt}>{formatDateTime(review.createdAt)}</time>
@@ -293,7 +294,7 @@ export default function ReviewsPage() {
           action && {
             ...action.review.author,
             name: `Ulasan ${action.review.author.name} · ${action.review.bookingCode}`,
-            meta: `Untuk ${action.review.provider} · ${action.review.category}`,
+            meta: `Untuk ${action.review.provider}${action.review.category ? ` · ${action.review.category}` : ''} · ${action.review.bookingCode}`,
           }
         }
         confirmLabel={dialog?.confirmLabel}
