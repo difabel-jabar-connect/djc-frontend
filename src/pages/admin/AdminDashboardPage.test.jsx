@@ -119,6 +119,27 @@ describe('Dashboard Admin', () => {
     expect(button).toHaveFocus();
   });
 
+  it('mode live API: Setujui terkunci dengan alasan jelas bila NIK atau titik lokasi belum lengkap', async () => {
+    Object.assign(fakeApi.admin.providers[0], { has_nik: false, has_location: false });
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+    const user = userEvent.setup();
+    renderAt('/admin/verifikasi', { user: LIVE_ADMIN });
+
+    expect(await screen.findByText('Kurang: NIK, alamat & titik lokasi peta')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tinjau pendaftaran Yusuf Hidayat' }));
+    const drawer = within(screen.getByRole('dialog', { name: 'Yusuf Hidayat' }));
+    const approve = drawer.getByRole('button', { name: 'Setujui' });
+    expect(approve).toHaveAttribute('aria-disabled', 'true');
+    expect(approve).toHaveAccessibleDescription(
+      /belum bisa disetujui.*NIK dan alamat & titik lokasi peta/i,
+    );
+    await user.click(approve);
+    expect(screen.queryByRole('dialog', { name: 'Setujui penyedia?' })).not.toBeInTheDocument();
+    expect(fakeApi.calls.some((c) => c.path.endsWith('/verify'))).toBe(false);
+    // Menolak tetap bisa.
+    expect(drawer.getByRole('button', { name: 'Tolak' })).not.toHaveAttribute('aria-disabled');
+  });
+
   it('mode live API: memuat metrik database, verifikasi penyedia, kelola kategori, moderasi ulasan, dan suspensi user', async () => {
     vi.stubGlobal('fetch', vi.fn(fakeFetch));
     const user = userEvent.setup();

@@ -19,7 +19,12 @@ import {
   XCircleIcon,
   XIcon,
 } from '@/components/ui/icons';
-import { CHECKLIST_ITEMS, VERIFICATION_STATUS, completeness } from '@/features/admin/adminData';
+import {
+  CHECKLIST_ITEMS,
+  VERIFICATION_STATUS,
+  completeness,
+  verificationBlockers,
+} from '@/features/admin/adminData';
 import { formatDateTime } from '@/features/admin/adminFormat';
 import { Avatar, Badge, CategoryIcon, DetailList, DrawerSection } from './AdminParts';
 
@@ -113,6 +118,8 @@ export default function VerificationDrawer({
     }
   };
   const done = item ? completeness(item) : 0;
+  const blockers = verificationBlockers(item);
+  const blocked = blockers.length > 0;
   const status = item ? VERIFICATION_STATUS[item.status] : null;
   const checklist = item
     ? [...CHECKLIST_ITEMS].sort(
@@ -369,6 +376,12 @@ export default function VerificationDrawer({
           <div className="drawer__foot">
             {item.status === 'menunggu' || item.status === 'perbaikan' ? (
               <>
+                {blocked && (
+                  <p id={`${id}-blocked`} className="ad-callout tone-danger ad-drawer-blocked">
+                    <AlertCircleIcon size={20} strokeWidth={2.25} />
+                    Belum bisa disetujui. Penyedia belum melengkapi {blockers.join(' dan ')}.
+                  </p>
+                )}
                 <button type="button" className="btn btn--danger btn--md" onClick={onReject}>
                   <XCircleIcon size={18} strokeWidth={2.25} />
                   Tolak
@@ -383,7 +396,14 @@ export default function VerificationDrawer({
                     Minta Perbaikan
                   </button>
                 )}
-                <button type="button" className="btn btn--success btn--md" onClick={onApprove}>
+                {/* aria-disabled: tetap bisa difokus agar alasannya terbaca pembaca layar. */}
+                <button
+                  type="button"
+                  className="btn btn--success btn--md"
+                  aria-disabled={blocked || undefined}
+                  aria-describedby={blocked ? `${id}-blocked` : undefined}
+                  onClick={blocked ? undefined : onApprove}
+                >
                   <CheckCircleIcon size={18} strokeWidth={2.25} />
                   Setujui
                 </button>

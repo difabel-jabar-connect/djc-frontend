@@ -750,6 +750,16 @@
   margin-top: 1px;
 }
 
+/* Alasan tombol Setujui terkunci (kaki drawer verifikasi): satu baris penuh di atas tombol. */
+.drawer__foot > .ad-drawer-blocked {
+  flex: 1 1 100%;
+}
+
+.btn[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 .ad-callout__body {
   display: flex;
   flex-direction: column;

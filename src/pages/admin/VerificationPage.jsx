@@ -13,6 +13,7 @@ import {
   REJECT_QUICK_REASONS,
   VERIFICATION_STATUS,
   completeness,
+  verificationBlockers,
 } from '@/features/admin/adminData';
 import { daysSince, formatDate, formatWaiting } from '@/features/admin/adminFormat';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
@@ -45,11 +46,13 @@ const SORTERS = {
   kelengkapan: (a, b) => completeness(b) - completeness(a),
 };
 
+/** Kelengkapan data + syarat wajib (NIK, titik lokasi) yang masih kurang. */
 export function Completeness({ item }) {
   const done = completeness(item);
+  const blockers = verificationBlockers(item);
   const total = CHECKLIST_ITEMS.length;
   const level = done === total ? 'full' : done >= 4 ? 'mid' : 'low';
-  return (
+  const progress = (
     <span className="ad-progress">
       <span
         role="progressbar"
@@ -67,6 +70,15 @@ export function Completeness({ item }) {
       <strong aria-hidden="true">
         {done}/{total}
       </strong>
+    </span>
+  );
+  if (item.hasNik === undefined || item.status === 'disetujui') return progress;
+  return (
+    <span className="ad-stack">
+      {progress}
+      <span className="ad-sub">
+        {blockers.length ? `Kurang: ${blockers.join(', ')}` : 'NIK & titik lokasi lengkap'}
+      </span>
     </span>
   );
 }
