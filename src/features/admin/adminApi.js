@@ -98,3 +98,45 @@ export async function activateAdminUser(id, reason) {
   const res = await api.put(`/admin/users/${encodeURIComponent(id)}/activate`, payload);
   return res?.data ?? null;
 }
+
+const toPage = (res) => ({
+  items: Array.isArray(res?.data) ? res.data : [],
+  page: Number(res?.meta?.page ?? 1),
+  total: Number(res?.meta?.total_items ?? 0),
+  totalPages: Math.max(1, Number(res?.meta?.total_pages ?? 1)),
+});
+
+/** Monitoring semua pesanan, hanya baca (AD10 `GET /admin/bookings`). */
+export async function listAdminBookings({
+  page = 1,
+  limit = 10,
+  status,
+  q,
+  dateFrom,
+  dateTo,
+  signal,
+} = {}) {
+  return toPage(
+    await api.get(
+      `/admin/bookings${buildQuery({ page, limit, status, q, date_from: dateFrom, date_to: dateTo })}`,
+      { signal },
+    ),
+  );
+}
+
+/** Jejak audit aksi admin, hanya baca (AD11 `GET /admin/audit`). */
+export async function listAdminAudit({
+  page = 1,
+  limit = 10,
+  action,
+  targetType,
+  adminId,
+  signal,
+} = {}) {
+  return toPage(
+    await api.get(
+      `/admin/audit${buildQuery({ page, limit, action, target_type: targetType, admin_id: adminId })}`,
+      { signal },
+    ),
+  );
+}

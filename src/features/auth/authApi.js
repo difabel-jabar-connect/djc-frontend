@@ -27,11 +27,6 @@ export async function register(payload) {
   return res?.data;
 }
 
-/** POST /auth/verification/resend — kirim ulang email verifikasi. */
-export async function resendVerification(email) {
-  await api.post('/auth/verification/resend', { email });
-}
-
 /**
  * POST /auth/password/forgot — kirim tautan reset (berlaku 30 menit) ke email.
  * Mengembalikan respons sukses generik agar keberadaan email tidak dibocorkan.

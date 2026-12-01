@@ -207,6 +207,94 @@ describe('Halaman Detail Pesanan', () => {
     expect(screen.getByRole('region', { name: 'Kontak & Lokasi' })).toHaveTextContent(/terkunci/i);
   });
 
+  it('pembayaran: rekening tampil saat diterima & belum lunas, lalu berganti status lunas', async () => {
+    fakeApi.bookings = [
+      apiBooking({
+        payment: {
+          method: 'transfer',
+          status: 'unpaid',
+          paid_at: null,
+          accounts: [
+            {
+              id: 'acc-1',
+              type: 'bank',
+              provider_name: 'BCA',
+              account_number: '1234567890',
+              account_holder: 'Siti Rahmawati',
+              qris_image_url: null,
+            },
+          ],
+        },
+      }),
+    ];
+    const { unmount } = renderAt('/bookings/DJC-0002', backendCustomer);
+    const card = within(await screen.findByRole('region', { name: 'Pembayaran' }));
+    expect(card.getByText('Transfer')).toBeInTheDocument();
+    expect(card.getByText('Belum dibayar')).toBeInTheDocument();
+    expect(await card.findByText('1234567890')).toBeInTheDocument();
+    expect(card.getByText('a.n. Siti Rahmawati')).toBeInTheDocument();
+    expect(card.getByRole('button', { name: 'Salin nomor BCA' })).toBeInTheDocument();
+    unmount();
+
+    fakeApi.bookings = [
+      apiBooking({
+        payment: {
+          method: 'transfer',
+          status: 'paid',
+          paid_at: '2026-11-26T03:00:00.000Z',
+          accounts: null,
+        },
+      }),
+    ];
+    renderAt('/bookings/DJC-0002', backendCustomer);
+    const paid = within(await screen.findByRole('region', { name: 'Pembayaran' }));
+    expect(paid.getByText('Lunas')).toBeInTheDocument();
+    expect(paid.getByText(/penyedia mengonfirmasi pembayaran/i)).toBeInTheDocument();
+    expect(paid.queryByText('1234567890')).not.toBeInTheDocument();
+  });
+
+  it('pembayaran QRIS menampilkan gambar; saat menunggu tujuan belum dibuka', async () => {
+    fakeApi.bookings = [
+      apiBooking({
+        status: 'requested',
+        payment: { method: 'qris', status: 'unpaid', paid_at: null, accounts: null },
+      }),
+    ];
+    const { unmount } = renderAt('/bookings/DJC-0002', backendCustomer);
+    const waiting = within(await screen.findByRole('region', { name: 'Pembayaran' }));
+    expect(
+      waiting.getByText(/qris penyedia tampil di sini setelah pesanan diterima/i),
+    ).toBeVisible();
+    expect(waiting.queryByRole('img')).not.toBeInTheDocument();
+    unmount();
+
+    fakeApi.bookings = [
+      apiBooking({
+        payment: {
+          method: 'qris',
+          status: 'unpaid',
+          paid_at: null,
+          accounts: [
+            {
+              id: 'acc-2',
+              type: 'qris',
+              provider_name: 'QRIS',
+              account_number: null,
+              account_holder: null,
+              qris_image_url: 'https://res.cloudinary.test/qris.webp',
+            },
+          ],
+        },
+      }),
+    ];
+    renderAt('/bookings/DJC-0002', backendCustomer);
+    const qrisCard = within(await screen.findByRole('region', { name: 'Pembayaran' }));
+    expect(
+      await qrisCard.findByRole('img', { name: 'Kode QRIS milik Siti Rahmawati' }),
+    ).toHaveAttribute('src', 'https://res.cloudinary.test/qris.webp');
+    expect(qrisCard.queryByText(/qris · qris/i)).not.toBeInTheDocument();
+  });
+
   it('FE-05a backend: mengirim ulasan via POST /bookings/:id/reviews dan menampilkan error jika 409', async () => {
     const user = userEvent.setup();
     fakeApi.bookings = [

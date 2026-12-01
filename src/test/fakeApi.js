@@ -232,9 +232,13 @@ const demoProviderState = () => ({
     { day_of_week: 2, start_time: '08:00', end_time: '17:00' },
   ],
   portfolio: [],
+  paymentAccounts: [],
+  reviews: [],
 });
 
 const demoAdminState = () => ({
+  bookings: [],
+  audit: [],
   providers: [
     {
       id: 'aaaa1111-1111-4111-8111-111111111111',
@@ -307,6 +311,7 @@ const demoAdminState = () => ({
     {
       id: 'dddd1111-1111-4111-8111-111111111111',
       booking_id: 'eeee1111-1111-4111-8111-111111111111',
+      booking_code: 'DJC-0004',
       rating: 5,
       comment: 'Sangat rapi dan tepat waktu.',
       is_hidden: false,
@@ -691,6 +696,32 @@ export async function fakeFetch(input, init = {}) {
     row.hidden_reason = row.is_hidden ? (body?.reason ?? null) : null;
     return json({ data: { ...row } });
   }
+  if (path === '/admin/bookings' && method === 'GET') {
+    const params = url.searchParams;
+    const statuses = params.get('status')?.split(',') ?? null;
+    const q = lower(params.get('q'));
+    const rows = fakeApi.admin.bookings.filter(
+      (b) =>
+        (!statuses || statuses.includes(b.status)) &&
+        (!q ||
+          [b.code, b.customer.name, b.provider.display_name, b.service.title].some((text) =>
+            lower(text).includes(q),
+          )) &&
+        (!params.get('date_from') || b.scheduled_date >= params.get('date_from')) &&
+        (!params.get('date_to') || b.scheduled_date <= params.get('date_to')),
+    );
+    return json(pageOf(rows, params));
+  }
+  if (path === '/admin/audit' && method === 'GET') {
+    const params = url.searchParams;
+    const rows = fakeApi.admin.audit.filter(
+      (row) =>
+        (!params.get('action') || row.action === params.get('action')) &&
+        (!params.get('target_type') || row.target_type === params.get('target_type')) &&
+        (!params.get('admin_id') || row.admin.id === params.get('admin_id')),
+    );
+    return json(pageOf(rows, params));
+  }
   if (path === '/admin/users' && method === 'GET') {
     return json({
       data: fakeApi.admin.users,
@@ -801,6 +832,38 @@ export async function fakeFetch(input, init = {}) {
       return json({ data: created }, 201);
     }
   }
+  if (path === '/provider/services/active' && method === 'PUT') {
+    const changed = fakeApi.provider.services.filter((s) => s.is_active !== body.is_active).length;
+    fakeApi.provider.services = fakeApi.provider.services.map((s) => ({
+      ...s,
+      is_active: body.is_active,
+    }));
+    return json({ data: { changed, items: fakeApi.provider.services } });
+  }
+  if (path === '/provider/reviews' && method === 'GET') {
+    return json(pageOf(fakeApi.provider.reviews, url.searchParams));
+  }
+  if (path === '/provider/payment-accounts') {
+    if (method === 'GET') return json({ data: fakeApi.provider.paymentAccounts });
+    if (method === 'POST') {
+      const created = {
+        id: `acc-${fakeApi.provider.paymentAccounts.length + 1}`,
+        type: body.type,
+        provider_name: body.provider_name ?? 'QRIS',
+        account_number: body.account_number ?? null,
+        account_holder: body.account_holder ?? null,
+        qris_image_url: body.image ? 'https://res.cloudinary.test/qris.webp' : null,
+      };
+      fakeApi.provider.paymentAccounts = [...fakeApi.provider.paymentAccounts, created];
+      return json({ data: created }, 201);
+    }
+  }
+  const paymentAccountOne = /^\/provider\/payment-accounts\/([^/]+)$/.exec(path);
+  if (paymentAccountOne && method === 'DELETE') {
+    const id = decodeURIComponent(paymentAccountOne[1]);
+    fakeApi.provider.paymentAccounts = fakeApi.provider.paymentAccounts.filter((a) => a.id !== id);
+    return json({ data: { deleted: true } });
+  }
   const ownServiceOne = /^\/provider\/services\/([^/]+)$/.exec(path);
   if (ownServiceOne && method === 'PUT') {
     const id = decodeURIComponent(ownServiceOne[1]);
@@ -834,6 +897,14 @@ export async function fakeFetch(input, init = {}) {
         row.final_total = Number(row.estimated_total ?? 0);
       }
     }
+    return json({ data: { ...row } });
+  }
+
+  const confirmPayment = /^\/bookings\/([^/]+)\/confirm-payment$/.exec(path);
+  if (method === 'POST' && confirmPayment) {
+    const row = fakeApi.bookings.find((b) => b.id === decodeURIComponent(confirmPayment[1]));
+    if (!row) return notFound('Pesanan tidak ditemukan.');
+    row.payment = { ...row.payment, status: 'paid', paid_at: '2026-10-19T05:00:00.000Z' };
     return json({ data: { ...row } });
   }
 
@@ -919,6 +990,12 @@ export async function fakeFetch(input, init = {}) {
           unit_price_snapshot: service?.price_amount ?? 0,
           quantity,
           estimated_total: (service?.price_amount ?? 0) * quantity,
+          payment: {
+            method: body.payment_method ?? 'cod',
+            status: 'unpaid',
+            paid_at: null,
+            accounts: null,
+          },
         },
       },
       201,

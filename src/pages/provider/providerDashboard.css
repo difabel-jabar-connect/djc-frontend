@@ -759,3 +759,87 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Tujuan pembayaran (rekening, e-wallet, QRIS) */
+.provider-accounts {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.provider-accounts__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-paper);
+}
+
+.provider-accounts__qris {
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  object-fit: contain;
+}
+
+.provider-accounts__text {
+  display: grid;
+  flex: 1 1 200px;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.orders-table__payment {
+  display: block;
+  margin-top: 4px;
+}
+
+/* Riwayat ulasan penyedia */
+.provider-reviews {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.provider-reviews__item {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--color-paper);
+}
+
+.provider-reviews__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.provider-reviews__who {
+  display: grid;
+  gap: 2px;
+}
+
+.provider-reviews__text,
+.provider-reviews__reason {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.provider-reviews__reason {
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+}

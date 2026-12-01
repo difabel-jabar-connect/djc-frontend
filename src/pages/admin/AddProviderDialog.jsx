@@ -6,14 +6,22 @@ import { FieldError } from './FormFields';
 
 const FIELDS = ['name', 'email', 'phone', 'alumni_reg_no', 'city', 'password'];
 
+/** "0812…" / "62812…" / "+62 0812-…" → "+62812…". */
+const toE164 = (value) => {
+  const digits = value.replace(/[^\d+]/g, '').replace(/^\+/, '');
+  const local = digits.replace(/^620?|^0/, '');
+  return local ? `+62${local}` : '';
+};
+
 function validate(form) {
   const errors = {};
   if (form.name.trim().length < 2) errors.name = 'Nama lengkap minimal 2 karakter.';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
     errors.email = 'Format email tidak valid.';
   }
-  if (!/^\+62\d{8,13}$/.test(form.phone.trim())) {
-    errors.phone = 'Nomor telepon harus diawali +62, contoh +6281234567890.';
+  if (!form.phone.trim()) errors.phone = 'Nomor WhatsApp wajib diisi.';
+  else if (!/^\+62\d{8,13}$/.test(toE164(form.phone))) {
+    errors.phone = 'Nomor belum valid (8–13 angka setelah +62), contoh +6281234567890.';
   }
   if (!form.alumni_reg_no.trim()) errors.alumni_reg_no = 'Nomor registrasi alumni wajib diisi.';
   if (form.city.trim().length < 2) errors.city = 'Kota/Kabupaten minimal 2 karakter.';
@@ -27,10 +35,10 @@ export default function AddProviderDialog({ open, onClose, onCreate }) {
   const [form, setForm] = useState({
     name: '',
     email: '',
-    phone: '+62',
+    phone: '',
     password: '',
     alumni_reg_no: '',
-    city: 'Kota Bandung',
+    city: '',
   });
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
@@ -61,7 +69,7 @@ export default function AddProviderDialog({ open, onClose, onCreate }) {
     setErrors({});
     setBusy(true);
     try {
-      await onCreate(form);
+      await onCreate({ ...form, phone: toE164(form.phone) });
     } catch (err) {
       const fromApi = apiFieldErrors(err, FIELDS);
       if (err?.code === 'CONFLICT' && !Object.keys(fromApi).length) fromApi.email = err.message;
@@ -145,7 +153,7 @@ export default function AddProviderDialog({ open, onClose, onCreate }) {
             className="ad-text-input"
             type="tel"
             required
-            placeholder="+6281234567890"
+            placeholder="Contoh: +6281234567890"
           />
           <FieldError id={`${fieldId('phone')}-error`}>{errors.phone}</FieldError>
         </div>

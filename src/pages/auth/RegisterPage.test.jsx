@@ -174,7 +174,9 @@ describe('Halaman Daftar', () => {
 describe('Halaman Pendaftaran Berhasil', () => {
   it('dibuka langsung tanpa data pendaftaran menampilkan teks umum', () => {
     renderAt('/register/berhasil');
-    expect(screen.getByText(/buka email tersebut untuk mengaktifkan akun/i)).toBeInTheDocument();
+    expect(screen.getByText(/akun anda sudah aktif/i)).toBeInTheDocument();
+    // Backend tidak mengirim email verifikasi saat registrasi (issue #45).
+    expect(document.body).not.toHaveTextContent(/tautan verifikasi/i);
     expect(screen.queryByRole('button', { name: /kirim ulang/i })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /masuk sekarang/i })).toHaveAttribute('href', '/login');
   });

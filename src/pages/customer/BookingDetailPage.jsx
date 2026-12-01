@@ -11,11 +11,13 @@ import {
   formatBookingLong,
   formatStamp,
 } from '@/features/booking/customerBookings';
+import { PAYMENT_STATUS, paymentMethodLabel } from '@/features/booking/payment';
 import { bookingProvider } from '@/features/booking/bookingProvider';
 import { formatRating, formatRupiah } from '@/lib/format';
 import { PATHS, buildBookingChatPath, buildBookingPath, buildProviderPath } from '@/routes/paths';
 import { CHAT_OPEN_STATUSES, getThread, unreadCount } from '@/features/chat/chatStore';
 import { useChatStore } from '@/features/chat/useChat';
+import CopyButton from '@/components/ui/CopyButton';
 import RatingStars from '@/components/ui/RatingStars';
 import {
   ArrowLeftIcon,
@@ -35,9 +37,10 @@ import {
   RotateCcwIcon,
   RouteIcon,
   TagIcon,
+  WalletIcon,
   XCircleIcon,
 } from '@/components/ui/icons';
-import { isBackendBooking } from '@/features/booking/bookingAdapters';
+import { isBackendBooking, toWibStamp } from '@/features/booking/bookingAdapters';
 import { CancelBookingDialog, ReviewDialog } from './BookingDialogs';
 import { ProviderAvatar, StatusBadge, StatusIcon } from './BookingParts';
 import './customer.css';
@@ -235,6 +238,93 @@ function ContactCard({ booking, provider }) {
             </span>
           </div>
         </div>
+      )}
+    </section>
+  );
+}
+
+const ACCOUNT_TYPE_LABEL = { bank: 'Rekening bank', ewallet: 'E-wallet', qris: 'QRIS' };
+
+function accountHeading(account) {
+  const type = ACCOUNT_TYPE_LABEL[account.type] ?? 'Tujuan';
+  const name = account.name?.trim();
+  return !name || name.toLowerCase() === type.toLowerCase() ? type : `${type} · ${name}`;
+}
+
+function qrisAlt(account, ownerName) {
+  const name = account.name?.trim();
+  const label = !name || name.toLowerCase() === 'qris' ? 'Kode QRIS' : `Kode QRIS ${name}`;
+  return `${label} milik ${ownerName}`;
+}
+
+/** Keterangan pembayaran sesuai metode, status lunas, dan status pesanan. */
+function paymentNote(booking) {
+  const { method, status, paidAt } = booking.payment;
+  if (status === 'paid') {
+    return paidAt
+      ? `Penyedia mengonfirmasi pembayaran pada ${formatStamp(toWibStamp(paidAt))}.`
+      : 'Penyedia sudah mengonfirmasi pembayaran.';
+  }
+  if (['dibatalkan', 'ditolak'].includes(booking.status)) {
+    return 'Pesanan ini tidak perlu dibayar.';
+  }
+  if (method === 'cod') {
+    return 'Bayar tunai langsung ke penyedia saat atau setelah layanan selesai.';
+  }
+  if (booking.status === 'menunggu') {
+    return `${method === 'qris' ? 'QRIS' : 'Rekening'} penyedia tampil di sini setelah pesanan diterima.`;
+  }
+  if (booking.payment.accounts?.length) {
+    return 'Bayar langsung ke tujuan di bawah. Penyedia akan menandai lunas setelah uang diterima.';
+  }
+  return 'Hubungi penyedia lewat chat untuk menyelesaikan pembayaran.';
+}
+
+/** Pembayaran langsung ke penyedia (B3 `payment`): metode, status, dan rekening/QRIS. */
+function PaymentCard({ booking, provider }) {
+  const { payment } = booking;
+  return (
+    <section className="detail-card" aria-labelledby="detail-payment">
+      <h2 id="detail-payment" className="detail-card__title">
+        <span className="detail-card__title-icon" aria-hidden="true">
+          <WalletIcon />
+        </span>
+        Pembayaran
+      </h2>
+      <dl className="cost-list">
+        <div>
+          <dt>Metode</dt>
+          <dd>{paymentMethodLabel(payment.method)}</dd>
+        </div>
+        <div>
+          <dt>Status pembayaran</dt>
+          <dd>{PAYMENT_STATUS[payment.status]}</dd>
+        </div>
+      </dl>
+      <p className="payment-note">{paymentNote(booking)}</p>
+      {payment.accounts?.length > 0 && (
+        <ul className="payment-accounts" aria-label={`Tujuan pembayaran ${provider.name}`}>
+          {payment.accounts.map((account) => (
+            <li key={account.id} className="payment-accounts__item">
+              <span className="payment-accounts__type">{accountHeading(account)}</span>
+              {account.qrisUrl ? (
+                <img
+                  src={account.qrisUrl}
+                  alt={qrisAlt(account, provider.name)}
+                  className="payment-accounts__qris"
+                />
+              ) : (
+                <div className="payment-accounts__row">
+                  <span>
+                    <strong className="payment-accounts__number">{account.number}</strong>
+                    <span className="payment-accounts__holder">a.n. {account.holder}</span>
+                  </span>
+                  <CopyButton value={account.number} label={`nomor ${account.name}`} />
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );
@@ -465,6 +555,8 @@ export default function BookingDetailPage() {
                 <span>Pembayaran dilakukan langsung ke penyedia, di luar platform.</span>
               </p>
             </section>
+
+            {booking.payment && <PaymentCard booking={booking} provider={provider} />}
 
             <section className="detail-card" aria-labelledby="detail-history">
               <h2 id="detail-history" className="detail-card__title">

@@ -1,6 +1,6 @@
 import { addressLine, addressesFor } from './addressBook';
 import { providerSnapshot } from './bookingProvider';
-import { findPaymentMethod } from './payment';
+import { findPaymentMethod, fromApiPayment } from './payment';
 import { formatRupiah } from '@/lib/format';
 import {
   MAX_DURATION,
@@ -239,6 +239,7 @@ export function draftToApiPayload({ draft, profile, user }) {
         }
       : {}),
     ...(note ? { customer_note: note } : {}),
+    payment_method: draft.paymentMethod,
   };
 }
 
@@ -270,9 +271,6 @@ export function draftToBooking({ draft, profile, user }, created = {}) {
     address: address?.text ?? '',
     customerPhone: user?.phone ?? `+62${normalizePhone(draft.phone)}`,
     autoCancelHours: RESPONSE_HOURS,
-    // Pembayaran simulasi (dummy) yang dipilih di langkah 4.
-    payment: findPaymentMethod(draft.paymentMethod)
-      ? { method: findPaymentMethod(draft.paymentMethod).label, status: 'lunas-simulasi' }
-      : null,
+    payment: fromApiPayment(created.payment ?? { method: draft.paymentMethod, status: 'unpaid' }),
   };
 }

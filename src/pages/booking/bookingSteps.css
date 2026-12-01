@@ -994,7 +994,7 @@ p.selection-note {
   color: var(--color-primary-contrast);
 }
 
-/* Metode pembayaran (dummy) di langkah 4. */
+/* Metode pembayaran di langkah 4. */
 .pay-methods {
   display: grid;
   gap: 16px;
@@ -1003,26 +1003,8 @@ p.selection-note {
   border: 0;
 }
 
-.pay-group {
+.pay-methods__options {
   display: grid;
-  gap: 8px;
-}
-
-.pay-group__label {
-  display: grid;
-  margin: 0;
-  font-weight: 700;
-}
-
-.pay-group__label span {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-  font-weight: 400;
-}
-
-.pay-group__options {
-  display: flex;
-  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -1036,23 +1018,38 @@ p.selection-note {
   opacity: 0;
 }
 
-.pay-option span {
-  display: inline-flex;
-  align-items: center;
+.pay-option > span {
+  display: grid;
+  gap: 2px;
   min-height: 44px;
-  padding: 0 16px;
+  padding: 10px 16px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius);
   background: var(--color-bg);
   font-weight: 600;
 }
 
-.pay-option:hover span {
+.pay-option__hint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+}
+
+.pay-option--off {
+  cursor: not-allowed;
+}
+
+.pay-option--off > span {
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
+.pay-option:not(.pay-option--off):hover > span {
   border-color: var(--color-primary);
 }
 
 .pay-option input:checked + span {
-  padding: 0 15px;
+  padding: 9px 15px;
   border: 2px solid var(--color-primary);
   background: var(--color-paper);
   color: var(--color-primary);
@@ -1064,131 +1061,6 @@ p.selection-note {
     0 0 0 5px var(--color-primary);
 }
 
-.pay-methods--invalid .pay-option span {
+.pay-methods--invalid .pay-option > span {
   border-color: var(--color-danger);
-}
-
-/* Layar pembayaran (dummy). */
-.dialog--payment {
-  width: min(480px, calc(100vw - 2 * var(--gutter)));
-}
-
-.pay {
-  display: grid;
-  gap: 16px;
-}
-
-.pay__demo {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: var(--radius);
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-}
-
-.pay__demo svg {
-  flex: none;
-}
-
-.pay__amount {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.pay__amount span {
-  color: var(--color-text-body);
-}
-
-.pay__amount strong {
-  color: var(--color-primary);
-  font-size: 1.5rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.pay__code {
-  position: relative;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-lg);
-  background: #ffffff;
-}
-
-.pay-qr {
-  width: min(240px, 100%);
-  height: auto;
-}
-
-.pay__code--expired .pay-qr,
-.pay__code--expired .pay__va {
-  opacity: 0.12;
-}
-
-.pay__expired {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 12px;
-  text-align: center;
-}
-
-.pay__va {
-  display: grid;
-  gap: 4px;
-  width: 100%;
-}
-
-.pay__va-bank {
-  font-weight: 700;
-}
-
-.pay__va-label {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-}
-
-.pay__va-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.pay__va-number {
-  font-size: 1.375rem;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
-}
-
-.pay__timer {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  margin: 0;
-  color: var(--color-text-body);
-}
-
-.pay__time {
-  color: var(--color-text);
-  font-variant-numeric: tabular-nums;
-}
-
-.pay__steps {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding-left: 1.25rem;
-  color: var(--color-text-body);
 }

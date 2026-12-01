@@ -470,6 +470,288 @@ describe('Dashboard Penyedia', () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
+  it('konfirmasi lunas lewat POST /bookings/:id/confirm-payment', async () => {
+    fakeApi.bookings = [
+      {
+        id: '55555555-5555-4555-8555-555555555501',
+        code: 'DJC-PAY-1',
+        status: 'in_progress',
+        service: { id: 'svc-1', title: 'Servis Kipas Angin' },
+        provider: { id: 'prov-1', display_name: 'Deni Setiawan', city: 'Kota Bekasi' },
+        customer: { name: 'Ani Wijaya', phone: null },
+        scheduled_date: '2026-10-19',
+        start_time: '10:00',
+        service_mode: 'at_customer',
+        location: { area: 'Bekasi Selatan', address: null },
+        pricing_type_snapshot: 'fixed',
+        unit_price_snapshot: 50000,
+        quantity: 1,
+        estimated_total: 50000,
+        payment: { method: 'transfer', status: 'unpaid', paid_at: null, accounts: null },
+        created_at: '2026-10-19T01:00:00.000Z',
+      },
+      {
+        id: '55555555-5555-4555-8555-555555555502',
+        code: 'DJC-PAY-2',
+        status: 'requested',
+        service: { id: 'svc-1', title: 'Servis Kipas Angin' },
+        customer: { name: 'Budi S.', phone: null },
+        scheduled_date: '2026-10-19',
+        start_time: '13:00',
+        payment: { method: 'cod', status: 'unpaid', paid_at: null, accounts: null },
+      },
+    ];
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+    const user = userEvent.setup();
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+
+    await user.click(await ordersTable().findByRole('button', { name: /^lihat pesanan ani/i }));
+    expect(ordersTable().getByText('Transfer · Belum dibayar')).toBeVisible();
+    await user.click(ordersTable().getByRole('button', { name: /^konfirmasi lunas pesanan ani/i }));
+    const dialog = within(
+      screen.getByRole('alertdialog', { name: 'Konfirmasi pembayaran diterima?' }),
+    );
+    await user.click(dialog.getByRole('button', { name: 'Ya, Sudah Lunas' }));
+
+    expect(await screen.findByText(/pembayaran pesanan ani wijaya.*ditandai lunas/i)).toBeVisible();
+    expect(ordersTable().getByText('Transfer · Lunas')).toBeVisible();
+    expect(
+      ordersTable().queryByRole('button', { name: /^konfirmasi lunas/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      fakeApi.calls.some(
+        (c) =>
+          c.method === 'POST' &&
+          c.path === '/bookings/55555555-5555-4555-8555-555555555501/confirm-payment',
+      ),
+    ).toBe(true);
+
+    // Pesanan yang belum diterima tidak bisa ditandai lunas.
+    await user.click(ordersTable().getByRole('button', { name: /^lihat pesanan budi/i }));
+    expect(
+      ordersTable().queryByRole('button', { name: /^konfirmasi lunas/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('dialog konfirmasi lunas menghapus error lama saat ditutup lalu dibuka ulang', async () => {
+    fakeApi.bookings = [
+      {
+        id: '55555555-5555-4555-8555-555555555501',
+        code: 'DJC-PAY-ERR',
+        status: 'in_progress',
+        service: { id: 'svc-1', title: 'Servis Kipas Angin' },
+        provider: { id: 'prov-1', display_name: 'Deni Setiawan', city: 'Kota Bekasi' },
+        customer: { name: 'Ani Wijaya', phone: null },
+        scheduled_date: '2026-10-19',
+        start_time: '10:00',
+        service_mode: 'at_customer',
+        location: { area: 'Bekasi Selatan', address: null },
+        pricing_type_snapshot: 'fixed',
+        unit_price_snapshot: 50000,
+        quantity: 1,
+        estimated_total: 50000,
+        payment: { method: 'transfer', status: 'unpaid', paid_at: null, accounts: null },
+        created_at: '2026-10-19T01:00:00.000Z',
+      },
+    ];
+    let failOnce = true;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input, init) => {
+        if (failOnce && String(input).includes('/confirm-payment')) {
+          failOnce = false;
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                error: { code: 'CONFLICT', message: 'Koneksi ke server sedang sibuk.' },
+              }),
+              { status: 409, headers: { 'Content-Type': 'application/json' } },
+            ),
+          );
+        }
+        return fakeFetch(input, init);
+      }),
+    );
+    const user = userEvent.setup();
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+
+    await user.click(await ordersTable().findByRole('button', { name: /^lihat pesanan ani/i }));
+    await user.click(ordersTable().getByRole('button', { name: /^konfirmasi lunas pesanan ani/i }));
+    const dialog = () =>
+      within(screen.getByRole('alertdialog', { name: 'Konfirmasi pembayaran diterima?' }));
+    await user.click(dialog().getByRole('button', { name: 'Ya, Sudah Lunas' }));
+    expect(await dialog().findByRole('alert')).toHaveTextContent('Koneksi ke server sedang sibuk.');
+
+    await user.click(dialog().getByRole('button', { name: 'Batal' }));
+    await user.click(ordersTable().getByRole('button', { name: /^konfirmasi lunas pesanan ani/i }));
+    expect(dialog().queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('menonaktifkan dan mengaktifkan semua layanan sekaligus', async () => {
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+    const user = userEvent.setup();
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+    const section = within(screen.getByRole('region', { name: /layanan saya/i }));
+    await section.findByText('Servis Kipas Angin');
+
+    await user.click(section.getByRole('button', { name: 'Nonaktifkan Semua' }));
+    await user.click(
+      within(screen.getByRole('alertdialog', { name: 'Nonaktifkan semua layanan?' })).getByRole(
+        'button',
+        { name: 'Ya, Nonaktifkan Semua' },
+      ),
+    );
+    expect(await section.findByText('Nonaktif')).toBeInTheDocument();
+    expect(section.queryByRole('button', { name: 'Nonaktifkan Semua' })).not.toBeInTheDocument();
+
+    await user.click(section.getByRole('button', { name: 'Aktifkan Semua' }));
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Ya, Aktifkan Semua' }),
+    );
+    expect(await section.findByText('Aktif')).toBeInTheDocument();
+    expect(
+      fakeApi.calls.filter((c) => c.path === '/provider/services/active').map((c) => c.body),
+    ).toEqual([{ is_active: false }, { is_active: true }]);
+  });
+
+  it('mengelola tujuan pembayaran: validasi, tambah rekening & QRIS, dan hapus', async () => {
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+    const user = userEvent.setup();
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+    const panel = within(screen.getByRole('region', { name: 'Tujuan Pembayaran' }));
+    expect(await panel.findByText(/belum ada tujuan pembayaran/i)).toBeVisible();
+
+    await user.click(panel.getByRole('button', { name: 'Tambah Tujuan' }));
+    await user.type(panel.getByLabelText('Nama bank *'), 'BCA');
+    await user.type(panel.getByLabelText('Nomor rekening *'), '12ab');
+    await user.click(panel.getByRole('button', { name: 'Simpan Tujuan' }));
+    expect(panel.getByLabelText('Nomor rekening *')).toBeInvalid();
+    expect(panel.getByLabelText('Nomor rekening *')).toHaveAccessibleDescription(/6–30 angka/);
+    expect(panel.getByLabelText('Nama pemilik *')).toBeInvalid();
+
+    await user.clear(panel.getByLabelText('Nomor rekening *'));
+    await user.type(panel.getByLabelText('Nomor rekening *'), '1234 5678-90');
+    await user.type(panel.getByLabelText('Nama pemilik *'), 'Deni Setiawan');
+    await user.click(panel.getByRole('button', { name: 'Simpan Tujuan' }));
+    expect(await panel.findByText('BCA · 1234567890')).toBeVisible();
+
+    await user.click(panel.getByRole('button', { name: 'Tambah Tujuan' }));
+    await user.selectOptions(panel.getByLabelText('Jenis tujuan *'), 'qris');
+    await user.type(panel.getByLabelText(/nama qris/i), 'A');
+    await user.upload(
+      panel.getByLabelText(/gambar qris/i),
+      new File(['x'], 'qris.png', { type: 'image/png' }),
+    );
+    await user.click(panel.getByRole('button', { name: 'Simpan Tujuan' }));
+    expect(panel.getByLabelText(/nama qris/i)).toBeInvalid();
+    await user.clear(panel.getByLabelText(/nama qris/i));
+    await user.click(panel.getByRole('button', { name: 'Simpan Tujuan' }));
+    expect(await panel.findByRole('img', { name: 'Kode QRIS' })).toBeVisible();
+    const posts = fakeApi.calls.filter(
+      (c) => c.method === 'POST' && c.path === '/provider/payment-accounts',
+    );
+    expect(posts[0].body).toEqual({
+      type: 'bank',
+      provider_name: 'BCA',
+      account_number: '1234567890',
+      account_holder: 'Deni Setiawan',
+    });
+    expect(posts[1].body).toEqual({
+      type: 'qris',
+      image: expect.stringMatching(/^data:image\/png;base64,/),
+    });
+
+    await user.click(panel.getByRole('button', { name: 'Hapus BCA 1234567890' }));
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Ya, Hapus' }),
+    );
+    await waitFor(() => expect(panel.queryByText('BCA · 1234567890')).not.toBeInTheDocument());
+    expect(fakeApi.calls.some((c) => c.method === 'DELETE' && c.path.endsWith('/acc-1'))).toBe(
+      true,
+    );
+  });
+
+  it('tujuan pembayaran dibatasi 5', async () => {
+    fakeApi.provider.paymentAccounts = Array.from({ length: 5 }, (_, i) => ({
+      id: `acc-${i}`,
+      type: 'bank',
+      provider_name: `Bank ${i}`,
+      account_number: `12345678${i}`,
+      account_holder: 'Deni',
+      qris_image_url: null,
+    }));
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+    const panel = within(screen.getByRole('region', { name: 'Tujuan Pembayaran' }));
+    expect(await panel.findByText('Bank 4 · 123456784')).toBeVisible();
+    expect(panel.getByRole('button', { name: 'Tambah Tujuan' })).toBeDisabled();
+  });
+
+  it('riwayat ulasan dari GET /provider/reviews, termasuk yang disembunyikan beserta alasannya', async () => {
+    fakeApi.provider.reviews = [
+      {
+        id: 'r-1',
+        rating: 5,
+        comment: 'Cepat dan rapi.',
+        reviewer_name: 'Citra P.',
+        service_title: 'Servis kipas angin',
+        booking_code: 'DJC-0004',
+        is_hidden: false,
+        hidden_reason: null,
+        created_at: '2026-10-15T08:00:00.000Z',
+      },
+      {
+        id: 'r-2',
+        rating: 1,
+        comment: 'Promosi tidak relevan.',
+        reviewer_name: 'Ani W.',
+        service_title: 'Servis kipas angin',
+        booking_code: 'DJC-0005',
+        is_hidden: true,
+        hidden_reason: 'Ulasan berisi promosi.',
+        created_at: '2026-10-14T08:00:00.000Z',
+      },
+    ];
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+
+    const list = within(await screen.findByRole('list', { name: 'Riwayat ulasan' }));
+    const [shown, hidden] = list.getAllByRole('listitem');
+    expect(shown).toHaveTextContent(/citra p\..*15 oktober 2026.*djc-0004.*tampil publik/i);
+    expect(hidden).toHaveTextContent('Disembunyikan admin');
+    expect(hidden).toHaveTextContent('Alasan disembunyikan: Ulasan berisi promosi.');
+    expect(shown).not.toHaveTextContent(/alasan disembunyikan/i);
+  });
+
+  it('form layanan per jam: minimal jam awalnya kosong dan tidak boleh melebihi sesi terpanjang', async () => {
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+    const user = userEvent.setup();
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+    const section = within(screen.getByRole('region', { name: /layanan saya/i }));
+    await section.findByText('Servis Kipas Angin');
+    await user.click(section.getByRole('button', { name: /tambah layanan/i }));
+    const dialog = within(screen.getByRole('dialog', { name: /tambah layanan baru/i }));
+    await user.type(dialog.getByLabelText(/judul layanan/i), 'Les komputer');
+    await user.type(dialog.getByLabelText(/harga \(rp\)/i), '60000');
+    await user.selectOptions(dialog.getByLabelText(/model harga/i), 'hourly');
+    const minHours = dialog.getByLabelText(/minimal jam/i);
+    expect(minHours).toHaveValue(null);
+
+    // Jadwal tiruan 08.00–17.00 = sesi terpanjang 9 jam.
+    await user.type(minHours, '12');
+    await user.click(dialog.getByRole('button', { name: 'Simpan Layanan' }));
+    expect(minHours).toBeInvalid();
+    expect(minHours).toHaveAccessibleDescription(/sesi terpanjang di jadwal Anda \(9 jam\)/i);
+
+    await user.clear(minHours);
+    await user.type(minHours, '2');
+    await user.click(dialog.getByRole('button', { name: 'Simpan Layanan' }));
+    expect(await section.findByText('Les komputer')).toBeVisible();
+    expect(
+      fakeApi.calls.find((c) => c.method === 'POST' && c.path === '/provider/services').body,
+    ).toMatchObject({ pricing_type: 'hourly', min_hours: 2 });
+  });
+
   it('jadwal mingguan: agenda hari terpilih & navigasi minggu', async () => {
     const user = userEvent.setup();
     renderAt('/dashboard/provider', { user: DEMO_ACCOUNTS.provider });

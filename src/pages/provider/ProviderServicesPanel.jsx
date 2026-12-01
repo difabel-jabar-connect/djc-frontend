@@ -5,9 +5,13 @@ import { PencilIcon, PlusIcon, PowerIcon, XIcon } from '@/components/ui/icons';
 import {
   PRICING_TYPE_LABELS,
   SERVICE_MODE_LABELS,
+  longestSessionHours,
 } from '@/features/dashboard/providerDashboardAdapters';
+import { ProviderConfirmModal } from './ProviderOrderModals';
 import { apiErrorMessage, apiFieldErrors } from '@/lib/api/client';
 import { formatRupiah } from '@/lib/format';
+
+const formatHours = (hours) => hours.toLocaleString('id-ID', { maximumFractionDigits: 1 });
 
 const SERVICE_FIELDS = [
   'title',
@@ -18,7 +22,7 @@ const SERVICE_FIELDS = [
   'description',
 ];
 
-function ServiceFormDialog({ open, service, categories, onClose, onSave }) {
+function ServiceFormDialog({ open, service, categories, maxSessionHours, onClose, onSave }) {
   const id = useId();
   const [form, setForm] = useState(() => ({
     title: service?.title ?? '',
@@ -26,7 +30,7 @@ function ServiceFormDialog({ open, service, categories, onClose, onSave }) {
     description: service?.description ?? '',
     pricing_type: service?.pricing_type ?? 'starting_from',
     price_amount: service?.price_amount ? String(service.price_amount) : '',
-    min_hours: service?.min_hours ? String(service.min_hours) : '1',
+    min_hours: service?.min_hours ? String(service.min_hours) : '',
     duration_estimate_min: service?.duration_estimate_min
       ? String(service.duration_estimate_min)
       : '',
@@ -75,6 +79,8 @@ function ServiceFormDialog({ open, service, categories, onClose, onSave }) {
       minHours = Number(form.min_hours);
       if (!Number.isInteger(minHours) || minHours < 1 || minHours > 24) {
         invalid.min_hours = 'Minimal jam untuk tarif per jam harus 1–24.';
+      } else if (maxSessionHours > 0 && minHours > maxSessionHours) {
+        invalid.min_hours = `Minimal jam melebihi sesi terpanjang di jadwal Anda (${formatHours(maxSessionHours)} jam), sehingga layanan tidak bisa dipesan.`;
       }
     }
     const durationMin = form.duration_estimate_min.trim()
@@ -222,6 +228,7 @@ function ServiceFormDialog({ open, service, categories, onClose, onSave }) {
                 min="1"
                 max="24"
                 required
+                placeholder="Contoh: 2"
                 value={form.min_hours}
                 disabled={busy}
                 onChange={(event) => set('min_hours', event.target.value)}
@@ -320,9 +327,19 @@ function ServiceFormDialog({ open, service, categories, onClose, onSave }) {
 }
 
 /** Panel CRUD Katalog Layanan Penyedia (`#layanan`). */
-export default function ProviderServicesPanel({ services, categories, onSave, onToggleActive }) {
+export default function ProviderServicesPanel({
+  services,
+  categories,
+  availability,
+  onSave,
+  onToggleActive,
+  onToggleAll,
+}) {
   const [editing, setEditing] = useState(null); // { service } | null
   const [busyId, setBusyId] = useState('');
+  const [bulk, setBulk] = useState(null); // true = aktifkan semua, false = nonaktifkan semua
+  const anyActive = services.some((service) => service.is_active);
+  const anyInactive = services.some((service) => !service.is_active);
   const [error, setError] = useState('');
 
   const handleToggle = async (service) => {
@@ -340,14 +357,36 @@ export default function ProviderServicesPanel({ services, categories, onSave, on
   return (
     <section id="layanan" className="dash-card dash-panel" aria-labelledby="layanan-title">
       <PanelHead id="layanan-title" title="Layanan Saya">
-        <button
-          type="button"
-          className="dash-btn dash-btn--primary"
-          onClick={() => setEditing({ service: null })}
-        >
-          <PlusIcon size={16} />
-          Tambah Layanan
-        </button>
+        <span className="orders-table__actions">
+          {anyActive && (
+            <button
+              type="button"
+              className="dash-btn dash-btn--outline"
+              onClick={() => setBulk(false)}
+            >
+              <PowerIcon size={14} />
+              Nonaktifkan Semua
+            </button>
+          )}
+          {anyInactive && (
+            <button
+              type="button"
+              className="dash-btn dash-btn--outline"
+              onClick={() => setBulk(true)}
+            >
+              <PowerIcon size={14} />
+              Aktifkan Semua
+            </button>
+          )}
+          <button
+            type="button"
+            className="dash-btn dash-btn--primary"
+            onClick={() => setEditing({ service: null })}
+          >
+            <PlusIcon size={16} />
+            Tambah Layanan
+          </button>
+        </span>
       </PanelHead>
 
       {error && (
@@ -429,12 +468,30 @@ export default function ProviderServicesPanel({ services, categories, onSave, on
         </p>
       )}
 
+      <ProviderConfirmModal
+        open={bulk !== null}
+        title={bulk ? 'Aktifkan semua layanan?' : 'Nonaktifkan semua layanan?'}
+        description={
+          bulk
+            ? 'Semua layanan Anda tampil lagi di pencarian dan bisa dipesan.'
+            : 'Semua layanan Anda disembunyikan dari pencarian. Pesanan yang sudah masuk tidak dibatalkan.'
+        }
+        confirmLabel={bulk ? 'Ya, Aktifkan Semua' : 'Ya, Nonaktifkan Semua'}
+        danger={!bulk}
+        onClose={() => setBulk(null)}
+        onConfirm={async () => {
+          await onToggleAll(bulk);
+          setBulk(null);
+        }}
+      />
+
       {editing && (
         <ServiceFormDialog
           key={editing.service?.id ?? 'baru'}
           open
           service={editing.service}
           categories={categories}
+          maxSessionHours={longestSessionHours(availability)}
           onClose={() => setEditing(null)}
           onSave={onSave}
         />

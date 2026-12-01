@@ -1,3 +1,4 @@
+import { fromApiPayment } from './payment';
 import { getCategory } from '@/features/search/catalog';
 import { isBackendId } from '@/features/chat/chatSync';
 
@@ -101,8 +102,9 @@ export function fromApiBooking(row, { nowMs = Date.now() } = {}) {
   const finalTotal = row.final_total != null ? Number(row.final_total) : null;
 
   const providerName = row.provider?.display_name || 'Penyedia layanan';
-  const categorySlug = row.service?.category_slug ?? '';
-  const categoryLabel = row.service?.category_name ?? getCategory(categorySlug)?.label ?? 'Layanan';
+  const category = row.service?.category;
+  const categorySlug = category?.slug ?? '';
+  const categoryLabel = category?.name ?? getCategory(categorySlug)?.label ?? 'Layanan';
 
   // Privasi kontak (BE-07 / NFR-SEC-03): backend hanya mengirim phone / address_detail
   // saat status `accepted` atau `in_progress`. Selain itu keduanya bernilai null.
@@ -159,6 +161,7 @@ export function fromApiBooking(row, { nowMs = Date.now() } = {}) {
     quantity,
     estimatedTotal,
     finalTotal,
+    payment: fromApiPayment(row.payment),
     note: row.customer_note ?? '',
     contact,
     autoCancelHours:

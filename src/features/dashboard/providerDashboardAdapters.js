@@ -1,3 +1,4 @@
+import { fromApiPayment } from '@/features/booking/payment';
 import { addDays, startOfDay, toISODate } from '@/features/booking/schedule';
 
 const AVATAR_COLORS = ['#0b3c6e', '#1d5a9e', '#26324a', '#3d5a80', '#2f5d8c', '#5c4b7d'];
@@ -131,6 +132,7 @@ export function fromApiProviderBooking(row) {
     estimatedTotal: Number(row.estimated_total ?? 0),
     actualQuantity: row.actual_quantity != null ? Number(row.actual_quantity) : null,
     finalTotal: row.final_total != null ? Number(row.final_total) : null,
+    payment: fromApiPayment(row.payment),
     statusReason: row.status_reason || '',
     cancelledBy: row.cancelled_by ?? null,
     createdAt: row.created_at ?? null,
@@ -251,3 +253,19 @@ export function computeProviderMetrics({ orders, services, profile, portfolio = 
     completeness,
   };
 }
+
+/** Sesi operasional terpanjang dalam jam (0 bila jadwal kosong). Pesanan harus muat di satu sesi. */
+export function longestSessionHours(availability = []) {
+  const minutes = (time) =>
+    Number(String(time).slice(0, 2)) * 60 + Number(String(time).slice(3, 5));
+  return availability.reduce(
+    (max, slot) => Math.max(max, (minutes(slot.end_time) - minutes(slot.start_time)) / 60),
+    0,
+  );
+}
+
+/** Status pesanan yang pembayarannya boleh ditandai lunas oleh penyedia (PY1). */
+const PAYMENT_CONFIRMABLE = ['accepted', 'in_progress', 'completed'];
+
+export const canConfirmPayment = (order) =>
+  order.payment?.status === 'unpaid' && PAYMENT_CONFIRMABLE.includes(order.status);

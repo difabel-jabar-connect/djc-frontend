@@ -1128,3 +1128,58 @@
   font-size: 12px;
   font-weight: 800;
 }
+
+/* Pembayaran langsung ke penyedia */
+.payment-note {
+  margin: 0;
+  color: var(--color-text-body);
+}
+
+.payment-accounts {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.payment-accounts__item {
+  display: grid;
+  gap: 8px;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+}
+
+.payment-accounts__type {
+  color: var(--color-text-body);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.payment-accounts__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.payment-accounts__number {
+  display: block;
+  font-size: var(--font-size-md);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.payment-accounts__holder {
+  color: var(--color-text-body);
+  font-size: var(--font-size-sm);
+}
+
+.payment-accounts__qris {
+  width: min(260px, 100%);
+  height: auto;
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+}

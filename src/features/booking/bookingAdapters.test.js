@@ -50,6 +50,19 @@ describe('bookingAdapters', () => {
     expect(toWibStamp('2026-11-25T03:15:00.000Z')).toBe('2026-11-25T10:15');
   });
 
+  it('memakai nama kategori dari service.category, bukan teks umum', () => {
+    const mapped = fromApiBooking(
+      baseRow({
+        service: {
+          id: 's-1',
+          title: 'Permak celana',
+          category: { id: 'c-1', name: 'Jahit', slug: 'jahit' },
+        },
+      }),
+    );
+    expect(mapped.provider).toMatchObject({ category: 'Jahit', categorySlug: 'jahit' });
+  });
+
   it('membuka kontak (telepon & alamat) hanya saat backend mengirimnya (accepted/in_progress)', () => {
     const accepted = fromApiBooking(baseRow());
     expect(accepted.status).toBe('diterima');

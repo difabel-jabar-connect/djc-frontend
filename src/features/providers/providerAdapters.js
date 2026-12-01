@@ -194,7 +194,8 @@ export function toProfile(data) {
     experience: null,
     stats: {},
     hours: hoursLabel(availability),
-    paymentMethods: ['transfer', 'ewallet', 'cod'],
+    // API publik tidak membuka tujuan pembayaran penyedia (P11).
+    paymentMethods: [],
     highlights: ['Penyedia Terverifikasi'],
     joinedYear: null,
     areaMap: null,

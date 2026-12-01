@@ -1,3 +1,5 @@
+import { STATUS_FROM_API } from '@/features/booking/bookingAdapters';
+import { fromApiPayment } from '@/features/booking/payment';
 import { avatarColor, initialsOf } from './adminFormat';
 
 const PROVIDER_STATUS_MAP = {
@@ -111,9 +113,7 @@ export function fromApiAdminReview(row) {
   const hidden = Boolean(row.is_hidden);
   return {
     id: row.id,
-    bookingCode: row.booking_id
-      ? `BK-${String(row.booking_id).slice(0, 8).toUpperCase()}`
-      : 'BK-UNKNOWN',
+    bookingCode: row.booking_code ?? '–',
     rating: Number(row.rating ?? 0),
     text: row.comment || '(Tanpa komentar tertulis)',
     status: hidden ? 'disembunyikan' : 'ditampilkan',
@@ -131,7 +131,8 @@ export function fromApiAdminReview(row) {
       color: avatarColor(customerName),
     },
     provider: row.provider?.display_name || 'Penyedia Jasa',
-    category: 'Layanan',
+    // AD8 belum mengirim nama layanan/kategori ulasan.
+    category: '',
     createdAt: row.created_at ?? new Date().toISOString(),
   };
 }
@@ -165,5 +166,94 @@ export function fromApiAdminUser(row) {
           }
         : null,
     invite: null,
+  };
+}
+
+const ACTOR_LABEL = {
+  customer: 'Pengguna',
+  provider: 'Penyedia',
+  admin: 'Admin',
+  system: 'Sistem',
+};
+const MODE_LABEL = {
+  at_customer: 'Penyedia datang ke lokasi pengguna',
+  at_provider: 'Pengguna datang ke lokasi penyedia',
+};
+
+/** Mengubah baris `GET /admin/bookings` (AD10) ke bentuk tabel Monitoring Pesanan. */
+export function fromApiAdminBooking(row) {
+  const startTime = String(row.start_time ?? '00:00').slice(0, 5);
+  return {
+    id: row.id,
+    code: row.code,
+    status: STATUS_FROM_API[row.status] ?? 'menunggu',
+    customer: row.customer?.name ?? 'Pengguna',
+    provider: row.provider?.display_name ?? 'Penyedia',
+    service: row.service?.title ?? '–',
+    category: row.category?.name ?? '–',
+    city: row.provider?.city ?? '–',
+    start: `${String(row.scheduled_date ?? '').slice(0, 10)}T${startTime}:00+07:00`,
+    area: row.location_area ?? '–',
+    mode: MODE_LABEL[row.service_mode] ?? '–',
+    total: Number(row.final_total ?? row.estimated_total ?? 0),
+    isFinal: row.final_total != null,
+    payment: fromApiPayment(row.payment),
+    statusReason: row.status_reason ?? '',
+    createdAt: row.created_at,
+  };
+}
+
+/** Riwayat status detail pesanan (B3 `history`) untuk drawer admin, terbaru dulu. */
+export function fromApiAdminHistory(history = []) {
+  return history
+    .map((entry) => ({
+      status: STATUS_FROM_API[entry.to_status] ?? 'menunggu',
+      by: ACTOR_LABEL[entry.changed_by_role] ?? 'Sistem',
+      reason: entry.reason ?? '',
+      at: entry.created_at,
+    }))
+    .reverse();
+}
+
+/** Aksi `admin_actions` backend → aksi Audit Log UI. */
+export const AUDIT_ACTION_FROM_API = {
+  verify_provider: 'setujui_penyedia',
+  reject_provider: 'tolak_penyedia',
+  view_provider_nik: 'lihat_nik',
+  hide_review: 'sembunyikan_ulasan',
+  unhide_review: 'tampilkan_ulasan',
+  suspend_user: 'suspensi_akun',
+  activate_user: 'aktifkan_akun',
+  create_category: 'tambah_kategori',
+  update_category: 'ubah_kategori',
+  create_provider: 'buat_akun',
+};
+
+const TARGET_LABEL = {
+  user: 'Akun',
+  provider_profile: 'Penyedia',
+  review: 'Ulasan',
+  category: 'Kategori',
+};
+
+/**
+ * Mengubah baris `GET /admin/audit` (AD11). `names` = Map id target → nama dari data admin yang
+ * sudah dimuat; target yang tidak dikenal memakai potongan id.
+ */
+export function fromApiAudit(row, names = new Map()) {
+  const name = row.admin?.name || 'Admin';
+  const kind = TARGET_LABEL[row.target_type] ?? 'Target';
+  return {
+    id: row.id,
+    at: row.created_at,
+    action: AUDIT_ACTION_FROM_API[row.action] ?? 'lainnya',
+    targetType: row.target_type,
+    target: {
+      kind,
+      label: names.get(row.target_id) ?? `${kind} ${String(row.target_id ?? '').slice(0, 8)}`,
+      known: names.has(row.target_id),
+    },
+    reason: row.note ?? '',
+    actor: { id: row.admin?.id, name, initials: initialsOf(name), color: avatarColor(name) },
   };
 }

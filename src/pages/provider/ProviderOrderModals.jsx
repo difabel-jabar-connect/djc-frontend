@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Dialog from '@/components/ui/Dialog';
 import { XIcon } from '@/components/ui/icons';
 import { buildCompletePayload } from '@/features/dashboard/providerDashboardAdapters';
@@ -268,6 +268,99 @@ export function ProviderCompleteModal({ order, onClose, onConfirm }) {
           </div>
         </form>
       )}
+    </Dialog>
+  );
+}
+
+/** Konfirmasi sederhana tanpa isian (tandai lunas, ubah semua layanan). */
+export function ProviderConfirmModal({
+  open,
+  title,
+  description,
+  confirmLabel,
+  danger = false,
+  onClose,
+  onConfirm,
+}) {
+  const id = useId();
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) setError('');
+  }, [open]);
+
+  const close = () => {
+    if (busy) return;
+    setError('');
+    onClose();
+  };
+
+  const handleConfirm = async () => {
+    setError('');
+    setBusy(true);
+    try {
+      await onConfirm();
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Permintaan gagal diproses. Silakan coba lagi.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onClose={close}
+      role="alertdialog"
+      labelledBy={`${id}-title`}
+      describedBy={`${id}-desc`}
+      className="dialog--xs"
+    >
+      <div className="dialog__form">
+        <div className="dialog__head">
+          <div className="dialog__head-text">
+            <h2 id={`${id}-title`} className="dialog__title">
+              {title}
+            </h2>
+            <p id={`${id}-desc`} className="dialog__desc">
+              {description}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="dialog__close"
+            aria-label="Tutup dialog"
+            onClick={close}
+            disabled={busy}
+          >
+            <XIcon size={20} />
+          </button>
+        </div>
+        {error && (
+          <p className="form-field__error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="dialog__actions">
+          <button
+            type="button"
+            className="btn btn--outline btn--md"
+            onClick={close}
+            disabled={busy}
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            className={`btn btn--md ${danger ? 'btn--danger-solid' : 'btn--primary'}`}
+            onClick={handleConfirm}
+            disabled={busy}
+          >
+            {busy ? 'Memproses...' : confirmLabel}
+          </button>
+        </div>
+      </div>
     </Dialog>
   );
 }

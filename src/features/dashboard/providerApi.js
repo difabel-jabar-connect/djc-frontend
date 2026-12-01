@@ -113,3 +113,35 @@ export async function cancelProviderBooking(id, reason) {
   const res = await api.put(`/bookings/${encodeURIComponent(id)}/cancel`, { reason });
   return res?.data ?? null;
 }
+
+/** Tandai pembayaran pesanan sudah diterima (PY1 `POST /bookings/:id/confirm-payment`). */
+export async function confirmBookingPayment(id) {
+  const res = await api.post(`/bookings/${encodeURIComponent(id)}/confirm-payment`, {});
+  return res?.data ?? null;
+}
+
+/** Aktifkan/nonaktifkan semua layanan sekaligus (P9b `PUT /provider/services/active`). */
+export async function setAllServicesActive(isActive) {
+  const res = await api.put('/provider/services/active', { is_active: isActive });
+  return {
+    changed: Number(res?.data?.changed ?? 0),
+    items: Array.isArray(res?.data?.items) ? res.data.items : [],
+  };
+}
+
+/** Tujuan pembayaran milik penyedia (P11 `GET /provider/payment-accounts`). */
+export async function listPaymentAccounts({ signal } = {}) {
+  const res = await api.get('/provider/payment-accounts', { signal });
+  return Array.isArray(res?.data) ? res.data : [];
+}
+
+/** Tambah rekening bank, e-wallet, atau QRIS (P11, maks 5). */
+export async function createPaymentAccount(payload) {
+  const res = await api.post('/provider/payment-accounts', payload);
+  return res?.data ?? null;
+}
+
+/** Hapus tujuan pembayaran milik sendiri (P11). */
+export async function deletePaymentAccount(id) {
+  await api.delete(`/provider/payment-accounts/${encodeURIComponent(id)}`);
+}

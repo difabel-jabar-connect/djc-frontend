@@ -29,6 +29,7 @@ import {
   PageHeader,
   TableFooter,
 } from './AdminParts';
+import LiveAudit from './LiveAudit';
 import { usePagedList } from './usePagedList';
 
 const PAGE_SIZE = 8;
@@ -92,10 +93,16 @@ function ActorCell({ actor }) {
   );
 }
 
-/** Audit Log (desain Audit Log): hanya baca, filter aktor/aksi/tanggal, baris bisa dibuka. */
+/** Audit Log: jejak backend (AD11) saat live, data contoh pada mode demo. */
 export default function AuditLogPage() {
   useDocumentTitle('Audit Log');
-  const { audit, live } = useAdmin();
+  const { live } = useAdmin();
+  return live ? <LiveAudit /> : <DemoAudit />;
+}
+
+/** Audit Log (desain Audit Log): hanya baca, filter aktor/aksi/tanggal, baris bisa dibuka. */
+function DemoAudit() {
+  const { audit } = useAdmin();
   const [actor, setActor] = useState('');
   const [action, setAction] = useState('');
   const [range, setRange] = useState('');
@@ -206,11 +213,7 @@ export default function AuditLogPage() {
         {rows.length === 0 ? (
           <EmptyState
             icon={HistoryIcon}
-            title={
-              live && chips.length === 0 && audit.length === 0
-                ? 'Belum ada aktivitas admin pada sesi ini'
-                : 'Tidak ada log untuk filter ini'
-            }
+            title="Tidak ada log untuk filter ini"
             action={
               chips.length > 0 && (
                 <button type="button" className="btn btn--primary" onClick={resetFilters}>
@@ -220,9 +223,7 @@ export default function AuditLogPage() {
               )
             }
           >
-            {live && chips.length === 0 && audit.length === 0
-              ? 'Setiap aksi verifikasi, moderasi ulasan, pengelolaan kategori, atau suspensi akan tercatat di sini.'
-              : 'Coba ubah rentang tanggal atau jenis aksi.'}
+            Coba ubah rentang tanggal atau jenis aksi.
           </EmptyState>
         ) : (
           <>

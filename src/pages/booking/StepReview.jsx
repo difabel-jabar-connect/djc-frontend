@@ -18,7 +18,7 @@ import {
   StarFilledIcon,
   UserIcon,
 } from '@/components/ui/icons';
-import { PAYMENT_GROUPS } from '@/features/booking/payment';
+import { PAYMENT_METHODS } from '@/features/booking/payment';
 import { ProviderAvatar } from '@/pages/customer/BookingParts';
 import { CostBreakdown } from './OrderSummary';
 import { StepHeading } from './StepParts';
@@ -49,6 +49,7 @@ export default function StepReview({
   total,
   update,
   errors,
+  unavailableMethods = [],
   goTo,
 }) {
   const hourly = isHourly(pkg);
@@ -133,33 +134,30 @@ export default function StepReview({
               aria-describedby={`bayar-note${paymentError ? ' booking-payment-error' : ''}`}
             >
               <legend className="visually-hidden">Pilih metode pembayaran</legend>
-              {PAYMENT_GROUPS.map((group, groupIndex) => (
-                <div key={group.id} className="pay-group">
-                  <p className="pay-group__label" id={`bayar-${group.id}`}>
-                    {group.label}
-                    <span>{group.hint}</span>
-                  </p>
-                  <div
-                    className="pay-group__options"
-                    role="group"
-                    aria-labelledby={`bayar-${group.id}`}
-                  >
-                    {group.methods.map((method, index) => (
-                      <label key={method.id} className="pay-option">
-                        <input
-                          id={groupIndex === 0 && index === 0 ? 'booking-payment' : undefined}
-                          type="radio"
-                          name="pembayaran"
-                          value={method.id}
-                          checked={draft.paymentMethod === method.id}
-                          onChange={() => update({ paymentMethod: method.id })}
-                        />
-                        <span>{method.short ?? method.label}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              ))}
+              <div className="pay-methods__options">
+                {PAYMENT_METHODS.map((method, index) => {
+                  const off = unavailableMethods.includes(method.id);
+                  return (
+                    <label key={method.id} className={`pay-option${off ? ' pay-option--off' : ''}`}>
+                      <input
+                        id={index === 0 ? 'booking-payment' : undefined}
+                        type="radio"
+                        name="pembayaran"
+                        value={method.id}
+                        checked={draft.paymentMethod === method.id}
+                        disabled={off}
+                        onChange={() => update({ paymentMethod: method.id })}
+                      />
+                      <span>
+                        {method.label}
+                        <span className="pay-option__hint">
+                          {off ? 'Belum disediakan penyedia ini.' : method.hint}
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
             </fieldset>
             {paymentError && (
               <p id="booking-payment-error" className="field-error">
@@ -168,7 +166,8 @@ export default function StepReview({
             )}
             <p id="bayar-note" className="field-hint field-hint--icon">
               <InfoIcon size={18} />
-              Simulasi pembayaran (dummy) untuk demo. Tidak ada uang yang ditarik.
+              Dibayar langsung ke penyedia, di luar platform. Rekening atau QRIS penyedia tampil di
+              detail pesanan setelah pesanan diterima.
             </p>
           </section>
 

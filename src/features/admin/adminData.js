@@ -1093,6 +1093,8 @@ export const AUDIT_ACTIONS = {
     tone: 'info',
     verb: 'mengabaikan laporan ulasan pada {t}',
   },
+  lihat_nik: { label: 'Lihat NIK', tone: 'warning', verb: 'melihat NIK {t}' },
+  lainnya: { label: 'Aksi Lain', tone: 'neutral', verb: 'melakukan aksi pada {t}' },
   tambah_kategori: { label: 'Tambah Kategori', tone: 'info', verb: 'menambah kategori {t}' },
   ubah_kategori: { label: 'Ubah Kategori', tone: 'info', verb: 'mengubah kategori {t}' },
   nonaktifkan_kategori: {

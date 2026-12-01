@@ -59,6 +59,7 @@ describe('adminAdapters', () => {
     expect(cat).toMatchObject({ name: 'Kebersihan', services: 3, active: false, icon: 'sparkle' });
 
     const rev = fromApiAdminReview({
+      booking_code: 'DJC-0004',
       id: 'r-1',
       booking_id: 'abcdef12-3456-4789-8abc-def012345678',
       rating: 2,
@@ -70,7 +71,7 @@ describe('adminAdapters', () => {
       customer: { id: 'u-1', name: 'Budi Santoso' },
     });
     expect(rev.status).toBe('disembunyikan');
-    expect(rev.bookingCode).toBe('BK-ABCDEF12');
+    expect(rev.bookingCode).toBe('DJC-0004');
     expect(rev.moderation.reason).toBe('Bahasa kasar');
 
     const user = fromApiAdminUser({
