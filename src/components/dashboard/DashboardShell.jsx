@@ -75,8 +75,12 @@ export default function DashboardShell({
           <span className="visually-hidden">, ke beranda</span>
         </Link>
         <div className="dash-topbar__actions">
-          {notifications && <NotificationButton {...notifications} />}
-          <span className="dash-topbar__divider" aria-hidden="true" />
+          {notifications && (
+            <>
+              <NotificationButton {...notifications} />
+              <span className="dash-topbar__divider" aria-hidden="true" />
+            </>
+          )}
           <UserMenu
             className="dash-user"
             buttonContent={

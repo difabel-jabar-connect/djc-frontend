@@ -33,7 +33,15 @@ export default function Dialog({
   }, [open]);
 
   // Dialog dilepas selagi terbuka (mis. dirender bersyarat): fokus tetap dikembalikan.
-  useEffect(() => () => restoreFocus(returnFocusRef.current), []);
+  // Cek `dialog.isConnected` agar cleanup simulasi React StrictMode tidak menarik fokus keluar.
+  useEffect(() => {
+    const dialog = ref.current;
+    return () => {
+      if (dialog?.isConnected) return;
+      restoreFocus(returnFocusRef.current);
+      returnFocusRef.current = null;
+    };
+  }, []);
 
   return (
     // Klik pada area latar (di luar kotak dialog) menutup dialog; tombol tutup & Escape

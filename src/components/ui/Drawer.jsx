@@ -24,7 +24,15 @@ export default function Drawer({ open, onClose, labelledBy, describedBy, childre
     }
   }, [open]);
 
-  useEffect(() => () => restoreFocus(returnFocusRef.current), []);
+  // Cek `dialog.isConnected` agar cleanup simulasi React StrictMode tidak menarik fokus keluar.
+  useEffect(() => {
+    const dialog = ref.current;
+    return () => {
+      if (dialog?.isConnected) return;
+      restoreFocus(returnFocusRef.current);
+      returnFocusRef.current = null;
+    };
+  }, []);
 
   return (
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions

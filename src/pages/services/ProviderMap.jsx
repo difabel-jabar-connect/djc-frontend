@@ -440,6 +440,7 @@ export default function ProviderMap({
       })
         .on('click', (event) => {
           L.DomEvent.stopPropagation(event);
+          setKeyboardId(null);
           handlersRef.current.onSelect(provider.id);
         })
         .on('mouseover', () => handlersRef.current.onHover(provider.id))
