@@ -6,10 +6,10 @@ import { FieldError } from './FormFields';
 
 const FIELDS = ['name', 'email', 'phone', 'alumni_reg_no', 'city', 'password'];
 
-/** "0812…" / "62812…" / "+62 812-…" → "+62812…". */
+/** "0812…" / "62812…" / "+62 0812-…" → "+62812…". */
 const toE164 = (value) => {
   const digits = value.replace(/[^\d+]/g, '').replace(/^\+/, '');
-  const local = digits.replace(/^(62|0)/, '');
+  const local = digits.replace(/^620?|^0/, '');
   return local ? `+62${local}` : '';
 };
 

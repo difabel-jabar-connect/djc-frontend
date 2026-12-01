@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Dialog from '@/components/ui/Dialog';
 import { XIcon } from '@/components/ui/icons';
 import { buildCompletePayload } from '@/features/dashboard/providerDashboardAdapters';
@@ -286,6 +286,16 @@ export function ProviderConfirmModal({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    if (!open) setError('');
+  }, [open]);
+
+  const close = () => {
+    if (busy) return;
+    setError('');
+    onClose();
+  };
+
   const handleConfirm = async () => {
     setError('');
     setBusy(true);
@@ -301,7 +311,7 @@ export function ProviderConfirmModal({
   return (
     <Dialog
       open={open}
-      onClose={() => !busy && onClose()}
+      onClose={close}
       role="alertdialog"
       labelledBy={`${id}-title`}
       describedBy={`${id}-desc`}
@@ -321,7 +331,7 @@ export function ProviderConfirmModal({
             type="button"
             className="dialog__close"
             aria-label="Tutup dialog"
-            onClick={onClose}
+            onClick={close}
             disabled={busy}
           >
             <XIcon size={20} />
@@ -336,7 +346,7 @@ export function ProviderConfirmModal({
           <button
             type="button"
             className="btn btn--outline btn--md"
-            onClick={onClose}
+            onClick={close}
             disabled={busy}
           >
             Batal

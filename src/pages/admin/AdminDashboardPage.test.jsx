@@ -224,7 +224,7 @@ describe('Dashboard Admin', () => {
     );
     await user.type(addProvDialog.getByLabelText(/nama lengkap/i), 'Agus Salim');
     await user.type(addProvDialog.getByLabelText(/email/i), 'agus@djc.test');
-    await user.type(addProvDialog.getByLabelText(/nomor whatsapp/i), '0812 3456 7899');
+    await user.type(addProvDialog.getByLabelText(/nomor whatsapp/i), '+62 0812-3456-7899');
     await user.type(addProvDialog.getByLabelText(/kota/i), 'Kota Bandung');
     await user.type(addProvDialog.getByLabelText(/nomor registrasi alumni/i), 'AL-2026-099');
     await user.type(addProvDialog.getByLabelText(/kata sandi awal/i), 'Rahasia123');

@@ -288,9 +288,11 @@ describe('Halaman Detail Pesanan', () => {
       }),
     ];
     renderAt('/bookings/DJC-0002', backendCustomer);
+    const qrisCard = within(await screen.findByRole('region', { name: 'Pembayaran' }));
     expect(
-      await screen.findByRole('img', { name: 'Kode QRIS QRIS milik Siti Rahmawati' }),
+      await qrisCard.findByRole('img', { name: 'Kode QRIS milik Siti Rahmawati' }),
     ).toHaveAttribute('src', 'https://res.cloudinary.test/qris.webp');
+    expect(qrisCard.queryByText(/qris · qris/i)).not.toBeInTheDocument();
   });
 
   it('FE-05a backend: mengirim ulasan via POST /bookings/:id/reviews dan menampilkan error jika 409', async () => {

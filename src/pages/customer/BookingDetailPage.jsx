@@ -245,6 +245,18 @@ function ContactCard({ booking, provider }) {
 
 const ACCOUNT_TYPE_LABEL = { bank: 'Rekening bank', ewallet: 'E-wallet', qris: 'QRIS' };
 
+function accountHeading(account) {
+  const type = ACCOUNT_TYPE_LABEL[account.type] ?? 'Tujuan';
+  const name = account.name?.trim();
+  return !name || name.toLowerCase() === type.toLowerCase() ? type : `${type} · ${name}`;
+}
+
+function qrisAlt(account, ownerName) {
+  const name = account.name?.trim();
+  const label = !name || name.toLowerCase() === 'qris' ? 'Kode QRIS' : `Kode QRIS ${name}`;
+  return `${label} milik ${ownerName}`;
+}
+
 /** Keterangan pembayaran sesuai metode, status lunas, dan status pesanan. */
 function paymentNote(booking) {
   const { method, status, paidAt } = booking.payment;
@@ -294,13 +306,11 @@ function PaymentCard({ booking, provider }) {
         <ul className="payment-accounts" aria-label={`Tujuan pembayaran ${provider.name}`}>
           {payment.accounts.map((account) => (
             <li key={account.id} className="payment-accounts__item">
-              <span className="payment-accounts__type">
-                {ACCOUNT_TYPE_LABEL[account.type] ?? 'Tujuan'} · {account.name}
-              </span>
+              <span className="payment-accounts__type">{accountHeading(account)}</span>
               {account.qrisUrl ? (
                 <img
                   src={account.qrisUrl}
-                  alt={`Kode QRIS ${account.name} milik ${provider.name}`}
+                  alt={qrisAlt(account, provider.name)}
                   className="payment-accounts__qris"
                 />
               ) : (

@@ -233,7 +233,7 @@ function BookingFlow({ profile, user }) {
   const address = selectedAddress(draft, user);
   const clientErrors = attempted === step ? validateStep(step, context) : {};
   const stepServerErrors = serverErrors?.step === step ? serverErrors.errors : {};
-  const errors = { ...stepServerErrors, ...clientErrors };
+  const errors = { ...clientErrors, ...stepServerErrors };
 
   const update = (patch) => {
     setDraft((current) => {
@@ -299,6 +299,7 @@ function BookingFlow({ profile, user }) {
   const sendBooking = async () => {
     if (submitting) return;
     setSubmitting(true);
+    setAttempted(null);
     setSubmitError(null);
     setServerErrors(null);
     let created;

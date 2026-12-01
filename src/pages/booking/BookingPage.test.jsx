@@ -390,10 +390,20 @@ describe('Pesan Layanan', () => {
     ];
     renderAt('/pesan/rizki-maulana?tanggal=2026-10-21', customer);
     await loaded();
-    await fillAndSend(user);
+    await next(user);
+    await user.click(await screen.findByRole('button', { name: '10.00 WIB' }));
+    await next(user);
+    await next(user);
+    // Picu validasi klien di langkah 4 dulu: error backend payment_method tidak boleh tertimpa.
+    await pay(user);
+    expect(screen.getByRole('alert')).toHaveTextContent('Pilih metode pembayaran.');
+    await user.click(screen.getByRole('checkbox', { name: /saya menyetujui/i }));
+    await user.click(screen.getByRole('radio', { name: /^qris/i }));
+    await pay(user);
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(message);
+    expect(alert).not.toHaveTextContent('Pilih metode pembayaran.');
     const qris = screen.getByRole('radio', { name: /^qris/i });
     expect(qris).toBeDisabled();
     expect(qris).not.toBeChecked();

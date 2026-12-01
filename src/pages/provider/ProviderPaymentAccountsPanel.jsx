@@ -23,8 +23,14 @@ const EMPTY = { type: 'bank', provider_name: '', account_number: '', account_hol
 /** Validasi sesuai kontrak P11; kunci = nama field backend. */
 function validate(form, file) {
   if (form.type === 'qris') {
+    const errors = {};
+    const name = form.provider_name.trim();
+    if (name && name.length < 2) {
+      errors.provider_name = 'Nama QRIS minimal 2 karakter.';
+    }
     const fileError = validateProviderImageFile(file);
-    return fileError ? { image: fileError } : {};
+    if (fileError) errors.image = fileError;
+    return errors;
   }
   const errors = {};
   if (form.provider_name.trim().length < 2) {
@@ -309,6 +315,7 @@ export default function ProviderPaymentAccountsPanel({ live, onNotice }) {
   const [attempt, setAttempt] = useState(0);
   const [formOpen, setFormOpen] = useState(false);
   const [deleting, setDeleting] = useState(null);
+  const sectionRef = useRef(null);
   const addRef = useRef(null);
 
   useEffect(() => {
@@ -329,7 +336,13 @@ export default function ProviderPaymentAccountsPanel({ live, onNotice }) {
 
   const closeForm = () => {
     setFormOpen(false);
-    requestAnimationFrame(() => addRef.current?.focus());
+    requestAnimationFrame(() => {
+      if (addRef.current && !addRef.current.disabled) {
+        addRef.current.focus();
+      } else {
+        sectionRef.current?.querySelector('button:not([disabled])')?.focus();
+      }
+    });
   };
 
   const handleCreate = async (payload) => {
@@ -356,7 +369,12 @@ export default function ProviderPaymentAccountsPanel({ live, onNotice }) {
   const full = accounts.length >= MAX_ACCOUNTS;
 
   return (
-    <section id="pembayaran" className="dash-card dash-panel" aria-labelledby="pembayaran-title">
+    <section
+      ref={sectionRef}
+      id="pembayaran"
+      className="dash-card dash-panel"
+      aria-labelledby="pembayaran-title"
+    >
       <PanelHead id="pembayaran-title" title="Tujuan Pembayaran">
         <button
           ref={addRef}
@@ -399,7 +417,11 @@ export default function ProviderPaymentAccountsPanel({ live, onNotice }) {
                 {account.qrisUrl && (
                   <img
                     src={account.qrisUrl}
-                    alt={`Kode QRIS ${account.name}`}
+                    alt={
+                      !account.name || account.name.toLowerCase() === 'qris'
+                        ? 'Kode QRIS'
+                        : `Kode QRIS ${account.name}`
+                    }
                     className="provider-accounts__qris"
                   />
                 )}
