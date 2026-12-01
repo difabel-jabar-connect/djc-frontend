@@ -1,11 +1,14 @@
 import { Link } from 'react-router';
 import { buildBookingPath, PATHS } from '@/routes/paths';
 import { formatRating, formatRupiah } from '@/lib/format';
+import { COMMUNICATION_PREF_OPTIONS } from '@/features/dashboard/providerDashboardAdapters';
 import { PAYMENT_METHODS } from '@/features/providers/providerProfiles';
 import {
   AwardIcon,
+  BriefcaseIcon,
   CalendarIcon,
   ClockIcon,
+  ChatIcon,
   CreditCardIcon,
   GraduationIcon,
   MapPinIcon,
@@ -14,6 +17,10 @@ import {
   StarFilledIcon,
   WalletIcon,
 } from '@/components/ui/icons';
+
+const PREF_LABELS = Object.fromEntries(
+  COMMUNICATION_PREF_OPTIONS.map(({ value, label }) => [value, label]),
+);
 
 /** Section 3. HEADER PROFIL — kartu identitas penyedia + ringkasan di kanan. */
 export default function ProfileHeader({ profile, selectedDate }) {
@@ -26,6 +33,16 @@ export default function ProfileHeader({ profile, selectedDate }) {
       emphasis: true,
     },
     { label: 'Area layanan', value: profile.serviceAreas.join(', '), icon: MapPinIcon },
+    profile.skills?.length > 0 && {
+      label: 'Keahlian',
+      value: profile.skills.map((skill) => skill.name).join(', '),
+      icon: BriefcaseIcon,
+    },
+    profile.communicationPrefs?.length > 0 && {
+      label: 'Preferensi komunikasi',
+      value: profile.communicationPrefs.map((pref) => PREF_LABELS[pref] ?? pref).join(', '),
+      icon: ChatIcon,
+    },
     profile.experience && { label: 'Pengalaman', value: profile.experience, icon: AwardIcon },
     {
       label: 'Metode pembayaran',
@@ -137,13 +154,13 @@ export default function ProfileHeader({ profile, selectedDate }) {
         <dl className="profile-summary__list">
           {summary.map(({ label, value, icon: Icon, emphasis }) => (
             <div key={label} className="profile-summary__item">
-              <span className="icon-tile" aria-hidden="true">
-                <Icon size={22} />
-              </span>
-              <div>
-                <dt>{label}</dt>
-                <dd className={emphasis ? 'profile-summary__price' : undefined}>{value}</dd>
-              </div>
+              <dt>
+                <span className="icon-tile" aria-hidden="true">
+                  <Icon size={22} />
+                </span>
+                {label}
+              </dt>
+              <dd className={emphasis ? 'profile-summary__price' : undefined}>{value}</dd>
             </div>
           ))}
         </dl>

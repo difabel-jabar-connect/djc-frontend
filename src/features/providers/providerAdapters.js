@@ -146,8 +146,8 @@ export function toPackage(service) {
 
 /**
  * Profil publik penyedia (GET /providers/:id) → model profil yang dipakai halaman Profil
- * Penyedia dan Pesan Layanan. Bagian yang belum ada di API (ulasan publik, waktu respons,
- * statistik) dikosongkan sehingga bagiannya disembunyikan oleh UI.
+ * Penyedia dan Pesan Layanan. Ulasan publik dimuat terpisah (P4). Bagian yang belum ada di API (waktu
+ * respons, statistik) dikosongkan sehingga bagiannya disembunyikan oleh UI.
  */
 export function toProfile(data) {
   const packages = (data.services ?? []).map(toPackage);
@@ -197,7 +197,6 @@ export function toProfile(data) {
     paymentMethods: ['transfer', 'ewallet', 'cod'],
     highlights: ['Penyedia Terverifikasi'],
     joinedYear: null,
-    reviews: [],
     areaMap: null,
     banner: null,
     availability,

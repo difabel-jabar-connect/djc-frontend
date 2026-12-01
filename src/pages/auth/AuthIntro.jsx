@@ -11,14 +11,15 @@ export default function AuthIntro({ title, titleAs: Title = 'h1', text, highligh
   return (
     <aside className="auth-intro" aria-label="Tentang Difabel Jabar Connect">
       <div className="auth-intro__content">
-        <Link to={PATHS.home} className="auth-brand" aria-label="Difabel Jabar Connect, ke beranda">
+        <Link to={PATHS.home} className="auth-brand">
           <img src={logo} alt="" width="48" height="48" />
-          <span aria-hidden="true">
-            <span className="auth-brand__name">Difabel Jabar Connect</span>
+          <span>
+            <span className="auth-brand__name">Difabel Jabar Connect</span>{' '}
             <span className="auth-brand__tagline">
               Talenta Difabel, untuk Jawa Barat yang Lebih Inklusif
             </span>
           </span>
+          <span className="visually-hidden">, ke beranda</span>
         </Link>
         <div className="auth-intro__text">
           <Title className="auth-intro__title">{title}</Title>

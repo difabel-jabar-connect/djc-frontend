@@ -38,7 +38,7 @@ describe('Halaman Profil Penyedia', () => {
     await providerName('Siti Nurjanah');
     const days = screen.getByRole('group', { name: /pilih hari layanan/i });
     expect(
-      within(days).getByRole('button', { name: /min 25 okt, tidak tersedia/i }),
+      within(days).getByRole('button', { name: /min 25 okt libur ?, tidak tersedia/i }),
     ).toBeDisabled();
 
     await user.click(within(days).getByRole('button', { name: /rab/i }));
@@ -59,7 +59,54 @@ describe('Halaman Profil Penyedia', () => {
   it('ulasan publik belum tersedia di API → pesan pengganti', async () => {
     renderAt('/provider/fahri-hidayat');
     await providerName('Fahri Hidayat');
-    expect(screen.getByText(/belum ada ulasan tertulis/i)).toBeInTheDocument();
+    expect(await screen.findByText(/belum ada ulasan untuk penyedia ini/i)).toBeInTheDocument();
+  });
+
+  it('ulasan publik dari GET /providers/:id/reviews tampil bertahap dengan nama depan + inisial', async () => {
+    const user = userEvent.setup();
+    fakeApi.providerReviews['siti-nurjanah'] = Array.from({ length: 7 }, (_, i) => ({
+      id: `r-${i + 1}`,
+      rating: 5,
+      comment: `Jahitannya rapi nomor ${i + 1}.`,
+      reviewer_name: 'Citra P.',
+      service_title: 'Permak celana',
+      created_at: '2026-10-15T08:00:00.000Z',
+    }));
+    renderAt('/provider/siti-nurjanah');
+    await providerName('Siti Nurjanah');
+
+    const section = within(screen.getByRole('region', { name: 'Ulasan Pelanggan' }));
+    expect(await section.findByText('Jahitannya rapi nomor 1.')).toBeInTheDocument();
+    expect(section.getAllByText('Citra P.')).toHaveLength(6);
+    expect(section.getAllByText(/15 Oktober 2026/)).toHaveLength(6);
+    expect(section.getByText('6 dari 7 ulasan')).toBeInTheDocument();
+
+    await user.click(section.getByRole('button', { name: 'Muat lebih banyak ulasan' }));
+    expect(await section.findByText('Jahitannya rapi nomor 7.')).toBeInTheDocument();
+    expect(section.queryByRole('button', { name: /muat lebih banyak/i })).not.toBeInTheDocument();
+    expect(section.queryByText(/belum ada ulasan/i)).not.toBeInTheDocument();
+  });
+
+  it('ulasan gagal dimuat → profil tetap tampil dan bisa dicoba lagi', async () => {
+    const user = userEvent.setup();
+    const { fakeFetch } = await import('@/test/fakeApi');
+    let fail = true;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input, init) =>
+        fail && String(input).includes('/reviews')
+          ? Promise.reject(new TypeError('Failed to fetch'))
+          : fakeFetch(input, init),
+      ),
+    );
+    renderAt('/provider/siti-nurjanah');
+    await providerName('Siti Nurjanah');
+    const section = within(screen.getByRole('region', { name: 'Ulasan Pelanggan' }));
+    expect(await section.findByText('Ulasan belum bisa dimuat.')).toBeInTheDocument();
+
+    fail = false;
+    await user.click(section.getByRole('button', { name: 'Coba lagi' }));
+    expect(await section.findByText(/belum ada ulasan untuk penyedia ini/i)).toBeInTheDocument();
   });
 
   it('id tidak dikenal (404) → halaman penyedia tidak ditemukan', async () => {
@@ -90,7 +137,7 @@ describe('Halaman Profil Penyedia', () => {
               photo_url: 'https://res.cloudinary.test/ucup.webp',
               photo_alt: 'Foto ucup di bengkel',
               bio: 'Siap melayani kebersihan.',
-              communication_prefs: ['chat'],
+              communication_prefs: ['chat', 'bisindo'],
               city: 'Kota Bandung',
               district: 'Bojong',
               public_lat: -6.92,
@@ -98,7 +145,7 @@ describe('Halaman Profil Penyedia', () => {
               service_radius_km: 10,
               rating_avg: 0,
               rating_count: 0,
-              skills: [],
+              skills: [{ name: 'Kebersihan rumah', slug: 'kebersihan' }],
               services: [
                 {
                   id: 'svc-ucup',
@@ -135,6 +182,9 @@ describe('Halaman Profil Penyedia', () => {
         'src',
         'https://res.cloudinary.test/ucup.webp',
       );
+      const summary = within(screen.getByRole('complementary', { name: /ringkasan profil/i }));
+      expect(summary.getByText('Kebersihan rumah')).toBeInTheDocument();
+      expect(summary.getByText('Chat aplikasi, Bahasa Isyarat (BISINDO)')).toBeInTheDocument();
       const portfolioSection = within(screen.getByRole('region', { name: /portofolio karya/i }));
       expect(portfolioSection.getByText('Bersih Rumah Rapi')).toBeVisible();
       expect(

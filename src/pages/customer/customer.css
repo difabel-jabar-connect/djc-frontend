@@ -447,10 +447,19 @@
   margin: 0;
 }
 
+/* Ikon di dalam <dt>, ditaruh di kolom kiri (struktur <dl> tetap hanya dt/dd). */
 .detail-list__row {
-  display: flex;
-  gap: 14px;
-  padding: 14px 0;
+  position: relative;
+  display: grid;
+  gap: 2px;
+  min-height: 68px;
+  padding: 14px 0 14px 54px;
+}
+
+.detail-list__row .detail-list__icon {
+  position: absolute;
+  left: 0;
+  top: 14px;
 }
 
 .detail-list__row + .detail-list__row {
@@ -469,7 +478,6 @@
   color: var(--color-accent);
 }
 
-.detail-list__row > div,
 .contact-row > div {
   display: grid;
   gap: 2px;
@@ -516,14 +524,11 @@
   white-space: nowrap;
 }
 
-.cost-list__divider {
-  height: 1px;
-  margin: 4px 0;
-  background: var(--color-border);
-}
-
 .cost-list > .cost-list__total {
   align-items: baseline;
+  margin-top: 4px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
 }
 
 .cost-list__total dt {

@@ -67,16 +67,20 @@ export default function DashboardShell({
   return (
     <div className="dash">
       <header className="dash-topbar">
-        <Link to={PATHS.home} className="dash-brand" aria-label="Difabel Jabar Connect, ke beranda">
+        <Link to={PATHS.home} className="dash-brand">
           <img src={logo} alt="" width="40" height="40" />
-          <span aria-hidden="true">
-            <strong>Difabel Jabar Connect</strong>
-            <span>{subtitle}</span>
+          <span>
+            <strong>Difabel Jabar Connect</strong> <span>{subtitle}</span>
           </span>
+          <span className="visually-hidden">, ke beranda</span>
         </Link>
         <div className="dash-topbar__actions">
-          <NotificationButton {...notifications} />
-          <span className="dash-topbar__divider" aria-hidden="true" />
+          {notifications && (
+            <>
+              <NotificationButton {...notifications} />
+              <span className="dash-topbar__divider" aria-hidden="true" />
+            </>
+          )}
           <UserMenu
             className="dash-user"
             buttonContent={

@@ -76,7 +76,7 @@ function SuccessContent({ booking, provider, onClose }) {
         <Link
           to={buildBookingChatPath(booking.code)}
           className="btn btn--teal btn--md"
-          aria-label={`Chat dengan ${provider.name}`}
+          aria-label={`Chat Penyedia ${provider.name}`}
         >
           <ChatIcon />
           Chat Penyedia

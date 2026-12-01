@@ -97,13 +97,13 @@ const LOCKED_TEXT = {
 function DetailRow({ icon: Icon, label, children, note = false }) {
   return (
     <div className="detail-list__row">
-      <span className="detail-list__icon" aria-hidden="true">
-        <Icon />
-      </span>
-      <div>
-        <dt>{label}</dt>
-        <dd className={note ? 'detail-list__note' : undefined}>{children}</dd>
-      </div>
+      <dt>
+        <span className="detail-list__icon" aria-hidden="true">
+          <Icon />
+        </span>
+        {label}
+      </dt>
+      <dd className={note ? 'detail-list__note' : undefined}>{children}</dd>
     </div>
   );
 }
@@ -155,7 +155,7 @@ function ChatButton({ booking, provider }) {
       <Link
         to={buildBookingChatPath(booking.code)}
         className={`btn btn--block ${open ? 'btn--teal' : 'btn--outline'} chat-button`}
-        aria-label={`${open ? 'Chat dengan' : 'Lihat riwayat chat dengan'} ${provider.name}${unread ? `, ${unread} pesan belum dibaca` : ''}`}
+        aria-label={`${open ? 'Chat Penyedia' : 'Riwayat Chat dengan'} ${provider.name}${unread ? `, ${unread} pesan belum dibaca` : ''}`}
       >
         <ChatIcon />
         {open ? 'Chat Penyedia' : 'Riwayat Chat'}
@@ -455,7 +455,6 @@ export default function BookingDetailPage() {
                     {booking.quantity} {booking.unit}
                   </dd>
                 </div>
-                <div className="cost-list__divider" aria-hidden="true" />
                 <div className="cost-list__total">
                   <dt>Estimasi Total</dt>
                   <dd>{formatRupiah(bookingTotal(booking))}</dd>

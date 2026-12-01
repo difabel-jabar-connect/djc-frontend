@@ -86,13 +86,37 @@ const clusterIcon = (members) => {
 const describe = (provider) =>
   `${provider.name}, ${getCategory(provider.categorySlug)?.label ?? provider.category}, mulai ${formatRupiah(provider.priceFrom)}, ${provider.city}`;
 
+/** Enter/Spasi pada pin = klik (Leaflet hanya menangani klik mouse). */
+function activateWithKeyboard(marker, onActivate) {
+  marker.getElement()?.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    event.stopPropagation();
+    onActivate();
+  });
+}
+
 /** Kartu penyedia yang muncul di atas pin (gaya kartu peta Airbnb). */
-function MapCard({ provider, onClose, style, below }) {
+function MapCard({ provider, onClose, style, below, focusOnOpen }) {
   const category = getCategory(provider.categorySlug);
+  const cardRef = useRef(null);
+
+  // Dibuka lewat keyboard → fokus masuk ke kartu agar isinya terbaca dan bisa ditutup.
+  useEffect(() => {
+    if (focusOnOpen) cardRef.current?.focus({ preventScroll: true });
+  }, [focusOnOpen, provider.id]);
+
   return (
     // Hanya opacity yang dianimasikan: posisi kartu memakai transform dari CSS.
     <motion.div
       key={provider.id}
+      ref={cardRef}
+      tabIndex={-1}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        event.stopPropagation();
+        onClose();
+      }}
       className={`pm-card${below ? ' is-below' : ''}`}
       style={style}
       role="dialog"
@@ -178,6 +202,10 @@ export default function ProviderMap({
   const programmaticRef = useRef(false);
   const handlersRef = useRef({ onHover, onSelect });
   handlersRef.current = { onHover, onSelect };
+  // Penyedia yang kartunya dibuka lewat keyboard (fokus dipindah ke kartu, lalu kembali ke pin).
+  const [keyboardId, setKeyboardId] = useState(null);
+  const focusAfterZoomRef = useRef(null);
+  const [tilesFailed, setTilesFailed] = useState(false);
   const [moved, setMoved] = useState(false);
   const [autoSearch, setAutoSearch] = useState(false);
   const [, setTick] = useState(0);
@@ -212,7 +240,11 @@ export default function ProviderMap({
       attribution: TILE_ATTRIBUTION,
       // Tile server OSM menolak request tanpa Referer (index.html memasang no-referrer).
       referrerPolicy: 'strict-origin-when-cross-origin',
-    }).addTo(map);
+    })
+      // Tile gagal (offline/diblokir): pin tetap berfungsi, jadi cukup beri tahu pengguna.
+      .on('tileerror', () => setTilesFailed(true))
+      .on('tileload', () => setTilesFailed(false))
+      .addTo(map);
     map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
 
     L.polygon([WORLD_RING, JABAR_RING], {
@@ -340,22 +372,34 @@ export default function ProviderMap({
           const el = marker.getElement();
           el?.setAttribute('role', 'button');
           el?.setAttribute('aria-label', describe(provider));
+          activateWithKeyboard(marker, () => {
+            setKeyboardId(provider.id);
+            handlersRef.current.onSelect(provider.id);
+          });
         }
         return;
       }
       members.forEach((p) => markersRef.current.get(p.id).remove());
       const bounds = L.latLngBounds(members.map((p) => [p.lat, p.lng]));
+      const zoomToMembers = () => {
+        programmaticRef.current = true;
+        map.fitBounds(bounds, { padding: [90, 90], maxZoom: 15 });
+      };
       const cluster = L.marker(bounds.getCenter(), {
         icon: clusterIcon(members),
         keyboard: true,
       })
         .on('click', (event) => {
           L.DomEvent.stopPropagation(event);
-          programmaticRef.current = true;
-          map.fitBounds(bounds, { padding: [90, 90], maxZoom: 15 });
+          zoomToMembers();
         })
         .addTo(map);
       cluster.memberIds = members.map((p) => p.id);
+      activateWithKeyboard(cluster, () => {
+        // Kelompok hilang setelah peta diperbesar: fokus pindah ke anggota pertamanya.
+        focusAfterZoomRef.current = members[0].id;
+        zoomToMembers();
+      });
       const el = cluster.getElement();
       el?.setAttribute('role', 'button');
       el?.setAttribute(
@@ -365,6 +409,14 @@ export default function ProviderMap({
       clustersRef.current.push(cluster);
     });
     highlight();
+    const focusId = focusAfterZoomRef.current;
+    if (focusId) {
+      focusAfterZoomRef.current = null;
+      const target =
+        clustersRef.current.find((cluster) => cluster.memberIds.includes(focusId)) ??
+        markersRef.current.get(focusId);
+      target?.getElement()?.focus({ preventScroll: true });
+    }
   };
   const reclusterRef = useRef(recluster);
   reclusterRef.current = recluster;
@@ -388,6 +440,7 @@ export default function ProviderMap({
       })
         .on('click', (event) => {
           L.DomEvent.stopPropagation(event);
+          setKeyboardId(null);
           handlersRef.current.onSelect(provider.id);
         })
         .on('mouseover', () => handlersRef.current.onHover(provider.id))
@@ -534,8 +587,21 @@ export default function ProviderMap({
           provider={selected}
           style={cardStyle}
           below={cardBelow}
-          onClose={() => onSelect(null)}
+          focusOnOpen={keyboardId === selected.id}
+          onClose={() => {
+            if (keyboardId === selected.id) {
+              markersRef.current.get(selected.id)?.getElement()?.focus({ preventScroll: true });
+            }
+            setKeyboardId(null);
+            onSelect(null);
+          }}
         />
+      )}
+
+      {tilesFailed && (
+        <p className="pm__notice" role="status">
+          Gambar peta belum bisa dimuat. Pin penyedia tetap bisa dipakai.
+        </p>
       )}
 
       <p className="pm__count" aria-live="polite">

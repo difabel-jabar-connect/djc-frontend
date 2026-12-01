@@ -222,10 +222,9 @@ describe('Pesan Layanan', () => {
     expect(dialog).toHaveTextContent('Status: Menunggu');
     expect(within(dialog).getByText('Sel, 20 Okt 2026 · 09.00–11.00 WIB')).toBeInTheDocument();
     expect(within(dialog).getByText('QRIS · Lunas (simulasi)')).toBeInTheDocument();
-    expect(within(dialog).getByRole('link', { name: 'Chat dengan Rizki Maulana' })).toHaveAttribute(
-      'href',
-      '/bookings/DJC-TEST0001/chat',
-    );
+    expect(
+      within(dialog).getByRole('link', { name: 'Chat Penyedia Rizki Maulana' }),
+    ).toHaveAttribute('href', '/bookings/DJC-TEST0001/chat');
     expect(within(dialog).queryByText(/whatsapp/i)).not.toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('link', { name: /lihat detail pesanan/i }));

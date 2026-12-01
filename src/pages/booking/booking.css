@@ -529,14 +529,16 @@
   margin: 0;
 }
 
+/* Ikon di dalam <dt>, ditaruh di kolom kiri (struktur <dl> tetap hanya dt/dd). */
 .order-summary__details > div {
-  display: flex;
-  gap: 12px;
+  position: relative;
+  padding-left: 32px;
 }
 
 .order-summary__icon {
-  flex: none;
-  margin-top: 2px;
+  position: absolute;
+  left: 0;
+  top: 2px;
   color: var(--color-accent);
 }
 

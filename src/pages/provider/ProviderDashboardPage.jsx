@@ -384,6 +384,13 @@ export default function ProviderDashboardPage() {
     setOrders((list) => list.map((o) => (o.id === updated.id ? updated : o)));
   };
 
+  /** Tombol Terima/Mulai hilang setelah status berubah → fokus ke "Lihat" di baris yang sama. */
+  const focusOrderRow = (id) =>
+    requestAnimationFrame(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      document.querySelector(`[aria-controls="pesanan-${id}"]`)?.focus();
+    });
+
   const handleAccept = async (order) => {
     setBusyOrderId(order.id);
     try {
@@ -398,6 +405,7 @@ export default function ProviderDashboardPage() {
       announce(apiErrorMessage(err, 'Gagal menerima pesanan.'), 'error');
     } finally {
       setBusyOrderId('');
+      focusOrderRow(order.id);
     }
   };
 
@@ -415,6 +423,7 @@ export default function ProviderDashboardPage() {
       announce(apiErrorMessage(err, 'Gagal memulai pesanan.'), 'error');
     } finally {
       setBusyOrderId('');
+      focusOrderRow(order.id);
     }
   };
 
@@ -833,7 +842,7 @@ export default function ProviderDashboardPage() {
                                 className="dash-btn dash-btn--outline"
                                 aria-expanded={open}
                                 aria-controls={detailId}
-                                aria-label={`Lihat pesanan ${order.customer}`}
+                                aria-label={`Lihat pesanan ${order.customer}, ${order.code}`}
                                 onClick={() => setExpanded(open ? '' : order.id)}
                               >
                                 Lihat
@@ -843,7 +852,7 @@ export default function ProviderDashboardPage() {
                                   <button
                                     type="button"
                                     className="dash-btn dash-btn--primary"
-                                    aria-label={`Terima pesanan ${order.customer}`}
+                                    aria-label={`Terima pesanan ${order.customer}, ${order.code}`}
                                     disabled={busy}
                                     onClick={() => handleAccept(order)}
                                   >
@@ -852,7 +861,7 @@ export default function ProviderDashboardPage() {
                                   <button
                                     type="button"
                                     className="dash-btn dash-btn--danger"
-                                    aria-label={`Tolak pesanan ${order.customer}`}
+                                    aria-label={`Tolak pesanan ${order.customer}, ${order.code}`}
                                     disabled={busy}
                                     onClick={() => setReasonModal({ order, mode: 'reject' })}
                                   >
@@ -865,7 +874,7 @@ export default function ProviderDashboardPage() {
                                   <button
                                     type="button"
                                     className="dash-btn dash-btn--primary"
-                                    aria-label={`Mulai pesanan ${order.customer}`}
+                                    aria-label={`Mulai pesanan ${order.customer}, ${order.code}`}
                                     disabled={busy}
                                     onClick={() => handleStart(order)}
                                   >
@@ -874,7 +883,7 @@ export default function ProviderDashboardPage() {
                                   <button
                                     type="button"
                                     className="dash-btn dash-btn--danger"
-                                    aria-label={`Batalkan pesanan ${order.customer}`}
+                                    aria-label={`Batalkan pesanan ${order.customer}, ${order.code}`}
                                     disabled={busy}
                                     onClick={() => setReasonModal({ order, mode: 'cancel' })}
                                   >
@@ -886,7 +895,7 @@ export default function ProviderDashboardPage() {
                                 <button
                                   type="button"
                                   className="dash-btn dash-btn--primary"
-                                  aria-label={`Selesai pesanan ${order.customer}`}
+                                  aria-label={`Selesai pesanan ${order.customer}, ${order.code}`}
                                   disabled={busy}
                                   onClick={() => setCompleteModal(order)}
                                 >
@@ -982,11 +991,16 @@ export default function ProviderDashboardPage() {
                   className={`week-strip__day${isToday ? ' week-strip__day--today' : ''}`}
                   aria-pressed={selectedDay === iso}
                   aria-current={isToday ? 'date' : undefined}
-                  aria-label={`${WEEKDAY_LONG[day.getDay()]} ${day.getDate()} ${MONTH[day.getMonth()]}${notes ? `, ${notes}` : ''}`}
                   onClick={() => setSelectedDay(iso)}
                 >
-                  <span className="week-strip__name">{WEEKDAY[day.getDay()]}</span>
+                  {/* Nama aksesibel dari isi tombol, sehingga memuat teks yang terlihat (2.5.3). */}
+                  <span className="week-strip__name">{WEEKDAY[day.getDay()]}</span>{' '}
                   <span className="week-strip__date">{day.getDate()}</span>
+                  <span className="visually-hidden">
+                    {' '}
+                    {MONTH[day.getMonth()]}
+                    {notes && `, ${notes}`}
+                  </span>
                   <span
                     className={`week-strip__dot${busy ? ' week-strip__dot--on' : ''}`}
                     aria-hidden="true"

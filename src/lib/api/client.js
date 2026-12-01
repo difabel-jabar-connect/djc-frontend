@@ -73,3 +73,17 @@ export const api = {
   patch: (path, body, options) => apiRequest(path, { ...options, method: 'PATCH', body }),
   delete: (path, options) => apiRequest(path, { ...options, method: 'DELETE' }),
 };
+
+/**
+ * Error validasi backend per kolom: `{ [field]: pesan }` dari `details`, hanya untuk `fields`
+ * yang dikenal form. Objek kosong bila error tidak menyebut kolom.
+ */
+export function apiFieldErrors(error, fields) {
+  const result = {};
+  for (const item of Array.isArray(error?.details) ? error.details : []) {
+    if (item?.message && fields.includes(item.field) && !result[item.field]) {
+      result[item.field] = item.message;
+    }
+  }
+  return result;
+}

@@ -27,10 +27,12 @@ function ReviewRow({ label, onEdit, editLabel, children }) {
   return (
     <div className="review-row">
       <dt>{label}</dt>
-      <dd>{children}</dd>
-      <button type="button" className="text-action" aria-label={editLabel} onClick={onEdit}>
-        Ubah
-      </button>
+      <dd>
+        <div className="review-row__value">{children}</div>
+        <button type="button" className="text-action" aria-label={editLabel} onClick={onEdit}>
+          Ubah
+        </button>
+      </dd>
     </div>
   );
 }

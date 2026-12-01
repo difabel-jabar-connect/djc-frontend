@@ -133,11 +133,11 @@ export default function OrderSummary({
       <dl className="order-summary__details">
         {rows.map(({ label, icon: Icon, value, hint }) => (
           <div key={label} className={value ? undefined : 'order-summary__row--empty'}>
-            <Icon size={20} className="order-summary__icon" />
-            <div>
-              <dt>{label}</dt>
-              <dd>{value ?? <span className="order-summary__hint">{hint}</span>}</dd>
-            </div>
+            <dt>
+              <Icon size={20} className="order-summary__icon" />
+              {label}
+            </dt>
+            <dd>{value ?? <span className="order-summary__hint">{hint}</span>}</dd>
           </div>
         ))}
       </dl>

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { captureFocus, restoreFocus } from '@/lib/focus';
 import './Drawer.css';
 
 /**
@@ -14,13 +15,24 @@ export default function Drawer({ open, onClose, labelledBy, describedBy, childre
     const dialog = ref.current;
     if (!dialog) return;
     if (open && !dialog.open) {
-      returnFocusRef.current = document.activeElement;
+      returnFocusRef.current = captureFocus();
       dialog.showModal();
     } else if (!open && dialog.open) {
       dialog.close();
-      if (returnFocusRef.current?.isConnected) returnFocusRef.current.focus();
+      restoreFocus(returnFocusRef.current);
+      returnFocusRef.current = null;
     }
   }, [open]);
+
+  // Cek `dialog.isConnected` agar cleanup simulasi React StrictMode tidak menarik fokus keluar.
+  useEffect(() => {
+    const dialog = ref.current;
+    return () => {
+      if (dialog?.isConnected) return;
+      restoreFocus(returnFocusRef.current);
+      returnFocusRef.current = null;
+    };
+  }, []);
 
   return (
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { DEMO_ACCOUNTS } from '@/features/auth/session';
@@ -117,6 +117,29 @@ describe('Dashboard Admin', () => {
     await user.keyboard('{Escape}');
     expect(button).toHaveAttribute('aria-expanded', 'false');
     expect(button).toHaveFocus();
+  });
+
+  it('mode live API: error Tambah Mitra muncul di kolomnya dan fokus ke kolom pertama yang salah', async () => {
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+    const user = userEvent.setup();
+    renderAt('/admin/user', { user: LIVE_ADMIN });
+    await user.click(await screen.findByRole('button', { name: /tambah mitra penyedia/i }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Tambah Akun Mitra Penyedia' }));
+
+    await user.type(dialog.getByLabelText(/nama lengkap/i), 'Agus Salim');
+    await user.type(dialog.getByLabelText(/email/i), 'agus@djc.test');
+    const phone = dialog.getByLabelText(/nomor whatsapp/i);
+    await user.clear(phone);
+    await user.type(phone, '0812');
+    await user.click(dialog.getByRole('button', { name: 'Buat Akun Mitra' }));
+
+    expect(phone).toBeInvalid();
+    expect(phone).toHaveAccessibleDescription(/harus diawali \+62/i);
+    await waitFor(() => expect(phone).toHaveFocus());
+    expect(dialog.getByLabelText(/kata sandi awal/i)).toHaveAccessibleDescription(
+      'Kata sandi awal minimal 8 karakter.',
+    );
+    expect(dialog.getByLabelText(/nama lengkap/i)).toBeValid();
   });
 
   it('mode live API: Setujui terkunci dengan alasan jelas bila NIK atau titik lokasi belum lengkap', async () => {

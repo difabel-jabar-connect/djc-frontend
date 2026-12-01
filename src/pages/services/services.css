@@ -167,6 +167,7 @@
 /* Hasil */
 .results {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
 
@@ -192,13 +193,17 @@
 
 .results__sort {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+  max-width: 100%;
 }
 
 .results__sort-select {
-  flex: none;
+  flex: 0 1 164px;
   width: 164px;
+  min-width: 0;
+  max-width: 100%;
   font-weight: 600;
 }
 

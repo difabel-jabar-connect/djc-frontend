@@ -119,7 +119,6 @@ describe('toProfile', () => {
       priceFrom: 60000,
       workDays: [1, 3],
       hours: '08.00 – 17.00 WIB',
-      reviews: [],
     });
     expect(profile.portfolio).toHaveLength(1);
     expect(profile.packages).toEqual([

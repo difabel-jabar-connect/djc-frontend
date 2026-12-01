@@ -149,8 +149,10 @@
 
 .auth-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   width: 100%;
+  min-width: 0;
   max-width: 440px;
   margin: 0;
   padding: 40px;
@@ -1093,4 +1095,12 @@
 .auth-input input::-ms-reveal,
 .auth-input input::-ms-clear {
   display: none;
+}
+
+/* RS-01: pada 320px kartu tidak boleh melebar melewati layar. */
+@media (max-width: 360px) {
+  .auth-card,
+  .auth-card--wide {
+    padding: var(--space-4) var(--space-3);
+  }
 }
