@@ -62,7 +62,7 @@ function RemoteOnlyChat({ thread }) {
 export default function BookingChatPage() {
   const { code } = useParams();
   const { user } = useAuth();
-  const { bookings } = useCustomer();
+  const { bookings, bookingsStatus } = useCustomer();
   const booking = findBooking(bookings, code);
   const provider = booking ? bookingProvider(booking) : null;
   useChatStore();
@@ -71,7 +71,10 @@ export default function BookingChatPage() {
   const inboxThread = !booking ? getThread(code) : null;
   const remoteOnly = inboxThread?.bookingId ? inboxThread : null;
   const peerName = provider?.name ?? remoteOnly?.providerName;
-  useDocumentTitle(peerName ? `Chat dengan ${peerName}` : 'Chat tidak ditemukan');
+  const loading = !booking && !remoteOnly && bookingsStatus === 'loading';
+  useDocumentTitle(
+    peerName ? `Chat dengan ${peerName}` : loading ? 'Memuat chat' : 'Chat tidak ditemukan',
+  );
 
   // Pesanan tanpa riwayat chat (mis. data lama) → buka percakapan baru.
   // Pesanan dari backend (id UUID) → percakapan tersambung ke server chat.
@@ -82,7 +85,7 @@ export default function BookingChatPage() {
   const providerId = provider?.id;
   const providerName = provider?.name;
   useEffect(() => {
-    if (!bookingCode || !providerId) return;
+    if (!bookingCode) return;
     ensureThread({
       code: bookingCode,
       bookingId: isBackendId(bookingId) ? bookingId : undefined,
@@ -98,7 +101,19 @@ export default function BookingChatPage() {
     return <RemoteOnlyChat thread={remoteOnly} />;
   }
 
-  if (!booking || !provider) {
+  if (loading) {
+    return (
+      <div className="customer-page">
+        <div className="container customer-page__inner">
+          <div className="booking-empty" role="status">
+            <p>Memuat chat…</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!booking) {
     return (
       <div className="customer-page">
         <div className="container customer-page__inner">

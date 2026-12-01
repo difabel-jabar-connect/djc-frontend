@@ -302,6 +302,41 @@ describe('Dashboard Penyedia', () => {
     ]);
   });
 
+  it('mitra baru memilih titik lokasi di peta dan mengirim lat/lng ke PUT /provider/profile', async () => {
+    Object.assign(fakeApi.provider.profile, {
+      verification_status: 'pending',
+      address_detail: null,
+      lat: null,
+      lng: null,
+    });
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+    const user = userEvent.setup();
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+    await screen.findByText('Servis Kipas Angin');
+
+    const profileSection = within(screen.getByRole('region', { name: /profil penyedia/i }));
+    expect(profileSection.getByText(/titik lokasi peta belum ditentukan/i)).toBeVisible();
+    const pick = profileSection.getByRole('button', { name: 'Pilih Titik di Peta' });
+    expect(pick).toHaveAccessibleDescription(/privat.*dibulatkan ±1 km/i);
+
+    await user.click(pick);
+    const dialog = within(screen.getByRole('dialog', { name: 'Pilih Titik Lokasi' }));
+    const address = dialog.getByLabelText(/alamat lengkap/i);
+    await user.clear(address);
+    await user.type(address, 'Jl. Ahmad Yani No. 12, Bekasi Selatan');
+    await user.click(dialog.getByRole('button', { name: /simpan/i }));
+
+    expect(
+      await profileSection.findByRole('button', { name: 'Ubah Titik di Peta' }),
+    ).toBeInTheDocument();
+    const put = fakeApi.calls.find((c) => c.method === 'PUT' && c.path === '/provider/profile');
+    expect(put.body).toMatchObject({
+      address_detail: 'Jl. Ahmad Yani No. 12, Bekasi Selatan',
+      lat: expect.any(Number),
+      lng: expect.any(Number),
+    });
+  });
+
   it('memvalidasi dan mengirim NIK 16 digit ke PUT /provider/nik', async () => {
     fakeApi.provider.profile.verification_status = 'pending';
     vi.stubGlobal('fetch', vi.fn(fakeFetch));

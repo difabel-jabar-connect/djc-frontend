@@ -2,6 +2,7 @@ import RootLayout from '@/layouts/RootLayout';
 import StandaloneLayout from '@/layouts/StandaloneLayout';
 import HomePage from '@/pages/home/HomePage';
 import NotFoundPage from '@/pages/NotFoundPage';
+import RouteErrorPage from '@/pages/RouteErrorPage';
 import ServicesPage from '@/pages/services/ServicesPage';
 import MapPage from '@/pages/map/MapPage';
 import AboutPage from '@/pages/about/AboutPage';
@@ -49,6 +50,26 @@ import RequireAuth from './RequireAuth';
 import RequirePasswordChange from './RequirePasswordChange';
 import { PATHS } from './paths';
 
+const CHAT_ERROR_COPY = {
+  title: 'Chat belum bisa ditampilkan',
+  message: 'Terjadi kendala saat membuka chat ini. Pesan yang sudah terkirim tetap tersimpan.',
+};
+const CUSTOMER_CHAT_ERROR = (
+  <RouteErrorPage
+    {...CHAT_ERROR_COPY}
+    backTo={PATHS.customerBookings}
+    backLabel="Kembali ke Pesanan Saya"
+  />
+);
+const PROVIDER_CHAT_ERROR = (
+  <RouteErrorPage
+    {...CHAT_ERROR_COPY}
+    backTo={PATHS.providerDashboard}
+    backLabel="Kembali ke dasbor"
+    standalone
+  />
+);
+
 /**
  * Definisi rute (dipisah dari router agar mudah diuji dengan MemoryRouter).
  * Halaman pelanggan dilindungi <RequireAuth> (Pesan Layanan menjaga sendiri langkah 3–4). Proteksi dashboard penyedia/pengelola
@@ -58,6 +79,7 @@ export const routes = [
   // Halaman layar penuh (tanpa header & footer situs): auth & dashboard.
   {
     element: <StandaloneLayout />,
+    errorElement: <RouteErrorPage standalone />,
     children: [
       { path: PATHS.login, element: <LoginPage /> },
       { path: PATHS.register, element: <RegisterPage /> },
@@ -77,8 +99,16 @@ export const routes = [
             element: <RequirePasswordChange />,
             children: [
               { path: PATHS.providerDashboard, element: <ProviderDashboardPage /> },
-              { path: PATHS.providerChat, element: <ProviderChatPage /> },
-              { path: PATHS.providerChatThread, element: <ProviderChatPage /> },
+              {
+                path: PATHS.providerChat,
+                element: <ProviderChatPage />,
+                errorElement: PROVIDER_CHAT_ERROR,
+              },
+              {
+                path: PATHS.providerChatThread,
+                element: <ProviderChatPage />,
+                errorElement: PROVIDER_CHAT_ERROR,
+              },
             ],
           },
         ],
@@ -170,6 +200,7 @@ export const routes = [
   {
     path: PATHS.home,
     element: <RootLayout />,
+    errorElement: <RouteErrorPage standalone />,
     children: [
       { index: true, element: <HomePage /> },
       { path: PATHS.services, element: <ServicesPage /> },
@@ -186,7 +217,11 @@ export const routes = [
             children: [
               { path: PATHS.customerBookings, element: <CustomerBookingsPage /> },
               { path: PATHS.bookingDetail, element: <BookingDetailPage /> },
-              { path: PATHS.bookingChat, element: <BookingChatPage /> },
+              {
+                path: PATHS.bookingChat,
+                element: <BookingChatPage />,
+                errorElement: CUSTOMER_CHAT_ERROR,
+              },
               { path: PATHS.profile, element: <ProfilePage /> },
             ],
           },

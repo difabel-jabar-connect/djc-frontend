@@ -83,6 +83,8 @@ export default function ProviderProfileSchedulePanel({
   const [scheduleError, setScheduleError] = useState('');
   const [scheduleBusy, setScheduleBusy] = useState(false);
 
+  const hasPoint = Number.isFinite(form.lat) && Number.isFinite(form.lng);
+
   const setField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
 
   const togglePref = (pref) => {
@@ -120,7 +122,6 @@ export default function ProviderProfileSchedulePanel({
       return;
     }
 
-    const hasCoords = Number.isFinite(form.lat) && Number.isFinite(form.lng);
     setProfileError('');
     setProfileBusy(true);
     try {
@@ -130,7 +131,7 @@ export default function ProviderProfileSchedulePanel({
         city,
         district: form.district.trim() || null,
         ...(form.address_detail.trim() ? { address_detail: form.address_detail.trim() } : {}),
-        ...(hasCoords ? { lat: form.lat, lng: form.lng } : {}),
+        ...(hasPoint ? { lat: form.lat, lng: form.lng } : {}),
         service_radius_km: radius,
         disability_type: form.disability_type.trim() || null,
         bio: form.bio.trim() || null,
@@ -460,20 +461,25 @@ export default function ProviderProfileSchedulePanel({
             <div className="provider-location-picker__status">
               <MapPinIcon size={18} />
               <span>
-                {Number.isFinite(form.lat) && Number.isFinite(form.lng)
-                  ? `Titik peta terpasang (${form.lat.toFixed(4)}, ${form.lng.toFixed(4)}). Publik hanya melihat koordinat kasar ~1 km.`
-                  : 'Titik lokasi peta belum ditentukan (wajib dipilih agar admin dapat memverifikasi akun Anda).'}
+                <strong>
+                  {hasPoint
+                    ? `Titik peta terpasang (${form.lat.toFixed(4)}, ${form.lng.toFixed(4)}).`
+                    : 'Titik lokasi peta belum ditentukan (wajib dipilih agar admin dapat memverifikasi akun Anda).'}
+                </strong>{' '}
+                <span id={`${id}-location-hint`}>
+                  Alamat dan titik asli bersifat privat. Publik hanya melihat titik yang dibulatkan
+                  ±1 km.
+                </span>
               </span>
             </div>
             <button
               type="button"
               className="dash-btn dash-btn--outline"
+              aria-describedby={`${id}-location-hint`}
               disabled={profileBusy}
               onClick={() => setMapOpen(true)}
             >
-              {Number.isFinite(form.lat) && Number.isFinite(form.lng)
-                ? 'Ubah Titik di Peta'
-                : 'Pilih Titik di Peta'}
+              {hasPoint ? 'Ubah Titik di Peta' : 'Pilih Titik di Peta'}
             </button>
           </div>
 
@@ -662,7 +668,7 @@ export default function ProviderProfileSchedulePanel({
         open={mapOpen}
         locationOnly
         address={
-          Number.isFinite(form.lat) && Number.isFinite(form.lng)
+          hasPoint
             ? {
                 id: 'provider-location',
                 text: form.address_detail,

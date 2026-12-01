@@ -129,6 +129,17 @@ export const CHECKLIST_ITEMS = [
 /** Jumlah item kelengkapan yang terpenuhi. */
 export const completeness = (item) => Object.values(item.checklist).filter(Boolean).length;
 
+/**
+ * Syarat wajib verifikasi di backend (AD3) yang belum dipenuhi penyedia: alamat + titik peta
+ * dan NIK. Data demo lokal (`hasNik` tidak ada) tidak punya syarat ini.
+ */
+export function verificationBlockers(item) {
+  if (item?.hasNik === undefined) return [];
+  return [!item.hasNik && 'NIK', !item.checklist.location && 'alamat & titik lokasi peta'].filter(
+    Boolean,
+  );
+}
+
 const checklist = (...missing) =>
   Object.fromEntries(CHECKLIST_ITEMS.map(({ key }) => [key, !missing.includes(key)]));
 
