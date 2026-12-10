@@ -67,6 +67,7 @@ export default function ProviderProfileSchedulePanel({
   const [mapOpen, setMapOpen] = useState(false);
   const [profileError, setProfileError] = useState('');
   const [profileBusy, setProfileBusy] = useState(false);
+  const [profileSuccess, setProfileSuccess] = useState('');
 
   const [nik, setNik] = useState('');
   const [nikError, setNikError] = useState('');
@@ -82,12 +83,17 @@ export default function ProviderProfileSchedulePanel({
   const [days, setDays] = useState(() => buildDayRows(availability));
   const [scheduleError, setScheduleError] = useState('');
   const [scheduleBusy, setScheduleBusy] = useState(false);
+  const [scheduleSuccess, setScheduleSuccess] = useState('');
 
   const hasPoint = Number.isFinite(form.lat) && Number.isFinite(form.lng);
 
-  const setField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
+  const setField = (key, value) => {
+    setProfileSuccess('');
+    setForm((prev) => ({ ...prev, [key]: value }));
+  };
 
   const togglePref = (pref) => {
+    setProfileSuccess('');
     setForm((prev) => {
       const exists = prev.communication_prefs.includes(pref);
       return {
@@ -101,6 +107,8 @@ export default function ProviderProfileSchedulePanel({
 
   const handleProfileSubmit = async (event) => {
     event.preventDefault();
+    setPhotoNotice('');
+    setProfileSuccess('');
     const displayName = form.display_name.trim();
     const city = form.city.trim();
     const phone = form.phone.trim();
@@ -137,6 +145,7 @@ export default function ProviderProfileSchedulePanel({
         bio: form.bio.trim() || null,
         communication_prefs: form.communication_prefs,
       });
+      setProfileSuccess('Profil tersimpan.');
     } catch (err) {
       setProfileError(apiErrorMessage(err, 'Gagal menyimpan profil penyedia.'));
     } finally {
@@ -199,10 +208,12 @@ export default function ProviderProfileSchedulePanel({
   };
 
   const toggleDay = (dayNumber, enabled) => {
+    setScheduleSuccess('');
     setDays((prev) => prev.map((row) => (row.day === dayNumber ? { ...row, enabled } : row)));
   };
 
   const updateSlot = (dayNumber, slotIndex, patch) => {
+    setScheduleSuccess('');
     setDays((prev) =>
       prev.map((row) =>
         row.day === dayNumber
@@ -218,6 +229,7 @@ export default function ProviderProfileSchedulePanel({
   };
 
   const addSlot = (dayNumber) => {
+    setScheduleSuccess('');
     setDays((prev) =>
       prev.map((row) => {
         if (row.day !== dayNumber || row.slots.length >= MAX_SLOTS_PER_DAY) return row;
@@ -231,6 +243,7 @@ export default function ProviderProfileSchedulePanel({
   };
 
   const removeSlot = (dayNumber, slotIndex) => {
+    setScheduleSuccess('');
     setDays((prev) =>
       prev.map((row) => {
         if (row.day !== dayNumber || row.slots.length <= 1) return row;
@@ -241,6 +254,8 @@ export default function ProviderProfileSchedulePanel({
 
   const handleScheduleSubmit = async (event) => {
     event.preventDefault();
+    setPhotoNotice('');
+    setScheduleSuccess('');
     const payload = [];
     for (const row of days) {
       if (!row.enabled) continue;
@@ -270,6 +285,7 @@ export default function ProviderProfileSchedulePanel({
     setScheduleBusy(true);
     try {
       await onSaveAvailability(payload);
+      setScheduleSuccess('Jadwal tersimpan.');
     } catch (err) {
       setScheduleError(apiErrorMessage(err, 'Gagal menyimpan jadwal operasional.'));
     } finally {
@@ -435,10 +451,15 @@ export default function ProviderProfileSchedulePanel({
                 type="text"
                 maxLength={50}
                 placeholder="Mis. tunarungu / komunikasi via chat"
+                aria-describedby={`${id}-disability-hint`}
                 value={form.disability_type}
                 disabled={profileBusy}
                 onChange={(event) => setField('disability_type', event.target.value)}
               />
+              <p id={`${id}-disability-hint`} className="field-hint">
+                Tampil di profil publik dan chat, mis. cara berkomunikasi yang nyaman.{' '}
+                {form.disability_type.length}/50 karakter.
+              </p>
             </div>
           </div>
 
@@ -518,6 +539,11 @@ export default function ProviderProfileSchedulePanel({
           {profileError && (
             <p className="form-field__error" role="alert">
               {profileError}
+            </p>
+          )}
+          {profileSuccess && (
+            <p className="dash-success" role="status">
+              {profileSuccess}
             </p>
           )}
 
@@ -656,6 +682,11 @@ export default function ProviderProfileSchedulePanel({
               {scheduleError}
             </p>
           )}
+          {scheduleSuccess && (
+            <p className="dash-success" role="status">
+              {scheduleSuccess}
+            </p>
+          )}
 
           <div>
             <button type="submit" className="dash-btn dash-btn--primary" disabled={scheduleBusy}>
@@ -679,11 +710,14 @@ export default function ProviderProfileSchedulePanel({
         }
         onClose={() => setMapOpen(false)}
         onSave={async ({ text, area, lat, lng }) => {
+          setPhotoNotice('');
+          setProfileSuccess('');
           const districtPatch =
             !form.district.trim() && area ? { district: area.slice(0, 50) } : {};
           const patch = { address_detail: text, lat, lng, ...districtPatch };
           await onSaveProfile(patch);
           setForm((prev) => ({ ...prev, ...patch }));
+          setProfileSuccess('Profil tersimpan.');
           setMapOpen(false);
         }}
       />

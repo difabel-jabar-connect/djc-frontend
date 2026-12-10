@@ -346,6 +346,29 @@ describe('Monitoring Pesanan live (AD10)', () => {
     await user.click(screen.getByRole('button', { name: 'Coba Lagi' }));
     expect(await screen.findByText('DJC-0001')).toBeInTheDocument();
   });
+
+  it('pesanan expired beralasan Pembayaran gagal. berbadge Pembayaran gagal di tabel dan drawer', async () => {
+    const user = userEvent.setup();
+    const failedRow = booking(9, {
+      status: 'expired',
+      status_reason: 'Pembayaran gagal.',
+    });
+    fakeApi.admin.bookings = [failedRow];
+    fakeApi.bookings = [{ ...failedRow, history: [] }];
+
+    renderAt('/admin/pesanan', { user: LIVE_ADMIN });
+    const codeBtn = await screen.findByRole('button', { name: 'Detail pesanan DJC-0009' });
+    const tr = codeBtn.closest('tr');
+    expect(within(tr).getByText('Pembayaran gagal')).toBeInTheDocument();
+    expect(within(tr).queryByText('Pembayaran kedaluwarsa')).not.toBeInTheDocument();
+
+    await user.click(codeBtn);
+    const drawer = within(screen.getByRole('dialog', { name: 'DJC-0009' }));
+    expect(drawer.getByRole('heading', { name: 'DJC-0009' }).parentElement).toHaveTextContent(
+      'Pembayaran gagal',
+    );
+    expect(drawer.getByText('Pembayaran gagal.')).toBeInTheDocument();
+  });
 });
 
 describe('Audit Log live (AD11)', () => {

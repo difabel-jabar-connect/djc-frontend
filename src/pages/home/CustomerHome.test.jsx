@@ -1,14 +1,34 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { vi } from 'vitest';
 import { DEMO_ACCOUNTS } from '@/features/auth/session';
+import { fakeApi } from '@/test/fakeApi';
 import { renderAt } from '@/test/renderWithRouter';
 
 const customer = { user: DEMO_ACCOUNTS.customer };
 
-beforeEach(() => {
-  // Beranda umum memanggil /health (ApiStatus); beranda pelanggan tidak.
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}')));
+const makeService = ({ id, name, city, district, lat, lng, rating = 4.8 }) => ({
+  id: `svc-${id}`,
+  title: 'Servis Rumah Tangga',
+  description: 'Layanan rapi dan tepat waktu.',
+  pricing_type: 'hourly',
+  price_amount: 50000,
+  min_hours: 1,
+  duration_estimate_min: null,
+  service_mode: 'at_customer',
+  created_at: '2026-10-01T00:00:00.000Z',
+  category: { id: 'cat-kebersihan', name: 'Layanan Kebersihan', slug: 'kebersihan' },
+  provider: {
+    id,
+    display_name: name,
+    photo_url: null,
+    photo_alt: null,
+    city,
+    district,
+    public_lat: lat,
+    public_lng: lng,
+    rating_avg: rating,
+    rating_count: 18,
+  },
 });
 
 describe('Beranda setelah pelanggan masuk', () => {
@@ -146,24 +166,89 @@ describe('Beranda setelah pelanggan masuk', () => {
     expect(screen.getByRole('button', { name: /bogor, jawa barat · ubah lokasi/i })).toBeVisible();
   });
 
-  it('penyedia terdekat menampilkan jarak & kecamatan, dan bisa disimpan ke favorit', async () => {
+  it('penyedia terdekat diambil dari API sesuai jarak dari alamat utama & bisa disimpan ke favorit', async () => {
+    fakeApi.services = [
+      makeService({
+        id: 'prov-far',
+        name: 'Yanto Putra',
+        city: 'Kota Bandung',
+        district: 'Buahbatu',
+        lat: -6.95,
+        lng: 107.65,
+      }),
+      makeService({
+        id: 'prov-mid',
+        name: 'Mila Sari',
+        city: 'Kota Bandung',
+        district: 'Coblong',
+        lat: -6.8915,
+        lng: 107.6107,
+      }),
+      makeService({
+        id: 'prov-near',
+        name: 'Hendra Wijaya',
+        city: 'Kota Bandung',
+        district: 'Cibeunying Kaler',
+        lat: -6.883,
+        lng: 107.634,
+      }),
+      makeService({
+        id: 'prov-third',
+        name: 'Taufik Rahman',
+        city: 'Kota Bandung',
+        district: 'Sukajadi',
+        lat: -6.887,
+        lng: 107.596,
+      }),
+      makeService({
+        id: 'prov-nocoord',
+        name: 'Tanpa Koordinat',
+        city: 'Kota Bandung',
+        district: 'Cicendo',
+        lat: null,
+        lng: null,
+      }),
+    ];
+
     const user = userEvent.setup();
     renderAt('/', customer);
     const nearby = within(screen.getByRole('region', { name: 'Penyedia Terdekat dari Anda' }));
 
+    expect(await nearby.findByRole('heading', { level: 3, name: 'Hendra Wijaya' })).toBeVisible();
+    expect(
+      nearby.getByText('Dihitung dari alamat Rumah Anda (Cibeunying Kaler).'),
+    ).toBeInTheDocument();
     expect(nearby.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
-      'Rizki Maulana',
-      'Agus Setiawan',
-      'Rina Agustina',
+      'Hendra Wijaya',
+      'Mila Sari',
+      'Taufik Rahman',
     ]);
-    expect(nearby.getByText('1,2 km dari Anda')).toBeInTheDocument();
+    expect(nearby.queryByText('Rizki Maulana')).not.toBeInTheDocument();
+    expect(nearby.queryByText('Yanto Putra')).not.toBeInTheDocument();
+    expect(nearby.queryByText('Tanpa Koordinat')).not.toBeInTheDocument();
+    expect(nearby.getByText('1 km dari Anda')).toBeInTheDocument();
     expect(nearby.getByText('Sukajadi, Bandung')).toBeInTheDocument();
 
-    const heart = nearby.getByRole('button', { name: 'Simpan Rina Agustina ke favorit' });
+    const heart = nearby.getByRole('button', { name: 'Simpan Taufik Rahman ke favorit' });
     expect(heart).toHaveAttribute('aria-pressed', 'false');
     await user.click(heart);
     expect(heart).toHaveAttribute('aria-pressed', 'true');
-    expect(JSON.parse(localStorage.getItem('djc.favorites'))).toEqual(['rina-agustina']);
+    expect(JSON.parse(localStorage.getItem('djc.favorites'))).toEqual(['prov-third']);
+  });
+
+  it('penyedia terdekat menampilkan ajakan Atur alamat bila belum ada alamat ber-koordinat', async () => {
+    fakeApi.account.addresses = [];
+    renderAt('/', {
+      user: { ...DEMO_ACCOUNTS.customer, addresses: [] },
+    });
+    const nearby = within(screen.getByRole('region', { name: 'Penyedia Terdekat dari Anda' }));
+
+    expect(
+      await nearby.findByText(
+        'Tambahkan alamat dengan titik peta di Profil Saya untuk melihat penyedia terdekat.',
+      ),
+    ).toBeVisible();
+    expect(nearby.getByRole('link', { name: 'Atur alamat' })).toHaveAttribute('href', '/profil');
   });
 
   it('aktivitas: pesan lagi & ulasan cepat membuka form ulasan dengan bintang terpilih', async () => {

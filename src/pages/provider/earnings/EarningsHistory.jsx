@@ -21,7 +21,20 @@ const STATUS_OPTIONS = [
   { value: 'available', label: 'Siap dicairkan' },
 ];
 
-function BookingEarningDialog({ bookingId, onClose }) {
+const IMMEDIATE_TX_TYPES = new Set(['payout', 'payout_reversal', 'refund_clawback']);
+
+function formatTxStatus(tx, { includeAvailableAt = true } = {}) {
+  if (IMMEDIATE_TX_TYPES.has(tx?.type)) return 'Berlaku';
+  if (tx?.status === 'held') {
+    return includeAvailableAt && tx.available_at
+      ? `Tertahan · Bisa dicairkan ${formatWib(tx.available_at)}`
+      : 'Tertahan';
+  }
+  if (tx?.status === 'available') return 'Siap dicairkan';
+  return '—';
+}
+
+function BookingEarningDialog({ bookingId, txType, onClose }) {
   const id = useId();
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -128,7 +141,12 @@ function BookingEarningDialog({ bookingId, onClose }) {
             )}
             <div>
               <dt>Status</dt>
-              <dd>{detail.status === 'held' ? 'Tertahan' : 'Siap dicairkan'}</dd>
+              <dd>
+                {formatTxStatus(
+                  { type: txType ?? detail.type, status: detail.status },
+                  { includeAvailableAt: false },
+                )}
+              </dd>
             </div>
             {detail.available_at && (
               <div>
@@ -158,7 +176,7 @@ export default function EarningsHistory({ type, status, onFilterChange }) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [retryCount, setRetryCount] = useState(0);
-  const [selectedBookingId, setSelectedBookingId] = useState(null);
+  const [selectedTx, setSelectedTx] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -210,16 +228,6 @@ export default function EarningsHistory({ type, status, onFilterChange }) {
       setLoadingMore(false);
     }
   }, [loadingMore, meta.limit, meta.page, meta.total_pages, status, type]);
-
-  const formatTxStatus = (tx) => {
-    if (tx.status === 'held') {
-      return tx.available_at
-        ? `Tertahan · Bisa dicairkan ${formatWib(tx.available_at)}`
-        : 'Tertahan';
-    }
-    if (tx.status === 'available') return 'Siap dicairkan';
-    return '—';
-  };
 
   return (
     <div className="earnings-panel">
@@ -323,7 +331,9 @@ export default function EarningsHistory({ type, status, onFilterChange }) {
                           <button
                             type="button"
                             className="dash-btn dash-btn--outline"
-                            onClick={() => setSelectedBookingId(tx.booking_id)}
+                            onClick={() =>
+                              setSelectedTx({ bookingId: tx.booking_id, type: tx.type })
+                            }
                           >
                             Rincian
                           </button>
@@ -354,10 +364,11 @@ export default function EarningsHistory({ type, status, onFilterChange }) {
         </>
       )}
 
-      {selectedBookingId && (
+      {selectedTx && (
         <BookingEarningDialog
-          bookingId={selectedBookingId}
-          onClose={() => setSelectedBookingId(null)}
+          bookingId={selectedTx.bookingId}
+          txType={selectedTx.type}
+          onClose={() => setSelectedTx(null)}
         />
       )}
     </div>

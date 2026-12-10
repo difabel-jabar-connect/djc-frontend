@@ -12,7 +12,7 @@ const STEPS = [
   },
   {
     title: 'Pesan Layanan',
-    description: 'Pilih paket dan jadwal, lalu kirim pesanan ke penyedia.',
+    description: 'Pilih layanan, jadwal, dan alamat, lalu bayar lewat platform.',
     card: { left: 312, top: 312, arrow: 'top' },
     marker: { left: 388, top: 256 },
   },

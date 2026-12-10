@@ -79,8 +79,9 @@ export default function EarningsSummary({
     !dismissedIds.includes(failedPayout.id) &&
     !isFailedSeen(failedPayout.id);
 
-  const isNegative = summary.reason === 'NEGATIVE_BALANCE';
-  const negativeAmount = Math.abs(Number(summary.reason_detail?.amount ?? summary.available ?? 0));
+  const availableAmount = Number(summary.available ?? 0);
+  const isNegative = availableAmount < 0;
+  const negativeAmount = Math.abs(availableAmount);
   const withdrawReason =
     summary.reason === 'BANK_ACCOUNT_COOLDOWN' && summary.reason_detail?.usable_from
       ? `Rekening baru bisa dipakai mulai ${formatWib(summary.reason_detail.usable_from)}.`
@@ -126,7 +127,10 @@ export default function EarningsSummary({
 
       {isNegative && (
         <div className="earnings-banner earnings-banner--warning" role="status">
-          <p>Ada potongan {formatMoney(negativeAmount)} dari pendapatan berikutnya.</p>
+          <p>
+            Saldo Siap dicairkan minus {formatMoney(negativeAmount)} karena ada refund pesanan.
+            Kekurangan ini otomatis dipotong dari pendapatan berikutnya.
+          </p>
           <div className="earnings-banner__actions">
             <Link
               to={`${PATHS.providerEarnings}?tab=riwayat&type=refund_clawback`}
@@ -148,10 +152,15 @@ export default function EarningsSummary({
         <article className="earnings-card earnings-card--highlight">
           <h2 className="earnings-card__label">Siap dicairkan</h2>
           <p
-            className={`earnings-card__value${Number(summary.available) < 0 ? ' earnings-card__value--negative' : ''}`}
+            className={`earnings-card__value${isNegative ? ' earnings-card__value--negative' : ''}`}
           >
             {formatMoney(summary.available)}
           </p>
+          {isNegative && (
+            <p className="earnings-card__hint">
+              Minus karena refund; tertutup dari pendapatan berikutnya.
+            </p>
+          )}
           {summary.can_withdraw ? (
             <div className="earnings-card__action">
               <button type="button" className="btn btn--primary btn--sm" onClick={onOpenPayout}>

@@ -231,6 +231,13 @@
   font-weight: 600;
 }
 
+.dash-success {
+  margin: 0;
+  color: var(--color-success);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
 .provider-reviews-summary {
   display: flex;
   flex-wrap: wrap;

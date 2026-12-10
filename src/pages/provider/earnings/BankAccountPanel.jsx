@@ -1,11 +1,19 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { formatWib } from '@/features/booking/payment';
 import { BANKS, submitBankAccount, verifyBankOtp } from '@/features/earnings/earningsApi';
 import { formatWibTime } from '@/features/earnings/earningsFormat';
 import { apiErrorMessage, apiFieldErrors } from '@/lib/api/client';
 
 /** Tab Rekening: tampilan rekening aktif, form tambah/ganti rekening, dan verifikasi OTP 6 digit. */
-export default function BankAccountPanel({ bankData, loading, error, onRetry, onUpdated }) {
+export default function BankAccountPanel({
+  bankData,
+  loading,
+  error,
+  startAdding = false,
+  onStartAddingHandled,
+  onRetry,
+  onUpdated,
+}) {
   const id = useId();
   const [formOpen, setFormOpen] = useState(false);
   const [bankCode, setBankCode] = useState(BANKS[0].code);
@@ -26,6 +34,23 @@ export default function BankAccountPanel({ bankData, loading, error, onRetry, on
 
   // Simpan salinan data kiriman terakhir hanya di memori (tidak pernah ditampilkan) untuk "Kirim kode baru".
   const lastSubmissionRef = useRef(null);
+  const bankSelectRef = useRef(null);
+  const shouldFocusBankRef = useRef(false);
+
+  useEffect(() => {
+    if (!startAdding || loading || error || bankData == null) return;
+    shouldFocusBankRef.current = true;
+    setFieldErrors({});
+    setFormError('');
+    setFormOpen(true);
+    onStartAddingHandled?.();
+  }, [startAdding, loading, error, bankData, onStartAddingHandled]);
+
+  useEffect(() => {
+    if (!formOpen || !shouldFocusBankRef.current) return;
+    shouldFocusBankRef.current = false;
+    bankSelectRef.current?.focus();
+  }, [formOpen, startAdding]);
 
   if (loading && !bankData) {
     return (
@@ -208,7 +233,9 @@ export default function BankAccountPanel({ bankData, loading, error, onRetry, on
           type="button"
           className="btn btn--outline btn--sm"
           onClick={() => {
-            setFormOpen((prev) => !prev);
+            const next = !formOpen;
+            if (next) shouldFocusBankRef.current = true;
+            setFormOpen(next);
             setFieldErrors({});
             setFormError('');
           }}
@@ -234,6 +261,7 @@ export default function BankAccountPanel({ bankData, loading, error, onRetry, on
           <div className="earnings-field">
             <label htmlFor={`${id}-bank`}>Bank</label>
             <select
+              ref={bankSelectRef}
               id={`${id}-bank`}
               className="earnings-select"
               value={bankCode}

@@ -10,6 +10,7 @@ import {
   findBooking,
   formatBookingLong,
   formatStamp,
+  isPaymentFailed,
 } from '@/features/booking/customerBookings';
 import { formatWib } from '@/features/booking/payment';
 import { bookingProvider } from '@/features/booking/bookingProvider';
@@ -53,6 +54,12 @@ import './customer.css';
 
 const comesToCustomer = (booking) => booking.mode.startsWith('Penyedia datang');
 
+function isAutoConfirmed(booking) {
+  if (booking?.status !== 'selesai') return false;
+  const last = booking.history?.at(-1);
+  return last?.status === 'selesai' && last?.by === 'Sistem';
+}
+
 /** Judul & penjelasan banner status (desain Detail Pesanan per status). */
 function bannerCopy(booking, provider) {
   const last = booking.history.at(-1);
@@ -86,14 +93,24 @@ function bannerCopy(booking, provider) {
         title: 'Layanan sedang dikerjakan',
         text: `${provider.name} sedang mengerjakan pesananmu.`,
       };
-    case 'selesai':
+    case 'selesai': {
+      const reviewTail = booking.reviewed
+        ? 'Terima kasih sudah memberi ulasan.'
+        : 'Bagikan pengalaman Anda lewat ulasan.';
       return {
         title: 'Layanan selesai',
-        text: booking.reviewed
-          ? `Selesai pada ${formatStamp(last?.at)}. Terima kasih sudah memberi ulasan.`
-          : `Selesai pada ${formatStamp(last?.at)}. Bagikan pengalaman Anda lewat ulasan.`,
+        text: isAutoConfirmed(booking)
+          ? `Dikonfirmasi otomatis oleh sistem pada ${formatStamp(last?.at)} karena batas konfirmasi 24 jam terlewat. ${reviewTail}`
+          : `Selesai pada ${formatStamp(last?.at)}. ${reviewTail}`,
       };
+    }
     case 'kedaluwarsa':
+      if (isPaymentFailed(booking.status, booking.expiredReason)) {
+        return {
+          title: 'Pembayaran gagal',
+          text: 'Pembayaran tidak berhasil. Jadwal sudah dilepas; kamu bisa memesan ulang.',
+        };
+      }
       return {
         title: 'Pembayaran kedaluwarsa',
         text: `${booking.expiredReason ?? 'Pembayaran tidak diterima sampai batas waktu.'} Kamu bisa memesan ulang jadwal lain.`,
@@ -148,7 +165,9 @@ function StatusTimeline({ history }) {
       {items.map((entry, index) => {
         const latest = index === 0;
         const meta = BOOKING_STATUS[entry.status];
-        const label = meta?.label ?? entry.status;
+        const label = isPaymentFailed(entry.status, entry.reason)
+          ? 'Pembayaran gagal'
+          : (meta?.label ?? entry.status);
         const tone = meta?.tone ?? 'neutral';
         return (
           <li
@@ -169,6 +188,7 @@ function StatusTimeline({ history }) {
                 {latest && <span className="timeline__latest">· Terbaru</span>}
               </div>
               <time dateTime={entry.at}>{formatStamp(entry.at)}</time>
+              {entry.reason && <p className="timeline__reason">{entry.reason}</p>}
             </div>
           </li>
         );

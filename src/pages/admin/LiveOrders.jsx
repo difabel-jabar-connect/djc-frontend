@@ -17,7 +17,7 @@ import { fromApiAdminBooking, fromApiAdminHistory } from '@/features/admin/admin
 import { listAdminBookings, refundBooking } from '@/features/admin/adminApi';
 import { formatDate, formatDateTime, formatSchedule } from '@/features/admin/adminFormat';
 import { getBookingDetail } from '@/features/booking/bookingApi';
-import { BOOKING_STATUS } from '@/features/booking/customerBookings';
+import { BOOKING_STATUS, isPaymentFailed } from '@/features/booking/customerBookings';
 import { formatWib } from '@/features/booking/payment';
 import { apiErrorMessage, apiFieldErrors } from '@/lib/api/client';
 import { formatRupiah } from '@/lib/format';
@@ -48,6 +48,11 @@ const API_STATUS = {
   dibatalkan: 'cancelled',
   dikembalikan: 'refunded',
 };
+
+const orderStatusLabel = (statusKey, reason) =>
+  isPaymentFailed(statusKey, reason)
+    ? 'Pembayaran gagal'
+    : (BOOKING_STATUS[statusKey]?.label ?? statusKey);
 
 function paymentStatusLabel(order) {
   if (order.status === 'dikembalikan' || order.refundedAt) {
@@ -272,7 +277,7 @@ function LiveOrderDrawer({ order, historyTick, onClose, onRequestRefund }) {
                   {order.code}
                 </h2>
                 <Badge tone={status.tone} large>
-                  {status.label}
+                  {orderStatusLabel(order.status, order.statusReason)}
                 </Badge>
               </div>
               <div className="ad-drawer-id__meta">
@@ -341,7 +346,7 @@ function LiveOrderDrawer({ order, historyTick, onClose, onRequestRefund }) {
                       <span className="ad-timeline__dot" aria-hidden="true" />
                       <div className="ad-timeline__body">
                         <span className="ad-timeline__title">
-                          <strong>{BOOKING_STATUS[event.status].label}</strong>
+                          <strong>{orderStatusLabel(event.status, event.reason)}</strong>
                           <span className="ad-actor-chip">
                             <span className="visually-hidden">Oleh </span>
                             {event.by}
@@ -603,7 +608,9 @@ export default function LiveOrders() {
                         </td>
                         <td className="ad-nowrap">{formatSchedule(order.start)}</td>
                         <td>
-                          <Badge tone={meta.tone}>{meta.label}</Badge>
+                          <Badge tone={meta.tone}>
+                            {orderStatusLabel(order.status, order.statusReason)}
+                          </Badge>
                         </td>
                         <td className="ad-muted-cell ad-nowrap">{formatDate(order.createdAt)}</td>
                       </tr>

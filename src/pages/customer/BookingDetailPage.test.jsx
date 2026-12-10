@@ -144,6 +144,10 @@ describe('Halaman Detail Pesanan', () => {
     await user.click(trigger);
     const dialog = screen.getByRole('dialog', { name: 'Batalkan pesanan?' });
     expect(dialog).toHaveAccessibleDescription(/Pesanan dibatalkan tanpa biaya\./);
+    expect(dialog).toHaveAccessibleDescription(
+      /Penyedia belum menerima pesanan ini karena belum dibayar\./,
+    );
+    expect(dialog).not.toHaveAccessibleDescription(/penyedia diberi tahu/i);
     await user.click(within(dialog).getByRole('button', { name: 'Kembali' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
@@ -505,5 +509,95 @@ describe('Halaman Detail Pesanan', () => {
       ),
     ).toBe(true);
     expect(screen.queryByRole('button', { name: /beri ulasan/i })).not.toBeInTheDocument();
+  });
+
+  it('selesai otomatis oleh sistem menampilkan keterangan otomatis di banner dan alasan di riwayat', async () => {
+    fakeApi.bookings = [
+      apiBooking({
+        id: '22222222-2222-4222-8222-222222222206',
+        code: 'DJC-0006',
+        status: 'completed',
+        can_review: true,
+        allowed_actions: ['review'],
+        completed_at: '2026-11-29T05:00:00.000Z',
+        history: [
+          {
+            from_status: null,
+            to_status: 'pending_payment',
+            changed_by_role: 'customer',
+            reason: null,
+            created_at: '2026-11-25T03:00:00.000Z',
+          },
+          {
+            from_status: 'pending_payment',
+            to_status: 'paid',
+            changed_by_role: 'system',
+            reason: null,
+            created_at: '2026-11-25T03:10:00.000Z',
+          },
+          {
+            from_status: 'paid',
+            to_status: 'in_progress',
+            changed_by_role: 'provider',
+            reason: null,
+            created_at: '2026-11-28T03:00:00.000Z',
+          },
+          {
+            from_status: 'in_progress',
+            to_status: 'completed',
+            changed_by_role: null,
+            reason: 'Dikonfirmasi otomatis setelah batas konfirmasi.',
+            created_at: '2026-11-29T05:00:00.000Z',
+          },
+        ],
+      }),
+    ];
+
+    renderAt('/bookings/DJC-0006', backendCustomer);
+    expect(await screen.findByLabelText('Status pesanan')).toHaveTextContent(
+      /dikonfirmasi otomatis oleh sistem pada .* wib karena batas konfirmasi 24 jam terlewat\./i,
+    );
+    const history = within(screen.getByRole('region', { name: 'Riwayat Status' }));
+    expect(
+      history.getByText('Dikonfirmasi otomatis setelah batas konfirmasi.'),
+    ).toBeInTheDocument();
+  });
+
+  it('kedaluwarsa karena pembayaran gagal berlabel dan berjudul Pembayaran gagal', async () => {
+    fakeApi.bookings = [
+      apiBooking({
+        id: '22222222-2222-4222-8222-222222222207',
+        code: 'DJC-0007',
+        status: 'expired',
+        provider: { ...apiBooking().provider, phone: null, address_detail: null },
+        payment: { due_at: PAST_DUE, paid_at: null, refunded_at: null, pay_url: null },
+        status_reason: 'Pembayaran gagal.',
+        allowed_actions: [],
+        history: [
+          {
+            from_status: null,
+            to_status: 'pending_payment',
+            changed_by_role: 'customer',
+            reason: null,
+            created_at: '2026-11-25T03:00:00.000Z',
+          },
+          {
+            from_status: 'pending_payment',
+            to_status: 'expired',
+            changed_by_role: 'system',
+            reason: 'Pembayaran gagal.',
+            created_at: '2026-11-25T03:05:00.000Z',
+          },
+        ],
+      }),
+    ];
+
+    renderAt('/bookings/DJC-0007', backendCustomer);
+    const banner = await screen.findByLabelText('Status pesanan');
+    expect(banner).toHaveTextContent('Pembayaran gagal');
+    expect(banner).toHaveTextContent(
+      'Pembayaran tidak berhasil. Jadwal sudah dilepas; kamu bisa memesan ulang.',
+    );
+    expect(screen.queryByText('Pembayaran kedaluwarsa')).not.toBeInTheDocument();
   });
 });

@@ -87,23 +87,26 @@ function searchServices(params) {
   const page = Number(params.get('page') ?? 1);
   const limit = Number(params.get('limit') ?? 12);
 
-  const matches = SERVICES.filter((service) => {
-    const haystack = [
-      service.title,
-      service.description,
-      service.provider.display_name,
-      service.category.name,
-    ].map(lower);
-    return (
-      words.every((word) => haystack.some((field) => field.includes(word))) &&
-      (!category || service.category.slug === category) &&
-      (!city || service.provider.city === city) &&
-      (minPrice === null || service.price_amount >= minPrice) &&
-      (maxPrice === null || service.price_amount <= maxPrice) &&
-      (minRating === null || service.provider.rating_avg >= minRating) &&
-      (day === null || service.workDays.includes(day))
-    );
-  }).sort(sort);
+  const source = fakeApi.services ?? SERVICES;
+  const matches = source
+    .filter((service) => {
+      const haystack = [
+        service.title,
+        service.description,
+        service.provider.display_name,
+        service.category.name,
+      ].map(lower);
+      return (
+        words.every((word) => haystack.some((field) => field.includes(word))) &&
+        (!category || service.category.slug === category) &&
+        (!city || service.provider.city === city) &&
+        (minPrice === null || service.price_amount >= minPrice) &&
+        (maxPrice === null || service.price_amount <= maxPrice) &&
+        (minRating === null || service.provider.rating_avg >= minRating) &&
+        (day === null || service.workDays?.includes(day))
+      );
+    })
+    .sort(sort);
 
   const items = matches.slice((page - 1) * limit, page * limit).map(withoutWorkDays);
   return {
@@ -949,6 +952,8 @@ export const fakeApi = {
   sessionUser: null,
   /** Respons kustom untuk POST /bookings (mis. error validasi), atau null. */
   bookingResponse: null,
+  /** Daftar layanan kustom untuk GET /services, atau null untuk memakai bawaan. */
+  services: null,
   /** Daftar booking mentah (format backend) untuk GET/PUT /bookings & POST /reviews. */
   bookings: [],
   /** Respons error kustom untuk cancel/confirm/review/pay, atau null. */
@@ -975,6 +980,7 @@ export const fakeApi = {
     this.offline = false;
     this.sessionUser = null;
     this.bookingResponse = null;
+    this.services = null;
     this.bookings = [];
     this.cancelError = null;
     this.confirmError = null;

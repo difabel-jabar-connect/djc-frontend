@@ -11,7 +11,8 @@ import {
   statusLabel,
 } from '@/features/booking/customerBookings';
 import { isPayable } from '@/features/booking/bookingAdapters';
-import { SAMPLE_NEARBY_KM, getSampleProvider } from '@/features/providers/sampleProviders';
+import { distanceKm, useAddressBook } from '@/features/booking/addressBook';
+import { usePublicProviders } from '@/features/search/useProviderSearch';
 import { bookingProvider } from '@/features/booking/bookingProvider';
 import { getCategory } from '@/features/search/catalog';
 import {
@@ -173,10 +174,31 @@ function ActiveBookingBody({ booking }) {
   );
 }
 
-function NearbySection({ favorites, onToggleFavorite }) {
-  const nearby = Object.entries(SAMPLE_NEARBY_KM)
-    .sort(([, a], [, b]) => a - b)
-    .map(([id, km]) => ({ provider: getSampleProvider(id), km }));
+const hasCoords = (point) =>
+  point?.lat != null &&
+  point?.lng != null &&
+  point.lat !== '' &&
+  point.lng !== '' &&
+  Number.isFinite(Number(point.lat)) &&
+  Number.isFinite(Number(point.lng));
+
+function NearbySection({ user, favorites, onToggleFavorite }) {
+  const { status: providerStatus, providers } = usePublicProviders();
+  const { status: addressStatus, addresses } = useAddressBook(user);
+  const isLoading = addressStatus === 'loading' || providerStatus === 'loading';
+  const origin = addresses.find(hasCoords) ?? null;
+  const nearby = origin
+    ? providers
+        .filter(hasCoords)
+        .map((provider) => ({ provider, km: distanceKm(origin, provider) }))
+        .filter((item) => item.km != null)
+        .sort((a, b) => a.km - b.km)
+        .slice(0, 3)
+    : [];
+  const description =
+    !isLoading && origin
+      ? `Dihitung dari alamat ${origin.label} Anda${origin.area ? ` (${origin.area})` : ''}.`
+      : undefined;
 
   return (
     <section className="home-section home-section--tinted" aria-labelledby="nearby-title">
@@ -185,7 +207,7 @@ function NearbySection({ favorites, onToggleFavorite }) {
           <SectionHeader
             id="nearby-title"
             title="Penyedia Terdekat dari Anda"
-            description="Berdasarkan lokasi Anda saat ini."
+            description={description}
           />
           <Link to={PATHS.map} className="link-arrow link-arrow--offset">
             <MapIcon size={20} />
@@ -193,19 +215,42 @@ function NearbySection({ favorites, onToggleFavorite }) {
             <ArrowRightIcon size={18} />
           </Link>
         </div>
-        <ul className="featured__list">
-          {nearby.map(({ provider, km }) => (
-            <li key={provider.id}>
-              <ProviderCard
-                provider={provider}
-                distanceKm={km}
-                showDistrict
-                favorite={favorites.includes(provider.id)}
-                onToggleFavorite={onToggleFavorite}
-              />
-            </li>
-          ))}
-        </ul>
+        {isLoading ? (
+          <p className="nearby-status" role="status">
+            Memuat penyedia terdekat…
+          </p>
+        ) : !origin ? (
+          <div className="nearby-empty">
+            <p>
+              Tambahkan alamat dengan titik peta di Profil Saya untuk melihat penyedia terdekat.
+            </p>
+            <Link to={PATHS.profile} className="btn btn--outline">
+              Atur alamat
+            </Link>
+          </div>
+        ) : providerStatus === 'error' ? (
+          <p className="nearby-status" role="status">
+            Penyedia terdekat belum bisa dimuat. Muat ulang halaman untuk mencoba lagi.
+          </p>
+        ) : nearby.length === 0 ? (
+          <p className="nearby-status" role="status">
+            Belum ada penyedia dengan lokasi di peta.
+          </p>
+        ) : (
+          <ul className="featured__list">
+            {nearby.map(({ provider, km }) => (
+              <li key={provider.id}>
+                <ProviderCard
+                  provider={provider}
+                  distanceKm={km}
+                  showDistrict
+                  favorite={favorites.includes(provider.id)}
+                  onToggleFavorite={onToggleFavorite}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </section>
   );
@@ -356,7 +401,7 @@ export default function CustomerHome() {
       <ServiceMapSection />
       <RouteMapSection />
       <FeaturedProvidersSection favorites={favorites} onToggleFavorite={toggleFavorite} />
-      <NearbySection favorites={favorites} onToggleFavorite={toggleFavorite} />
+      <NearbySection user={user} favorites={favorites} onToggleFavorite={toggleFavorite} />
       <ActivitySection bookings={bookings} />
       <AccessibilitySection />
 

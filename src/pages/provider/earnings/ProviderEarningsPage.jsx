@@ -36,6 +36,7 @@ export default function ProviderEarningsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get('tab');
   const activeTab = VALID_TABS.has(rawTab) ? rawTab : 'ringkasan';
+  const startAddingBank = activeTab === 'rekening' && searchParams.get('tambah') === '1';
   const historyType = searchParams.get('type') ?? '';
   const historyStatus = searchParams.get('status') ?? '';
 
@@ -119,6 +120,22 @@ export default function ProviderEarningsPage() {
     },
     [setSearchParams],
   );
+
+  const handleGoToBank = useCallback(() => {
+    setSearchParams({ tab: 'rekening', tambah: '1' });
+  }, [setSearchParams]);
+
+  const handleStartAddingHandled = useCallback(() => {
+    setSearchParams(
+      (prev) => {
+        if (!prev.has('tambah')) return prev;
+        const next = new URLSearchParams(prev);
+        next.delete('tambah');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [setSearchParams]);
 
   const handleHistoryFilterChange = useCallback(
     ({ type, status }) => {
@@ -234,7 +251,7 @@ export default function ProviderEarningsPage() {
                   hasTransactions={false}
                   onRetry={() => setSummaryTick((n) => n + 1)}
                   onOpenPayout={() => setPayoutOpen(true)}
-                  onGoToBank={() => selectTab('rekening')}
+                  onGoToBank={handleGoToBank}
                 />
               )}
 
@@ -253,6 +270,8 @@ export default function ProviderEarningsPage() {
                   bankData={bankData}
                   loading={bankLoading}
                   error={bankError}
+                  startAdding={startAddingBank}
+                  onStartAddingHandled={handleStartAddingHandled}
                   onRetry={() => setBankTick((n) => n + 1)}
                   onUpdated={handleBankUpdated}
                 />

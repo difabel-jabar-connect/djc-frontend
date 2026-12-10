@@ -235,4 +235,38 @@ describe('Halaman Pesanan Saya', () => {
     ]);
     expect(fakeApi.calls.some((c) => c.method === 'GET' && c.path === '/bookings')).toBe(true);
   });
+
+  it('pesanan expired dengan alasan Pembayaran gagal. berlabel Pembayaran gagal di daftar', async () => {
+    fakeApi.bookings = [
+      {
+        id: '22222222-2222-4222-8222-222222222210',
+        code: 'DJC-0010',
+        status: 'expired',
+        status_reason: 'Pembayaran gagal.',
+        service: { id: '33333333-3333-4333-8333-333333333301', title: 'Permak celana' },
+        provider: {
+          id: '44444444-4444-4444-8444-444444444401',
+          display_name: 'Siti Rahmawati',
+          city: 'Kota Bandung',
+        },
+        scheduled_date: '2026-12-10',
+        start_time: '10:00',
+        service_mode: 'at_provider',
+        pricing_type_snapshot: 'fixed',
+        unit_price_snapshot: 35000,
+        quantity: 1,
+        estimated_total: 35000,
+        price: { total: 35000 },
+        allowed_actions: [],
+        can_review: false,
+        created_at: '2026-12-09T03:00:00.000Z',
+      },
+    ];
+
+    renderAt('/bookings', backendCustomer);
+    expect(await screen.findByText('DJC-0010')).toBeInTheDocument();
+    expect(cardLinks().map((link) => link.textContent)).toEqual([
+      'Permak celana, DJC-0010, status Pembayaran gagal',
+    ]);
+  });
 });

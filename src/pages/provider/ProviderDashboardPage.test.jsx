@@ -514,7 +514,7 @@ describe('Dashboard Penyedia', () => {
     expect(scheduleSection.getByLabelText('Jam mulai Senin sesi 2')).toHaveValue('13:00');
 
     await user.click(scheduleSection.getByRole('button', { name: 'Simpan Jadwal' }));
-    expect(await screen.findByText(/jadwal operasional mingguan berhasil disimpan/i)).toBeVisible();
+    expect(await scheduleSection.findByText('Jadwal tersimpan.')).toBeVisible();
 
     const putAvail = fakeApi.calls.find(
       (c) => c.method === 'PUT' && c.path === '/provider/availability',
@@ -650,6 +650,41 @@ describe('Dashboard Penyedia', () => {
     expect(await portfolioSection.findByText('Servis Kipas')).toBeVisible();
     await user.click(portfolioSection.getByRole('button', { name: 'Hapus karya Servis Kipas' }));
     await waitFor(() => expect(portfolioSection.queryByText('Servis Kipas')).toBeNull());
+  });
+
+  it('catatan aksesibilitas menampilkan penghitung 0/50 dan Simpan Profil menampilkan Profil tersimpan. serta menghapus pesan foto lama', async () => {
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+    const user = userEvent.setup();
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+    await screen.findByText('Servis Kipas Angin');
+
+    const profileSection = within(screen.getByRole('region', { name: /profil penyedia/i }));
+    const a11yInput = profileSection.getByLabelText('Catatan aksesibilitas (opsional)');
+    expect(a11yInput).toHaveAccessibleDescription(
+      'Tampil di profil publik dan chat, mis. cara berkomunikasi yang nyaman. 0/50 karakter.',
+    );
+    await user.type(a11yInput, 'Tunarungu');
+    expect(a11yInput).toHaveAccessibleDescription(
+      'Tampil di profil publik dan chat, mis. cara berkomunikasi yang nyaman. 9/50 karakter.',
+    );
+
+    // Unggah foto dulu agar pesan foto tampil, lalu Simpan Profil harus menggantinya.
+    const photoScope = within(document.getElementById('foto-profil'));
+    await user.upload(
+      photoScope.getByLabelText(/foto\/avatar profil/i),
+      new File(['png'], 'foto.png', { type: 'image/png' }),
+    );
+    await user.type(photoScope.getByLabelText(/teks alternatif foto/i), 'Foto Deni');
+    await user.click(photoScope.getByRole('button', { name: /simpan foto/i }));
+    expect(await profileSection.findByText('Foto profil berhasil diperbarui.')).toBeVisible();
+
+    await user.click(profileSection.getByRole('button', { name: 'Simpan Profil' }));
+    expect(await profileSection.findByText('Profil tersimpan.')).toBeVisible();
+    expect(profileSection.queryByText('Foto profil berhasil diperbarui.')).not.toBeInTheDocument();
+
+    // Mengubah kolom profil menghapus pesan sukses sebelumnya.
+    await user.type(a11yInput, ' via chat');
+    expect(profileSection.queryByText('Profil tersimpan.')).not.toBeInTheDocument();
   });
 
   it('dialog batalkan: error terhubung ke kolom, dan Escape mengembalikan fokus ke tombol pembuka', async () => {

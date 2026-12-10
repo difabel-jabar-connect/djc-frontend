@@ -84,8 +84,10 @@ export function CancelBookingDialog({ open, booking, provider, onClose, onConfir
               <strong>
                 {booking.code} · {booking.service}
               </strong>{' '}
-              bersama {provider.name} akan dibatalkan dan penyedia diberi tahu. Tindakan ini tidak
-              bisa diurungkan.
+              bersama {provider.name}{' '}
+              {booking.status === 'menunggu_bayar'
+                ? 'akan dibatalkan dan jadwalnya dilepas. Penyedia belum menerima pesanan ini karena belum dibayar. Tindakan ini tidak bisa diurungkan.'
+                : 'akan dibatalkan dan penyedia diberi tahu. Tindakan ini tidak bisa diurungkan.'}
               {refundInfo ? ` ${refundInfo}` : ''}
             </p>
           </div>

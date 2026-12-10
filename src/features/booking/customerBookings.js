@@ -24,10 +24,19 @@ Object.defineProperties(BOOKING_STATUS, {
   ditolak: { value: BOOKING_STATUS.dibatalkan, enumerable: false },
 });
 
-/** Label status yang mempertimbangkan kondisi penyedia sudah selesai (menunggu konfirmasi pelanggan). */
+export const PAYMENT_FAILED_REASON = 'Pembayaran gagal.';
+
+/** Apakah pesanan kedaluwarsa karena pembayaran gagal (bukan lewat batas waktu). */
+export const isPaymentFailed = (statusKey, reason) =>
+  statusKey === 'kedaluwarsa' && reason === PAYMENT_FAILED_REASON;
+
+/** Label status yang mempertimbangkan kondisi penyedia sudah selesai atau pembayaran gagal. */
 export function statusLabel(booking) {
   if (booking?.status === 'berjalan' && booking?.providerDoneAt) {
     return 'Menunggu konfirmasimu';
+  }
+  if (isPaymentFailed(booking?.status, booking?.expiredReason)) {
+    return 'Pembayaran gagal';
   }
   return BOOKING_STATUS[booking?.status]?.label ?? booking?.status;
 }

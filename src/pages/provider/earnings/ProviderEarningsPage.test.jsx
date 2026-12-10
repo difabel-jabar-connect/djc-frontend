@@ -43,7 +43,7 @@ describe('Halaman Pendapatan Penyedia', () => {
     expect(fakeApi.calls.some((c) => c.path === '/provider/payouts')).toBe(false);
   });
 
-  it('tanpa rekening menampilkan tombol Tambah rekening yang berpindah ke tab Rekening', async () => {
+  it('tanpa rekening: klik Tambah rekening di Ringkasan membuka tab Rekening, form, dan fokus ke select Bank', async () => {
     fakeApi.earnings.bank.active = null;
     Object.assign(fakeApi.earnings.summary, {
       can_withdraw: false,
@@ -52,7 +52,7 @@ describe('Halaman Pendapatan Penyedia', () => {
     });
 
     const user = userEvent.setup();
-    renderAt('/dashboard/provider/pendapatan', { user: LIVE_PROVIDER });
+    const { router } = renderAt('/dashboard/provider/pendapatan', { user: LIVE_PROVIDER });
 
     const addBankBtn = await screen.findByRole('button', { name: 'Tambah rekening' });
     expect(screen.queryByRole('button', { name: 'Cairkan' })).not.toBeInTheDocument();
@@ -60,6 +60,10 @@ describe('Halaman Pendapatan Penyedia', () => {
     await user.click(addBankBtn);
     expect(screen.getByRole('tab', { name: 'Rekening' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('Belum ada rekening pencairan.')).toBeVisible();
+    const bankSelect = await screen.findByLabelText('Bank');
+    expect(bankSelect).toBeVisible();
+    expect(bankSelect).toHaveFocus();
+    expect(router.state.location.search).toBe('?tab=rekening');
   });
 
   it('BANK_ACCOUNT_COOLDOWN menyusun kalimat menunggu memakai formatWib', async () => {
@@ -106,14 +110,48 @@ describe('Halaman Pendapatan Penyedia', () => {
     renderAt('/dashboard/provider/pendapatan', { user: LIVE_PROVIDER });
 
     expect(
-      await screen.findByText('Ada potongan Rp45.000 dari pendapatan berikutnya.'),
+      await screen.findByText(
+        'Saldo Siap dicairkan minus Rp45.000 karena ada refund pesanan. Kekurangan ini otomatis dipotong dari pendapatan berikutnya.',
+      ),
     ).toBeVisible();
     expect(screen.getByText('\u2212Rp45.000')).toBeVisible();
+    expect(
+      screen.getByText('Minus karena refund; tertutup dari pendapatan berikutnya.'),
+    ).toBeVisible();
 
     await user.click(screen.getByRole('link', { name: 'Lihat rinciannya' }));
     expect(screen.getByRole('tab', { name: 'Riwayat' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByLabelText('Jenis')).toHaveValue('refund_clawback');
-    expect(await screen.findByText('Refund pesanan DJC-20261209-0002')).toBeVisible();
+    const row = (await screen.findByText('Refund pesanan DJC-20261209-0002')).closest('tr');
+    expect(within(row).getByText('Berlaku')).toBeVisible();
+    expect(within(row).queryByText('Siap dicairkan')).not.toBeInTheDocument();
+
+    await user.click(within(row).getByRole('button', { name: 'Rincian' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Rincian transaksi pesanan' }));
+    expect(await dialog.findByText('Berlaku')).toBeVisible();
+  });
+
+  it('saldo minus tanpa rekening (reason NO_BANK_ACCOUNT) tetap menampilkan penjelasan saldo minus', async () => {
+    fakeApi.earnings.bank.active = null;
+    Object.assign(fakeApi.earnings.summary, {
+      available: -27000,
+      can_withdraw: false,
+      reason: 'NO_BANK_ACCOUNT',
+      reason_message: 'Tambahkan rekening terlebih dahulu.',
+    });
+
+    renderAt('/dashboard/provider/pendapatan', { user: LIVE_PROVIDER });
+
+    expect(
+      await screen.findByText(
+        'Saldo Siap dicairkan minus Rp27.000 karena ada refund pesanan. Kekurangan ini otomatis dipotong dari pendapatan berikutnya.',
+      ),
+    ).toBeVisible();
+    expect(screen.getByText('\u2212Rp27.000')).toBeVisible();
+    expect(
+      screen.getByText('Minus karena refund; tertutup dari pendapatan berikutnya.'),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Tambah rekening' })).toBeVisible();
   });
 
   it('banner pencairan gagal bisa ditutup dan tidak muncul lagi pada kunjungan berikutnya', async () => {

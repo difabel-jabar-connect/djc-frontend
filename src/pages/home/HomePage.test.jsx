@@ -74,6 +74,10 @@ describe('Beranda', () => {
     await renderHome();
     const steps = within(screen.getByRole('list', { name: 'Langkah menggunakan layanan' }));
     const pesan = steps.getByRole('button', { name: /langkah 2 pesan layanan/i });
+    expect(pesan).toHaveTextContent(
+      'Pilih layanan, jadwal, dan alamat, lalu bayar lewat platform.',
+    );
+    expect(pesan).not.toHaveTextContent(/kirim pesanan ke penyedia/i);
     expect(pesan).toHaveAttribute('aria-controls', 'rute-peta');
     expect(screen.getByRole('img', { name: /ilustrasi rute/i })).toBeInTheDocument();
 

@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react';
+import { fakeApi } from '@/test/fakeApi';
 import { renderAt } from '@/test/renderWithRouter';
 
 describe('Halaman Tentang', () => {
@@ -48,19 +49,30 @@ describe('Halaman Tentang', () => {
     ).toBeInTheDocument();
   });
 
-  it('tautan ke Cari Layanan, profil penyedia di peta, dan kontak', () => {
+  it('tautan ke Cari Layanan, profil penyedia nyata di peta (bukan Deni Setiawan), dan kontak', async () => {
     renderAt('/tentang');
     const cta = screen.getAllByRole('link', { name: 'Cari Layanan' });
     expect(cta.every((link) => link.getAttribute('href') === '/services')).toBe(true);
-    expect(screen.getByRole('link', { name: 'Lihat detail Deni Setiawan' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Lihat detail Lina Kurnia' })).toHaveAttribute(
       'href',
-      '/provider/deni-setiawan',
+      '/provider/lina-kurnia',
     );
+    expect(screen.queryByText(/deni setiawan/i)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /hubungi kami/i })).toHaveAttribute('href', '#kontak');
     expect(document.getElementById('kontak')).toHaveTextContent('UPTD PPSGHD Jawa Barat');
     expect(document.getElementById('kontak')).toHaveTextContent(
       'Cara Menjadi Mitra Penyedia Layanan',
     );
+  });
+
+  it('tidak menampilkan popup penyedia contoh bila daftar penyedia kosong', async () => {
+    fakeApi.services = [];
+    renderAt('/tentang');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'Tentang Difabel Jabar Connect',
+    );
+    expect(screen.queryByRole('link', { name: /lihat detail/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/deni setiawan/i)).not.toBeInTheDocument();
   });
 
   it('peta 3D hero menampilkan titik lokasi yang sama dengan Beranda', () => {

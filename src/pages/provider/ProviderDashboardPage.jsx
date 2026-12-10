@@ -540,6 +540,7 @@ export default function ProviderDashboardPage() {
   };
 
   const handleSaveProfile = async (payload) => {
+    setFeedback(null);
     if (live) {
       const updated = await updateOwnProviderProfile(payload);
       setApiProfile(updated);
@@ -549,7 +550,6 @@ export default function ProviderDashboardPage() {
     } else {
       setApiProfile((prev) => ({ ...(prev ?? activeProfile.raw), ...payload }));
     }
-    announce('Profil penyedia berhasil disimpan.');
   };
 
   const handleResubmitVerification = async () => {
@@ -624,13 +624,13 @@ export default function ProviderDashboardPage() {
   };
 
   const handleSaveAvailability = async (slots) => {
+    setFeedback(null);
     if (live) {
       const saved = await replaceOwnAvailability(slots);
       setAvailability(saved);
     } else {
       setAvailability(slots);
     }
-    announce('Jadwal operasional mingguan berhasil disimpan.');
   };
 
   const shiftWeek = (delta) => {
