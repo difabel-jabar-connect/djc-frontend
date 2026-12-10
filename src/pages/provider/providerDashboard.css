@@ -987,3 +987,27 @@
   color: var(--color-danger);
   font-size: var(--font-size-sm);
 }
+
+.provider-reject {
+  display: grid;
+  flex: 1 1 260px;
+  gap: 4px;
+}
+
+.provider-reject p {
+  margin: 0;
+  font-weight: 500;
+}
+
+.provider-reject a {
+  color: inherit;
+  font-weight: 700;
+}
+
+.provider-reject__note {
+  white-space: pre-line;
+}
+
+.provider-reject__error {
+  font-weight: 700;
+}

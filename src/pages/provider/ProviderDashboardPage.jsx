@@ -32,12 +32,14 @@ import {
   listOwnServices,
   listProviderBookings,
   replaceOwnAvailability,
+  resubmitVerification,
   setAllServicesActive,
   updateOwnNik,
   updateOwnProviderPhoto,
   updateOwnProviderProfile,
   updateOwnService,
 } from '@/features/dashboard/providerApi';
+import RejectedVerificationBanner from './RejectedVerificationBanner';
 import {
   PROVIDER_ORDER_STATUS,
   computeProviderMetrics,
@@ -550,6 +552,12 @@ export default function ProviderDashboardPage() {
     announce('Profil penyedia berhasil disimpan.');
   };
 
+  const handleResubmitVerification = async () => {
+    const updated = await resubmitVerification();
+    setApiProfile(updated);
+    announce('Verifikasi ulang diajukan. Profil Anda kembali menunggu tinjauan admin.');
+  };
+
   const handleSaveNik = async (nik) => {
     if (live) {
       const saved = await updateOwnNik(nik);
@@ -704,12 +712,10 @@ export default function ProviderDashboardPage() {
       )}
 
       {live && apiProfile?.verification_status === 'rejected' && (
-        <div className="provider-feedback provider-feedback--error" role="alert">
-          <span>
-            Verifikasi profil penyedia Anda belum disetujui. Perbarui data profil Anda di bagian
-            Pengaturan atau hubungi admin UPTD PPSGHD.
-          </span>
-        </div>
+        <RejectedVerificationBanner
+          note={apiProfile.rejection_note}
+          onResubmit={handleResubmitVerification}
+        />
       )}
 
       {loadState === 'error' && (

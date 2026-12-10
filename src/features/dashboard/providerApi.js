@@ -92,3 +92,9 @@ export async function setAllServicesActive(isActive) {
     items: Array.isArray(res?.data?.items) ? res.data.items : [],
   };
 }
+
+/** Ajukan verifikasi ulang setelah profil ditolak (`POST /provider/verification/resubmit`). */
+export async function resubmitVerification() {
+  const res = await api.post('/provider/verification/resubmit');
+  return res?.data ?? null;
+}
