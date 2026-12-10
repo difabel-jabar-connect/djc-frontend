@@ -909,9 +909,41 @@ export async function fakeFetch(input, init = {}) {
     const id = decodeURIComponent(bookingFinish[1]);
     const row = fakeApi.bookings.find((b) => b.id === id);
     if (!row) return notFound('Pesanan tidak ditemukan.');
+    if (row.status !== 'in_progress' || row.provider_done_at) {
+      return json(
+        {
+          error: {
+            code: 'INVALID_TRANSITION',
+            message: 'Pesanan tidak dapat ditandai selesai saat ini.',
+          },
+        },
+        409,
+      );
+    }
     row.provider_done_at = new Date().toISOString();
     row.confirm_due_at = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
-    row.allowed_actions = ['confirm'];
+    row.allowed_actions = [];
+    return json({ data: { ...row } });
+  }
+
+  const bookingStart = /^\/bookings\/([^/]+)\/start$/.exec(path);
+  if ((method === 'POST' || method === 'PUT') && bookingStart) {
+    const id = decodeURIComponent(bookingStart[1]);
+    const row = fakeApi.bookings.find((b) => b.id === id);
+    if (!row) return notFound('Pesanan tidak ditemukan.');
+    if (row.status !== 'paid') {
+      return json(
+        {
+          error: {
+            code: 'INVALID_TRANSITION',
+            message: 'Hanya pesanan yang sudah dibayar yang dapat dimulai.',
+          },
+        },
+        409,
+      );
+    }
+    row.status = 'in_progress';
+    row.allowed_actions = ['finish', 'cancel'];
     return json({ data: { ...row } });
   }
 
@@ -1013,11 +1045,27 @@ export async function fakeFetch(input, init = {}) {
     const id = decodeURIComponent(bookingCancel[1]);
     const row = fakeApi.bookings.find((b) => b.id === id);
     if (!row) return notFound('Pesanan tidak ditemukan.');
+    if (row.status === 'in_progress' && row.provider_done_at) {
+      return json(
+        {
+          error: {
+            code: 'INVALID_TRANSITION',
+            message: 'Pesanan yang sudah ditandai selesai tidak dapat dibatalkan.',
+          },
+        },
+        409,
+      );
+    }
     const prevStatus = row.status;
-    const nextStatus = prevStatus === 'paid' ? 'refunded' : 'cancelled';
+    const nextStatus =
+      prevStatus === 'paid' || prevStatus === 'in_progress' ? 'refunded' : 'cancelled';
+    const actor =
+      fakeApi.sessionUser?.role === 'provider' || prevStatus === 'in_progress'
+        ? 'provider'
+        : 'customer';
     const now = '2026-11-25T07:30:00.000Z';
     row.status = nextStatus;
-    row.cancelled_by = 'customer';
+    row.cancelled_by = actor;
     row.status_reason = body?.reason ?? null;
     row.allowed_actions = [];
     if (nextStatus === 'refunded') {
@@ -1034,7 +1082,7 @@ export async function fakeFetch(input, init = {}) {
       {
         from_status: prevStatus,
         to_status: nextStatus,
-        changed_by_role: 'customer',
+        changed_by_role: actor,
         reason: body?.reason ?? null,
         created_at: now,
       },

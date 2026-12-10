@@ -13,6 +13,7 @@ import { isBackendId, useChatInbox } from '@/features/chat/chatSync';
 import { useChatStore } from '@/features/chat/useChat';
 import { useAuth } from '@/context/useAuth';
 import { getOwnProviderProfile, listProviderBookings } from '@/features/dashboard/providerApi';
+import { fromSampleProviderOrder } from '@/features/dashboard/providerDashboardAdapters';
 import { PROVIDER_ID, sampleOrders } from '@/features/dashboard/providerDashboardData';
 import { getProviderProfile } from '@/features/providers/providerProfiles';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
@@ -39,8 +40,10 @@ function shortTime(iso) {
   return date.toDateString() === new Date().toDateString() ? TIME.format(date) : DAY.format(date);
 }
 
+const OPEN_CHAT_STATUSES = ['paid', 'in_progress'];
+
 const QUICK_REPLIES = [
-  'Baik, pesanan saya terima.',
+  'Baik, pesanan sudah saya catat.',
   'Saya sedang menuju lokasi.',
   'Mohon kirim foto barangnya.',
   'Pekerjaan sudah selesai, terima kasih!',
@@ -69,7 +72,7 @@ export default function ProviderChatPage() {
       if (ignore) return;
       setLiveMeta({
         providerId: ownProfile?.id ?? null,
-        newCount: bookings.filter((b) => b.status === 'requested').length,
+        newCount: bookings.filter((b) => b.status === 'paid').length,
       });
     });
     return () => {
@@ -86,7 +89,9 @@ export default function ProviderChatPage() {
   const chatUnread = threads.reduce((sum, thread) => sum + unreadCount(thread, 'provider'), 0);
   const newCount = live
     ? liveMeta.newCount
-    : sampleOrders().filter((o) => o.status === 'baru').length;
+    : sampleOrders()
+        .map(fromSampleProviderOrder)
+        .filter((o) => o.status === 'paid').length;
 
   return (
     <DashboardShell
@@ -179,7 +184,12 @@ export default function ProviderChatPage() {
                   color: colorOf(active.customerName ?? 'Pelanggan'),
                   subtitle: `Pesanan ${active.code} · ${active.service}`,
                 }}
-                closed={active.bookingId ? active.canSend === false : false}
+                closed={
+                  active.bookingId
+                    ? active.canSend === false ||
+                      (active.status != null && !OPEN_CHAT_STATUSES.includes(active.status))
+                    : false
+                }
                 quickReplies={QUICK_REPLIES}
               />
             </>

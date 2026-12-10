@@ -91,7 +91,8 @@ export async function getBookingDetail(id, { signal } = {}) {
 /**
  * Membatalkan pesanan.
  * Customer dapat membatalkan saat `pending_payment` atau `paid`.
- * Provider dapat membatalkan saat `paid` dengan alasan wajib (min. 10 karakter).
+ * Provider dapat membatalkan saat `paid` atau `in_progress` (belum ditandai selesai)
+ * dengan alasan wajib (min. 10 karakter).
  *
  * @param {string} id - UUID booking
  * @param {string} [reason] - Alasan pembatalan
@@ -130,29 +131,5 @@ export async function startBooking(id) {
  */
 export async function finishBooking(id) {
   const res = await api.post(`/bookings/${encodeURIComponent(id)}/finish`, {});
-  return res?.data;
-}
-
-/**
- * @deprecated Endpoint sudah dihapus backend; dihapus bersama dasbor penyedia (FE-PAY-2).
- */
-export async function acceptBooking(id) {
-  const res = await api.put(`/bookings/${id}/accept`);
-  return res?.data;
-}
-
-/**
- * @deprecated Endpoint sudah dihapus backend; dihapus bersama dasbor penyedia (FE-PAY-2).
- */
-export async function rejectBooking(id, reason) {
-  const res = await api.put(`/bookings/${id}/reject`, { reason });
-  return res?.data;
-}
-
-/**
- * @deprecated Endpoint sudah dihapus backend; dihapus bersama dasbor penyedia (FE-PAY-2).
- */
-export async function completeBooking(id, data = {}) {
-  const res = await api.put(`/bookings/${id}/complete`, data);
   return res?.data;
 }
