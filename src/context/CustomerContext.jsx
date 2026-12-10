@@ -4,6 +4,7 @@ import { SAMPLE_BOOKINGS, findBooking, nextBookingCode } from '@/features/bookin
 import { fromApiBooking, isBackendBooking } from '@/features/booking/bookingAdapters';
 import {
   cancelBooking as cancelBookingRequest,
+  confirmBooking as confirmBookingRequest,
   getBookingDetail,
   listCustomerBookings,
 } from '@/features/booking/bookingApi';
@@ -70,14 +71,31 @@ function bookingsReducer(bookings, action) {
       ];
     }
     case 'cancel':
+      return bookings.map((b) => {
+        if (b.code !== action.code) return b;
+        const nextStatus = b.status === 'dibayar' ? 'dikembalikan' : 'dibatalkan';
+        return {
+          ...b,
+          status: nextStatus,
+          contact: null,
+          allowedActions: [],
+          cancelReason: action.reason,
+          ...(nextStatus === 'dikembalikan' ? { refundedAt: new Date().toISOString() } : {}),
+          history: [...b.history, { status: nextStatus, by: 'Anda', at: nowStamp() }],
+        };
+      });
+    case 'confirm':
       return bookings.map((b) =>
         b.code === action.code
           ? {
               ...b,
-              status: 'dibatalkan',
+              status: 'selesai',
+              completedAt: new Date().toISOString(),
               contact: null,
-              cancelReason: action.reason,
-              history: [...b.history, { status: 'dibatalkan', by: 'Anda', at: nowStamp() }],
+              canReview: true,
+              reviewed: false,
+              allowedActions: ['review'],
+              history: [...b.history, { status: 'selesai', by: 'Anda', at: nowStamp() }],
             }
           : b,
       );
@@ -86,7 +104,15 @@ function bookingsReducer(bookings, action) {
     case 'review':
       return bookings.map((b) =>
         b.code === action.code
-          ? { ...b, reviewed: true, canReview: false, review: action.review }
+          ? {
+              ...b,
+              reviewed: true,
+              canReview: false,
+              allowedActions: Array.isArray(b.allowedActions)
+                ? b.allowedActions.filter((a) => a !== 'review')
+                : [],
+              review: action.review,
+            }
           : b,
       );
     default:
@@ -105,7 +131,8 @@ function readFavorites() {
 /**
  * Data milik pelanggan: pesanan & penyedia favorit.
  * - Untuk akun pelanggan backend (id UUID, FE-04 & FE-05a): otomatis memuat dari
- *   GET /bookings, GET /bookings/:id, PUT /bookings/:id/cancel, dan POST /bookings/:id/reviews.
+ *   GET /bookings, GET /bookings/:id, POST /bookings/:id/confirm, POST /bookings/:id/cancel,
+ *   dan POST /bookings/:id/reviews.
  * - Untuk akun demo lokal (`u-budi`) atau `initialBookings` pada unit test: memakai data lokal.
  */
 export function CustomerProvider({ children, initialBookings }) {
@@ -212,6 +239,16 @@ export function CustomerProvider({ children, initialBookings }) {
     dispatch({ type: 'cancel', code, reason });
   }, []);
 
+  const confirmBooking = useCallback(async (code) => {
+    const existing = findBooking(bookingsRef.current, code);
+    if (isBackendBooking(existing)) {
+      const updated = await confirmBookingRequest(existing.id);
+      dispatch({ type: 'upsert', booking: fromApiBooking(updated) });
+      return;
+    }
+    dispatch({ type: 'confirm', code });
+  }, []);
+
   const reviewBooking = useCallback(async (code, review) => {
     const existing = findBooking(bookingsRef.current, code);
     if (isBackendBooking(existing)) {
@@ -255,6 +292,7 @@ export function CustomerProvider({ children, initialBookings }) {
       upsertBooking,
       createBooking,
       cancelBooking,
+      confirmBooking,
       reviewBooking,
       markRead,
       favorites,
@@ -269,6 +307,7 @@ export function CustomerProvider({ children, initialBookings }) {
       upsertBooking,
       createBooking,
       cancelBooking,
+      confirmBooking,
       reviewBooking,
       markRead,
       favorites,

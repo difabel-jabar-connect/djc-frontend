@@ -26,18 +26,72 @@ describe('Beranda setelah pelanggan masuk', () => {
     const active = within(screen.getByRole('region', { name: 'Pesanan Aktif' }));
     expect(active.getByText('Deni Setiawan')).toBeInTheDocument();
     expect(active.getByText('Sab, 24 Okt 2026 · 10.00–12.00')).toBeInTheDocument();
+    expect(active.getByText('Dibayar, menunggu jadwal')).toBeInTheDocument();
     const progress = active.getByRole('list', { name: 'Progres pesanan' });
-    const current = within(progress)
-      .getAllByRole('listitem')
-      .find((step) => step.getAttribute('aria-current') === 'step');
-    expect(current).toHaveTextContent('Dikonfirmasi');
+    const steps = within(progress).getAllByRole('listitem');
+    expect(steps.map((step) => step.querySelector('.order-progress__label')?.textContent)).toEqual([
+      'Dipesan',
+      'Dibayar',
+      'Dikerjakan',
+      'Selesai',
+    ]);
+    const current = steps.find((step) => step.getAttribute('aria-current') === 'step');
+    expect(current).toHaveTextContent('Dibayar');
     expect(active.getByRole('link', { name: 'Lihat detail pesanan BK-0011' })).toHaveAttribute(
       'href',
       '/bookings/BK-0011',
     );
     expect(
-      active.getByRole('link', { name: /1 pesanan lain menunggu konfirmasi/i }),
-    ).toHaveAttribute('href', '/bookings?status=menunggu');
+      active.getByRole('link', { name: /1 pesanan lain menunggu pembayaran/i }),
+    ).toHaveAttribute('href', '/bookings?status=menunggu_bayar');
+  });
+
+  it('hitungan menunggu pembayaran hanya menghitung pesanan menunggu_bayar yang masih bisa dibayar', () => {
+    renderAt('/', {
+      ...customer,
+      bookings: [
+        {
+          code: 'BK-0091',
+          providerId: 'rizki-maulana',
+          service: 'Layanan Kebersihan Rumah',
+          status: 'menunggu_bayar',
+          mode: 'Penyedia datang ke lokasi Anda',
+          date: '2026-10-27',
+          start: 9,
+          hours: 2,
+          unitPrice: 50000,
+          unit: 'jam',
+          quantity: 2,
+          price: { total: 100000 },
+          payDueAt: '2028-10-27T02:00:00.000Z',
+          allowedActions: ['pay', 'cancel'],
+          history: [{ status: 'menunggu_bayar', by: 'Anda', at: '2026-10-22T19:10' }],
+        },
+        {
+          code: 'BK-0092',
+          providerId: 'rizki-maulana',
+          service: 'Layanan Kebersihan Rumah',
+          status: 'menunggu_bayar',
+          mode: 'Penyedia datang ke lokasi Anda',
+          date: '2026-10-28',
+          start: 9,
+          hours: 2,
+          unitPrice: 50000,
+          unit: 'jam',
+          quantity: 2,
+          price: { total: 100000 },
+          payDueAt: '2020-01-01T02:00:00.000Z',
+          allowedActions: ['pay'],
+          history: [{ status: 'menunggu_bayar', by: 'Anda', at: '2026-10-22T19:10' }],
+        },
+      ],
+    });
+
+    const active = within(screen.getByRole('region', { name: 'Pesanan Aktif' }));
+    expect(active.getByRole('link', { name: /1 pesanan menunggu pembayaran/i })).toHaveAttribute(
+      'href',
+      '/bookings?status=menunggu_bayar',
+    );
   });
 
   it('pencarian hanya menerima kategori layanan (bukan nama penyedia)', async () => {
@@ -164,13 +218,17 @@ describe('Header setelah masuk', () => {
     ]);
     expect(screen.queryByRole('link', { name: 'Masuk' })).not.toBeInTheDocument();
 
-    const bell = screen.getByRole('button', { name: 'Notifikasi, 2 belum dibaca' });
+    const bell = screen.getByRole('button', { name: 'Notifikasi, 1 belum dibaca' });
     await user.click(bell);
     expect(bell).toHaveAttribute('aria-expanded', 'true');
-    await user.click(screen.getByRole('link', { name: /deni setiawan menerima pesanan anda/i }));
-    expect(await screen.findByRole('heading', { level: 1, name: /BK-0011/ })).toBeVisible();
+    await user.click(
+      screen.getByRole('link', { name: /agus setiawan mulai mengerjakan pesanan anda/i }),
+    );
+    expect(await screen.findByRole('heading', { level: 1, name: /BK-0010/ })).toBeVisible();
     // Notifikasi pesanan yang sudah dibuka tidak dihitung lagi.
-    expect(screen.getByRole('button', { name: 'Notifikasi, 1 belum dibaca' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Notifikasi, tidak ada yang baru' }),
+    ).toBeInTheDocument();
     expect(nav.getByRole('link', { name: 'Pesanan Saya' })).toHaveAttribute('aria-current', 'page');
   });
 

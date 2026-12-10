@@ -7,12 +7,16 @@ import {
   BOOKING_TABS,
   bookingTotal,
   formatBookingDate,
+  statusLabel,
 } from '@/features/booking/customerBookings';
+import { isPayable } from '@/features/booking/bookingAdapters';
+import { formatWib } from '@/features/booking/payment';
 import { bookingProvider } from '@/features/booking/bookingProvider';
 import { formatRupiah } from '@/lib/format';
-import { PATHS, buildBookingDetailPath } from '@/routes/paths';
+import { PATHS, buildBookingDetailPath, buildBookingPaymentPath } from '@/routes/paths';
 import {
   CalendarIcon,
+  CheckCircleIcon,
   ChevronRightIcon,
   ClockIcon,
   InboxIcon,
@@ -24,12 +28,14 @@ import './customer.css';
 
 const PAGE_SIZE = 5;
 
-const matchesTab = (booking, tab) => tab === 'semua' || BOOKING_STATUS[booking.status].tab === tab;
+const matchesTab = (booking, tab) => tab === 'semua' || BOOKING_STATUS[booking.status]?.tab === tab;
 
 function BookingCard({ booking, linkId }) {
   const provider = bookingProvider(booking);
-  const statusLabel = BOOKING_STATUS[booking.status].label;
+  const label = statusLabel(booking);
   const detailPath = buildBookingDetailPath(booking.code);
+  const payable = booking.status === 'menunggu_bayar' && isPayable(booking);
+  const needsConfirm = booking.status === 'berjalan' && Boolean(booking.providerDoneAt);
 
   return (
     <li className="order-card">
@@ -38,7 +44,7 @@ function BookingCard({ booking, linkId }) {
           <span className="visually-hidden">Kode pesanan </span>
           {booking.code}
         </span>
-        <StatusBadge status={booking.status} />
+        <StatusBadge status={booking.status} booking={booking} />
       </div>
 
       <div className="order-card__who">
@@ -49,7 +55,7 @@ function BookingCard({ booking, linkId }) {
             <Link id={linkId} to={detailPath} className="order-card__link">
               {booking.service}
               <span className="visually-hidden">
-                , {booking.code}, status {statusLabel}
+                , {booking.code}, status {label}
               </span>
             </Link>
           </h2>
@@ -57,11 +63,21 @@ function BookingCard({ booking, linkId }) {
         </div>
       </div>
 
-      {booking.status === 'menunggu' && booking.autoCancelHours && (
+      {payable && (
         <p className="order-card__note">
           <ClockIcon />
+          <span>Bayar sebelum {formatWib(booking.payDueAt)}</span>
+        </p>
+      )}
+
+      {needsConfirm && (
+        <p className="order-card__note order-card__note--info">
+          <CheckCircleIcon />
           <span>
-            Batal otomatis dalam <strong>{booking.autoCancelHours} jam</strong> jika tidak direspons
+            Penyedia menandai selesai.
+            {booking.confirmDueAt
+              ? ` Konfirmasi sebelum ${formatWib(booking.confirmDueAt)}.`
+              : ' Konfirmasi bila layanan sudah sesuai.'}
           </span>
         </p>
       )}
@@ -74,10 +90,28 @@ function BookingCard({ booking, linkId }) {
           </span>
           <span>
             <WalletIcon size={18} />
-            Estimasi {formatRupiah(bookingTotal(booking))}
+            Total {formatRupiah(bookingTotal(booking))}
           </span>
         </div>
         <div className="order-card__actions">
+          {payable && (
+            <Link
+              to={buildBookingPaymentPath(booking.code)}
+              className="btn btn--primary"
+              aria-label={`Bayar Sekarang untuk pesanan ${booking.code}`}
+            >
+              Bayar Sekarang
+            </Link>
+          )}
+          {needsConfirm && (
+            <Link
+              to={detailPath}
+              className="btn btn--primary"
+              aria-label={`Konfirmasi pesanan ${booking.code}`}
+            >
+              Konfirmasi
+            </Link>
+          )}
           {booking.status === 'selesai' && !booking.reviewed && (
             <Link
               to={detailPath}

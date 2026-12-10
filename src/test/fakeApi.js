@@ -459,8 +459,9 @@ export const fakeApi = {
   bookingResponse: null,
   /** Daftar booking mentah (format backend) untuk GET/PUT /bookings & POST /reviews. */
   bookings: [],
-  /** Respons error kustom untuk cancel/review/pay, atau null. */
+  /** Respons error kustom untuk cancel/confirm/review/pay, atau null. */
   cancelError: null,
+  confirmError: null,
   reviewError: null,
   payError: null,
   /** Akun di balik endpoint /me; test bisa mengubah isinya (mis. `addresses = []`). */
@@ -478,6 +479,7 @@ export const fakeApi = {
     this.bookingResponse = null;
     this.bookings = [];
     this.cancelError = null;
+    this.confirmError = null;
     this.reviewError = null;
     this.payError = null;
     this.account = demoAccount();
@@ -915,13 +917,39 @@ export async function fakeFetch(input, init = {}) {
 
   const bookingConfirm = /^\/bookings\/([^/]+)\/confirm$/.exec(path);
   if (method === 'POST' && bookingConfirm) {
+    if (fakeApi.confirmError) return json(...fakeApi.confirmError);
     const id = decodeURIComponent(bookingConfirm[1]);
     const row = fakeApi.bookings.find((b) => b.id === id);
     if (!row) return notFound('Pesanan tidak ditemukan.');
+    if (row.status !== 'in_progress' || !row.provider_done_at) {
+      return json(
+        {
+          error: {
+            code: 'INVALID_TRANSITION',
+            message: 'Pesanan belum bisa dikonfirmasi selesai.',
+          },
+        },
+        409,
+      );
+    }
+    const now = new Date().toISOString();
     row.status = 'completed';
-    row.completed_at = new Date().toISOString();
+    row.completed_at = now;
     row.can_review = true;
     row.allowed_actions = ['review'];
+    if (row.provider) {
+      row.provider = { ...row.provider, phone: null, address_detail: null };
+    }
+    row.history = [
+      ...(row.history ?? []),
+      {
+        from_status: 'in_progress',
+        to_status: 'completed',
+        changed_by_role: 'customer',
+        reason: null,
+        created_at: now,
+      },
+    ];
     return json({ data: { ...row } });
   }
 
@@ -985,20 +1013,30 @@ export async function fakeFetch(input, init = {}) {
     const id = decodeURIComponent(bookingCancel[1]);
     const row = fakeApi.bookings.find((b) => b.id === id);
     if (!row) return notFound('Pesanan tidak ditemukan.');
-    row.status = 'cancelled';
+    const prevStatus = row.status;
+    const nextStatus = prevStatus === 'paid' ? 'refunded' : 'cancelled';
+    const now = '2026-11-25T07:30:00.000Z';
+    row.status = nextStatus;
     row.cancelled_by = 'customer';
     row.status_reason = body?.reason ?? null;
+    row.allowed_actions = [];
+    if (nextStatus === 'refunded') {
+      row.payment = {
+        ...(row.payment ?? {}),
+        refunded_at: now,
+      };
+    }
     if (row.provider) {
       row.provider = { ...row.provider, phone: null, address_detail: null };
     }
     row.history = [
       ...(row.history ?? []),
       {
-        from_status: 'accepted',
-        to_status: 'cancelled',
+        from_status: prevStatus,
+        to_status: nextStatus,
         changed_by_role: 'customer',
         reason: body?.reason ?? null,
-        created_at: '2026-11-25T07:30:00.000Z',
+        created_at: now,
       },
     ];
     return json({ data: row });

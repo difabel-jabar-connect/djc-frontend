@@ -15,12 +15,12 @@ const CHANNEL_NAME = 'djc-chat';
 export const TYPING_TIMEOUT_MS = 3500;
 
 /** Status pesanan yang chat-nya masih bisa dibalas; selain itu hanya riwayat. */
-export const CHAT_OPEN_STATUSES = ['menunggu', 'diterima', 'berjalan'];
+export const CHAT_OPEN_STATUSES = ['dibayar', 'berjalan'];
 
 const stamp = (date) => date.toISOString();
 const ago = (minutes) => stamp(new Date(Date.now() - minutes * 60_000));
 
-/** Percakapan contoh untuk pesanan demo yang sudah diterima/berjalan. */
+/** Percakapan contoh untuk pesanan demo yang sudah dibayar/berjalan. */
 function seedThreads() {
   return {
     'BK-0011': {
@@ -33,7 +33,7 @@ function seedThreads() {
         {
           id: 's-0011-1',
           from: 'system',
-          text: 'Pesanan BK-0011 diterima. Chat ini terhubung langsung dengan penyedia.',
+          text: 'Pembayaran pesanan BK-0011 diterima. Chat ini terhubung langsung dengan penyedia.',
           at: ago(60 * 26),
         },
         {
@@ -67,7 +67,7 @@ function seedThreads() {
         {
           id: 's-0010-1',
           from: 'system',
-          text: 'Pesanan BK-0010 diterima. Chat ini terhubung langsung dengan penyedia.',
+          text: 'Pembayaran pesanan BK-0010 diterima. Chat ini terhubung langsung dengan penyedia.',
           at: ago(60 * 72),
         },
         {

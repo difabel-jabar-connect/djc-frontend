@@ -8,7 +8,9 @@ import {
   formatBookingRange,
   formatDay,
   lastCompletedPerProvider,
+  statusLabel,
 } from '@/features/booking/customerBookings';
+import { isPayable } from '@/features/booking/bookingAdapters';
 import { SAMPLE_NEARBY_KM, getSampleProvider } from '@/features/providers/sampleProviders';
 import { bookingProvider } from '@/features/booking/bookingProvider';
 import { getCategory } from '@/features/search/catalog';
@@ -47,9 +49,9 @@ import { ProviderAvatar } from '@/pages/customer/BookingParts';
 import './customerHome.css';
 
 const PROGRESS_STEPS = [
-  { key: 'menunggu', label: 'Dipesan' },
-  { key: 'diterima', label: 'Dikonfirmasi' },
-  { key: 'berjalan', label: 'Berlangsung' },
+  { key: 'menunggu_bayar', label: 'Dipesan' },
+  { key: 'dibayar', label: 'Dibayar' },
+  { key: 'berjalan', label: 'Dikerjakan' },
   { key: 'selesai', label: 'Selesai' },
 ];
 
@@ -81,7 +83,7 @@ function BookingProgress({ status }) {
 
 function ActiveBookingCard({ bookings }) {
   const active = findActiveBooking(bookings);
-  const waiting = bookings.filter((b) => b.status === 'menunggu').length;
+  const waiting = bookings.filter((b) => b.status === 'menunggu_bayar' && isPayable(b)).length;
 
   return (
     <section className="active-order" aria-labelledby="active-order-title">
@@ -109,12 +111,15 @@ function ActiveBookingCard({ bookings }) {
       )}
 
       {waiting > 0 && (
-        <Link to={`${PATHS.customerBookings}?status=menunggu`} className="active-order__waiting">
+        <Link
+          to={`${PATHS.customerBookings}?status=menunggu_bayar`}
+          className="active-order__waiting"
+        >
           <span className="active-order__waiting-count">
             <ClockSmallIcon size={16} strokeWidth={2.25} />
             {waiting}
           </span>
-          <span>pesanan {active ? 'lain ' : ''}menunggu konfirmasi</span>
+          <span>pesanan {active ? 'lain ' : ''}menunggu pembayaran</span>
           <ChevronRightIcon size={18} />
         </Link>
       )}
@@ -141,7 +146,7 @@ function ActiveBookingBody({ booking }) {
         </div>
         <span className="active-order__status">
           <CheckIcon size={16} strokeWidth={2.5} />
-          {booking.status === 'berjalan' ? 'Berlangsung' : 'Dikonfirmasi'}
+          {statusLabel(booking)}
         </span>
       </div>
 

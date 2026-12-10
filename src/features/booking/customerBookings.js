@@ -66,6 +66,7 @@ export const SAMPLE_BOOKINGS = [
     unit: 'jam',
     quantity: 2,
     price: { total: 100000 },
+    payDueAt: '2028-10-27T02:00:00.000Z',
     allowedActions: ['pay', 'cancel'],
     note: 'Fokus bersihkan dapur dan kamar mandi.',
     unread: false,
@@ -84,6 +85,7 @@ export const SAMPLE_BOOKINGS = [
     unit: 'jam',
     quantity: 2,
     price: { total: 120000 },
+    paidAt: '2026-10-22T09:05:00.000Z',
     allowedActions: ['cancel'],
     note: 'Kipas angin berdiri tidak mau berputar dan berbunyi mendengung.',
     contact: {
@@ -108,6 +110,7 @@ export const SAMPLE_BOOKINGS = [
     unit: 'desain',
     quantity: 1,
     price: { total: 100000 },
+    paidAt: '2026-10-20T06:15:00.000Z',
     allowedActions: [],
     note: 'Logo untuk usaha kue rumahan, warna hijau toska.',
     contact: {
@@ -133,6 +136,8 @@ export const SAMPLE_BOOKINGS = [
     unit: 'potong',
     quantity: 3,
     price: { total: 105000 },
+    paidAt: '2026-10-17T02:02:00.000Z',
+    completedAt: '2026-10-19T04:40:00.000Z',
     allowedActions: ['review'],
     note: 'Permak 3 celana panjang, dipotong 4 cm.',
     reviewed: false,

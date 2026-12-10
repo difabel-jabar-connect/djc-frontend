@@ -5,9 +5,11 @@ import {
   CANCEL_REASON_MAX,
   RATING_LABELS,
   REVIEW_MAX,
+  bookingTotal,
   formatBookingDate,
 } from '@/features/booking/customerBookings';
-import { AlertIcon, CalendarIcon, HeartIcon, XIcon } from '@/components/ui/icons';
+import { formatRupiah } from '@/lib/format';
+import { AlertIcon, CalendarIcon, CheckCircleIcon, HeartIcon, XIcon } from '@/components/ui/icons';
 import { ProviderAvatar } from './BookingParts';
 
 function CloseButton({ label, onClick }) {
@@ -53,6 +55,13 @@ export function CancelBookingDialog({ open, booking, provider, onClose, onConfir
     }
   };
 
+  const refundInfo =
+    booking.status === 'dibayar'
+      ? `Dana ${formatRupiah(bookingTotal(booking))} akan dikembalikan penuh.`
+      : booking.status === 'menunggu_bayar'
+        ? 'Pesanan dibatalkan tanpa biaya.'
+        : null;
+
   return (
     <Dialog
       open={open}
@@ -77,6 +86,7 @@ export function CancelBookingDialog({ open, booking, provider, onClose, onConfir
               </strong>{' '}
               bersama {provider.name} akan dibatalkan dan penyedia diberi tahu. Tindakan ini tidak
               bisa diurungkan.
+              {refundInfo ? ` ${refundInfo}` : ''}
             </p>
           </div>
           <CloseButton label="Tutup dialog" onClick={close} />
@@ -125,6 +135,81 @@ export function CancelBookingDialog({ open, booking, provider, onClose, onConfir
           </button>
         </div>
       </form>
+    </Dialog>
+  );
+}
+
+/** Dialog "Konfirmasi layanan selesai?" — meneruskan pembayaran ke penyedia. */
+export function ConfirmCompletionDialog({ open, provider, onClose, onConfirm }) {
+  const id = useId();
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const close = () => {
+    if (submitting) return;
+    setError('');
+    onClose();
+  };
+
+  const handleConfirm = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    setError('');
+    try {
+      await onConfirm();
+    } catch (err) {
+      setError(err?.message || 'Konfirmasi belum bisa diproses. Silakan coba lagi.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onClose={close}
+      labelledBy={`${id}-title`}
+      describedBy={`${id}-desc`}
+      className="dialog--sm"
+    >
+      <div className="dialog__form">
+        <div className="dialog__head">
+          <span className="dialog__icon dialog__icon--success" aria-hidden="true">
+            <CheckCircleIcon size={26} strokeWidth={2.25} />
+          </span>
+          <div className="dialog__head-text">
+            <h2 id={`${id}-title`} className="dialog__title">
+              Konfirmasi layanan selesai?
+            </h2>
+            <p id={`${id}-desc`} className="dialog__desc">
+              Pastikan layanan dari {provider.name} sudah selesai sesuai pesanan. Setelah
+              dikonfirmasi, pembayaran diteruskan ke penyedia dan pesanan tidak bisa dibatalkan.
+            </p>
+          </div>
+          <CloseButton label="Tutup dialog" onClick={close} />
+        </div>
+
+        {error && (
+          <p className="form-field__error" role="alert">
+            {error}
+          </p>
+        )}
+
+        <div className="dialog__actions">
+          <button type="button" className="btn btn--outline" disabled={submitting} onClick={close}>
+            Belum
+          </button>
+          <button
+            type="button"
+            className="btn btn--primary"
+            disabled={submitting}
+            aria-busy={submitting}
+            onClick={handleConfirm}
+          >
+            {submitting ? 'Memproses…' : 'Ya, Sudah Selesai'}
+          </button>
+        </div>
+      </div>
     </Dialog>
   );
 }
