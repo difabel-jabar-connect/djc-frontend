@@ -1,3 +1,5 @@
+import { lazy, Suspense } from 'react';
+import { SHOW_DEV_SIMULATION } from '@/config/devFlags';
 import RootLayout from '@/layouts/RootLayout';
 import StandaloneLayout from '@/layouts/StandaloneLayout';
 import HomePage from '@/pages/home/HomePage';
@@ -52,6 +54,10 @@ import RequireAuth from './RequireAuth';
 import RequirePasswordChange from './RequirePasswordChange';
 import { PATHS } from './paths';
 
+const DevSimulationPage = SHOW_DEV_SIMULATION
+  ? lazy(() => import('@/pages/dev/DevSimulationPage'))
+  : null;
+
 const CHAT_ERROR_COPY = {
   title: 'Chat belum bisa ditampilkan',
   message: 'Terjadi kendala saat membuka chat ini. Pesan yang sudah terkirim tetap tersimpan.',
@@ -90,6 +96,27 @@ export const routes = [
       { path: PATHS.forgotPasswordSent, element: <CheckEmailPage /> },
       { path: PATHS.resetPassword, element: <ResetPasswordPage /> },
       { path: PATHS.resetPasswordSuccess, element: <ResetPasswordSuccessPage /> },
+      ...(SHOW_DEV_SIMULATION && DevSimulationPage
+        ? [
+            {
+              path: PATHS.devSimulation,
+              element: (
+                <Suspense
+                  fallback={
+                    <main id="main-content" tabIndex={-1} aria-busy="true">
+                      <h1 className="visually-hidden">Memuat simulasi</h1>
+                      <p className="route-checking" role="status">
+                        Memuat halaman simulasi…
+                      </p>
+                    </main>
+                  }
+                >
+                  <DevSimulationPage />
+                </Suspense>
+              ),
+            },
+          ]
+        : []),
       {
         element: <RequireAuth standalone />,
         children: [{ path: PATHS.changePassword, element: <ChangeInitialPasswordPage /> }],

@@ -52,6 +52,7 @@ export const PATHS = {
   pengelolaSettingsNotifications: '/pengelola/pengaturan/notifikasi',
   pengelolaSettingsPlatform: '/pengelola/pengaturan/informasi',
   pengelolaSettingsRules: '/pengelola/pengaturan/aturan',
+  devSimulation: '/dev/simulasi',
 };
 
 export const buildAlumniPath = (id) => `/pengelola/alumni/${encodeURIComponent(id)}`;

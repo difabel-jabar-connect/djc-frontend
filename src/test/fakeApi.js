@@ -731,6 +731,214 @@ function earningsRoute(method, path, params, body, idempotencyKey) {
   return null;
 }
 
+const demoDevSimState = () => ({
+  clock: {
+    now: '2026-12-10T06:00:00.000Z',
+    offset_ms: 0,
+    offset_hours: 0,
+  },
+  mock: {
+    next_transfer_outcome: null,
+  },
+  accounts: [
+    {
+      id: '99999999-9999-4999-8999-999999999999',
+      full_name: 'Pengelola UPTD PPSGHD',
+      email: 'admin@djc.test',
+      role: 'admin',
+      status: 'active',
+    },
+    {
+      id: 'bbbb2222-2222-4222-8222-222222222222',
+      full_name: 'Deni Setiawan',
+      email: 'deni@djc.test',
+      role: 'provider',
+      status: 'active',
+    },
+    {
+      id: 'bbbb3333-3333-4333-8333-333333333333',
+      full_name: 'Budi Santoso',
+      email: 'budi@djc.test',
+      role: 'customer',
+      status: 'active',
+    },
+  ],
+  pending_payments: [
+    {
+      booking_id: 'sim-bk-1',
+      code: 'DJC-SIM-0001',
+      customer_name: 'Budi Santoso',
+      provider_name: 'Deni Setiawan',
+      price_total: 150000,
+      payment_due_at: '2026-12-10T06:30:00.000Z',
+      invoice_id: 'inv-sim-1',
+    },
+  ],
+  recent_payouts: [
+    {
+      id: 'sim-payout-1',
+      provider_name: 'Deni Setiawan',
+      amount: 135000,
+      net_amount: 132500,
+      status: 'processing',
+      gateway_transfer_id: 'trf-sim-1',
+      failure_reason: null,
+      flagged_at: null,
+      requested_at: '2026-12-10T05:00:00.000Z',
+    },
+  ],
+  pending_bank_accounts: [
+    {
+      id: 'sim-bank-1',
+      provider_name: 'Deni Setiawan',
+      bank_code: 'BCA',
+      account_last4: '5678',
+      created_at: '2026-12-10T05:30:00.000Z',
+      otp: {
+        code: '654321',
+        expires_at: '2026-12-10T06:15:00.000Z',
+      },
+    },
+  ],
+  recent_completed: [
+    {
+      booking_id: 'sim-bk-done-1',
+      code: 'DJC-SIM-0002',
+      provider_name: 'Deni Setiawan',
+      price_total: 200000,
+      completed_at: '2026-12-09T09:00:00.000Z',
+    },
+  ],
+  jobs: ['expire-payments', 'auto-confirm', 'scheduled-payouts', 'flag-stuck-payouts'],
+  jobResults: {
+    'expire-payments': { processed: 2 },
+    'auto-confirm': { processed: 1 },
+    'scheduled-payouts': { processed: 0, skipped: 'outside_window' },
+    'flag-stuck-payouts': { processed: 0 },
+  },
+  deletedBookingsCount: 3,
+});
+
+/** Endpoint simulasi pengujian (/dev/sim/*, khusus development). */
+function devSimRoute(method, path, body) {
+  const s = fakeApi.devSim;
+  if (method === 'POST' && path === '/dev/sim/login-as') {
+    const account = s.accounts.find((acc) => acc.id === body?.user_id);
+    if (!account) return notFound('Akun tidak ditemukan.');
+    const user = {
+      id: account.id,
+      name: account.full_name,
+      email: account.email,
+      role: account.role,
+      status: account.status,
+    };
+    fakeApi.sessionUser = user;
+    return json({
+      data: {
+        user,
+        token: 'dev-sim-token',
+        expires_at: '2026-12-11T06:00:00.000Z',
+      },
+    });
+  }
+  if (method === 'GET' && path === '/dev/sim/state') {
+    return json({
+      data: {
+        clock: { ...s.clock },
+        mock: { ...s.mock },
+        accounts: s.accounts,
+        pending_payments: s.pending_payments,
+        recent_payouts: s.recent_payouts,
+        pending_bank_accounts: s.pending_bank_accounts,
+        recent_completed: s.recent_completed,
+        jobs: s.jobs,
+      },
+    });
+  }
+  if (method === 'POST' && path === '/dev/sim/clock/advance') {
+    const hours = Number(body?.hours);
+    const deltaMs = Math.round(hours * 3600 * 1000);
+    s.clock.offset_ms += deltaMs;
+    s.clock.offset_hours += hours;
+    s.clock.now = new Date(new Date(s.clock.now).getTime() + deltaMs).toISOString();
+    return json({ data: { now: s.clock.now, offset_ms: s.clock.offset_ms } });
+  }
+  if (method === 'POST' && path === '/dev/sim/clock/reset') {
+    s.clock = { now: '2026-12-10T06:00:00.000Z', offset_ms: 0, offset_hours: 0 };
+    return json({ data: { now: s.clock.now, offset_ms: 0 } });
+  }
+  const jobRun = /^\/dev\/sim\/jobs\/([^/]+)\/run$/.exec(path);
+  if (method === 'POST' && jobRun) {
+    const name = decodeURIComponent(jobRun[1]);
+    const result = s.jobResults?.[name] ?? { processed: 0 };
+    return json({ data: { name, result } });
+  }
+  const simPay = /^\/dev\/sim\/bookings\/([^/]+)\/pay$/.exec(path);
+  if (method === 'POST' && simPay) {
+    const bookingId = decodeURIComponent(simPay[1]);
+    const row = s.pending_payments.find((item) => item.booking_id === bookingId);
+    if (!row) return notFound('Pesanan tidak ditemukan.');
+    const outcome = body?.outcome;
+    const status =
+      outcome === 'success' ? 'paid' : outcome === 'expired' ? 'expired' : 'pending_payment';
+    if (outcome === 'success' || outcome === 'expired') {
+      s.pending_payments = s.pending_payments.filter((item) => item.booking_id !== bookingId);
+    }
+    return json({
+      data: {
+        booking: { id: bookingId, code: row.code, status },
+        event_id: 'evt-sim-1',
+      },
+    });
+  }
+  if (method === 'POST' && path === '/dev/sim/payouts/next-outcome') {
+    s.mock.next_transfer_outcome = body?.outcome ?? null;
+    return json({ data: { next_transfer_outcome: s.mock.next_transfer_outcome } });
+  }
+  const forcePayoutMatch = /^\/dev\/sim\/payouts\/([^/]+)\/force$/.exec(path);
+  if (method === 'POST' && forcePayoutMatch) {
+    const payoutId = decodeURIComponent(forcePayoutMatch[1]);
+    const row = s.recent_payouts.find((item) => item.id === payoutId);
+    if (!row) return notFound('Pencairan tidak ditemukan.');
+    if (!row.gateway_transfer_id) {
+      return json(
+        { error: { code: 'CONFLICT', message: 'Pencairan belum dikirim ke gateway.' } },
+        409,
+      );
+    }
+    row.status = body?.outcome === 'failed' ? 'failed' : 'succeeded';
+    if (row.status === 'failed') {
+      row.failure_reason = 'Dipaksa gagal di simulasi';
+    }
+    return json({
+      data: { event: { id: 'evt-payout-1', payout_id: row.id, outcome: row.status } },
+    });
+  }
+  const simRefund = /^\/dev\/sim\/bookings\/([^/]+)\/refund-after-payout$/.exec(path);
+  if (method === 'POST' && simRefund) {
+    const bookingId = decodeURIComponent(simRefund[1]);
+    const row = s.recent_completed.find((item) => item.booking_id === bookingId);
+    if (!row) return notFound('Pesanan tidak ditemukan.');
+    s.recent_completed = s.recent_completed.filter((item) => item.booking_id !== bookingId);
+    const clawback = Math.round(Number(row.price_total ?? 0) * 0.9);
+    return json({ data: { status: 'refunded', clawback } });
+  }
+  if (method === 'POST' && path === '/dev/sim/reset') {
+    if (body?.confirm !== 'RESET') {
+      return validationError('confirm', 'Ketik RESET untuk konfirmasi.');
+    }
+    const deleted = Number(s.deletedBookingsCount ?? 0);
+    s.pending_payments = [];
+    s.recent_payouts = [];
+    s.pending_bank_accounts = [];
+    s.recent_completed = [];
+    s.clock = { now: '2026-12-10T06:00:00.000Z', offset_ms: 0, offset_hours: 0 };
+    s.mock = { next_transfer_outcome: null };
+    return json({ data: { deleted_bookings: deleted } });
+  }
+  return null;
+}
+
 /** Status tiruan yang bisa diatur test. */
 export const fakeApi = {
   /** Semua permintaan yang diterima: { method, path, body }. */
@@ -758,6 +966,8 @@ export const fakeApi = {
   earnings: demoEarningsState(),
   /** Data milik admin di balik endpoint /admin/*. */
   admin: demoAdminState(),
+  /** Data simulasi pengujian development di balik endpoint /dev/sim/*. */
+  devSim: demoDevSimState(),
   reset() {
     this.calls = [];
     this.offline = false;
@@ -773,6 +983,7 @@ export const fakeApi = {
     this.provider = demoProviderState();
     this.earnings = demoEarningsState();
     this.admin = demoAdminState();
+    this.devSim = demoDevSimState();
     bookingSeq = 0;
     addressSeq = 0;
     providerServiceSeq = 0;
@@ -850,6 +1061,11 @@ export async function fakeFetch(input, init = {}) {
 
   if (path === '/me' || path.startsWith('/me/')) {
     const response = accountRoute(method, path, body ?? {});
+    if (response) return response;
+  }
+
+  if (path.startsWith('/dev/sim/')) {
+    const response = devSimRoute(method, path, body ?? {});
     if (response) return response;
   }
 

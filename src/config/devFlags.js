@@ -15,6 +15,7 @@
  * - SHOW_DEMO_ACCOUNTS          → Panel "Akun demo (mode development)" di `/login` (`LoginPage.jsx`)
  * - ALLOW_OFFLINE_AUTH_FALLBACK → Fallback auth saat backend mati (`useGoogleAuth`, `ForgotPasswordPage`, `ResetPasswordPage`)
  * - SHOW_DEV_CONFIG_HINTS       → Pesan teknis `.env.local` saat konfigurasi dev kosong (`useGoogleAuth`)
+ * - SHOW_DEV_SIMULATION         → Halaman simulasi pengujian pembayaran (`/dev/simulasi`) & tautan menu admin
  */
 
 /** Helper murni untuk pengujian unit berbagai kombinasi mode (dev/prod/override). */
@@ -26,6 +27,7 @@ export function resolveDevFlags(env) {
     SHOW_DEMO_ACCOUNTS: debugUiEnabled,
     ALLOW_OFFLINE_AUTH_FALLBACK: debugUiEnabled,
     SHOW_DEV_CONFIG_HINTS: isDevMode,
+    SHOW_DEV_SIMULATION: isDevMode,
   });
 }
 
@@ -39,3 +41,5 @@ export const ALLOW_OFFLINE_AUTH_FALLBACK =
   import.meta.env.DEV && import.meta.env.VITE_DEBUG_UI !== 'false';
 
 export const SHOW_DEV_CONFIG_HINTS = import.meta.env.DEV;
+
+export const SHOW_DEV_SIMULATION = import.meta.env.DEV;

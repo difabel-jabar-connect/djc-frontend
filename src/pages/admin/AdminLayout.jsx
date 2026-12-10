@@ -14,6 +14,7 @@ import {
   XIcon,
 } from '@/components/ui/icons';
 import { AdminProvider } from '@/context/AdminContext';
+import { SHOW_DEV_SIMULATION } from '@/config/devFlags';
 import { useAdmin } from '@/context/useAdmin';
 import { useAuth } from '@/context/useAuth';
 import { ADMIN_ME } from '@/features/admin/adminData';
@@ -96,6 +97,9 @@ function AdminShell() {
     { label: 'Monitoring Pesanan', icon: ClipboardListIcon, to: PATHS.adminOrders },
     { label: 'Audit Log', icon: HistoryIcon, to: PATHS.adminAudit },
     { label: 'Pengaturan', icon: SettingsIcon, to: PATHS.adminSettings },
+    ...(SHOW_DEV_SIMULATION
+      ? [{ label: 'Simulasi (dev)', icon: SettingsIcon, to: PATHS.devSimulation }]
+      : []),
   ];
 
   return (

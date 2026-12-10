@@ -1,0 +1,279 @@
+/* Halaman Simulasi Pengujian (khusus development) */
+
+.dev-sim {
+  width: 100%;
+  max-width: 960px;
+  margin-inline: auto;
+  padding: var(--space-5) var(--gutter) var(--space-6);
+  display: grid;
+  gap: var(--space-4);
+  overflow-x: clip;
+}
+
+.dev-sim__header {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.dev-sim__header h1 {
+  margin: 0;
+  color: var(--color-primary);
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+}
+
+.dev-sim__note {
+  margin: 0;
+  padding: var(--space-3);
+  background: var(--color-accent-soft);
+  border-left: 4px solid var(--color-primary);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+
+.dev-sim__topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.dev-sim__status-wrap {
+  min-height: 1.5rem;
+}
+
+.dev-sim__status {
+  margin: 0;
+  padding: var(--space-3);
+  background: var(--color-success-bg);
+  border-left: 4px solid var(--color-success);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.dev-sim__alert {
+  margin: 0;
+  padding: var(--space-3);
+  background: var(--color-danger-bg);
+  border-left: 4px solid var(--color-danger);
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.dev-sim__card {
+  min-width: 0;
+  padding: var(--space-4);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border-strong);
+  display: grid;
+  gap: var(--space-3);
+}
+
+.dev-sim__card--danger {
+  border-color: var(--color-danger);
+}
+
+.dev-sim__card h2 {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  color: var(--color-text);
+}
+
+.dev-sim__card h3 {
+  margin: 0;
+  font-size: var(--font-size-base);
+  color: var(--color-text-body);
+}
+
+.dev-sim__muted {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.dev-sim__role-groups {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.dev-sim__role-group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.dev-sim__account-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dev-sim__account-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border-strong);
+  min-width: min(100%, 220px);
+}
+
+.dev-sim__account-meta {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  word-break: break-word;
+}
+
+.dev-sim__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dev-sim__clock-info {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.dev-sim__clock-info p {
+  margin: 0;
+}
+
+.dev-sim__form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.dev-sim__field {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.dev-sim__field label {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.dev-sim__input,
+.dev-sim__select {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1.5px solid var(--color-input-border);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.dev-sim__input {
+  width: min(100%, 200px);
+}
+
+.dev-sim__select {
+  width: min(100%, 260px);
+}
+
+.dev-sim__btn {
+  min-height: 44px;
+  padding-inline: var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+.dev-sim__table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.dev-sim__table {
+  width: 100%;
+  min-width: 600px;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+}
+
+.dev-sim__table th,
+.dev-sim__table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border-strong);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.dev-sim__table th {
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dev-sim__row-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dev-sim__checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dev-sim__checkbox input {
+  width: 18px;
+  height: 18px;
+}
+
+.dev-sim__otp {
+  display: inline-block;
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-accent-soft);
+  color: var(--color-primary);
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.dev-sim__badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.dev-sim__badge--danger {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+
+.dev-sim__badge--success {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+@media (max-width: 640px) {
+  .dev-sim {
+    padding-block: var(--space-4);
+  }
+
+  .dev-sim__card {
+    padding: var(--space-3);
+  }
+}
