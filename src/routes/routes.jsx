@@ -23,6 +23,7 @@ import BookingChatPage from '@/pages/customer/BookingChatPage';
 import ProfilePage from '@/pages/account/ProfilePage';
 import ProviderDashboardPage from '@/pages/provider/ProviderDashboardPage';
 import ProviderChatPage from '@/pages/provider/ProviderChatPage';
+import ProviderEarningsPage from '@/pages/provider/earnings/ProviderEarningsPage';
 import AdminLayout from '@/pages/admin/AdminLayout';
 import AdminDashboardPage from '@/pages/admin/AdminDashboardPage';
 import VerificationPage from '@/pages/admin/VerificationPage';
@@ -110,6 +111,7 @@ export const routes = [
                 element: <ProviderChatPage />,
                 errorElement: PROVIDER_CHAT_ERROR,
               },
+              { path: PATHS.providerEarnings, element: <ProviderEarningsPage /> },
             ],
           },
         ],

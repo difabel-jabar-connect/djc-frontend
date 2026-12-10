@@ -7,6 +7,7 @@ import {
   SettingsIcon,
   StarOutlineIcon,
   UserIcon,
+  WalletIcon,
 } from '@/components/ui/icons';
 import { PATHS } from '@/routes/paths';
 
@@ -44,6 +45,12 @@ export function providerNavItems({ page, activeHash = '', newCount = 0, chatUnre
       to: PATHS.providerChat,
       badge: chatUnread,
       badgeLabel: 'belum dibaca',
+    },
+    {
+      label: 'Pendapatan',
+      icon: WalletIcon,
+      to: PATHS.providerEarnings,
+      current: page === 'earnings',
     },
     { label: 'Jadwal', icon: CalendarIcon, ...section('#jadwal') },
     { label: 'Ulasan', icon: StarOutlineIcon, ...section('#ulasan') },

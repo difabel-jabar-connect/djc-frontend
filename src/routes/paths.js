@@ -25,6 +25,7 @@ export const PATHS = {
   providerDashboard: '/dashboard/provider',
   providerChat: '/dashboard/provider/chat',
   providerChatThread: '/dashboard/provider/chat/:code',
+  providerEarnings: '/dashboard/provider/pendapatan',
   adminDashboard: '/admin',
   adminVerification: '/admin/verifikasi',
   adminUsers: '/admin/user',

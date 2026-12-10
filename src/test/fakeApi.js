@@ -447,6 +447,289 @@ function pageOf(rows, params) {
   };
 }
 
+const EARNINGS_BANK_NAMES = {
+  BCA: 'BCA',
+  BNI: 'BNI',
+  BRI: 'BRI',
+  MANDIRI: 'Bank Mandiri',
+  BSI: 'Bank Syariah Indonesia',
+  CIMB: 'CIMB Niaga',
+  PERMATA: 'Bank Permata',
+  BJB: 'Bank BJB',
+};
+
+const demoEarningsState = () => ({
+  summary: {
+    held: 135000,
+    available: 270000,
+    processing: 0,
+    paid_out: 450000,
+    minimum: 50000,
+    fee: 2500,
+    next_scheduled_payout_at: '2026-12-14T01:00:00.000Z',
+    can_withdraw: true,
+    reason: null,
+    reason_message: null,
+    reason_detail: null,
+    last_failed_payout: null,
+  },
+  transactions: [
+    {
+      id: 'tx-1',
+      type: 'earning',
+      amount: 150000,
+      available_at: '2026-12-13T05:00:00.000Z',
+      note: null,
+      created_at: '2026-12-10T05:00:00.000Z',
+      booking_id: 'booking-earn-1',
+      booking_code: 'DJC-20261210-0001',
+      service_title: 'Servis Kipas Angin',
+      payout_id: null,
+      status: 'held',
+    },
+    {
+      id: 'tx-2',
+      type: 'commission',
+      amount: -15000,
+      available_at: '2026-12-13T05:00:00.000Z',
+      note: null,
+      created_at: '2026-12-10T05:00:00.000Z',
+      booking_id: 'booking-earn-1',
+      booking_code: 'DJC-20261210-0001',
+      service_title: 'Servis Kipas Angin',
+      payout_id: null,
+      status: 'held',
+    },
+  ],
+  bookingDetails: {},
+  payouts: [],
+  bank: {
+    active: {
+      id: 'bank-1',
+      bank_code: 'BCA',
+      bank_name: 'BCA',
+      masked: '****1234',
+      holder_name: 'Deni Setiawan',
+      usable_from: '2026-12-01T01:00:00.000Z',
+      usable_now: true,
+      status: 'active',
+    },
+    pending: null,
+  },
+  otpCode: '123456',
+  otpAttemptsLeft: 5,
+  payoutError: null,
+  otpError: null,
+  idempotencyMap: {},
+});
+
+let payoutSeq = 0;
+let bankSeq = 0;
+
+/** Endpoint pendapatan, pencairan, dan rekening bank penyedia. */
+function earningsRoute(method, path, params, body, idempotencyKey) {
+  const e = fakeApi.earnings;
+  if (method === 'GET' && path === '/provider/earnings/summary') {
+    return json({ data: { ...e.summary } });
+  }
+  if (method === 'GET' && path === '/provider/earnings/transactions') {
+    const type = params.get('type');
+    const status = params.get('status');
+    const rows = e.transactions.filter(
+      (tx) => (!type || tx.type === type) && (!status || tx.status === status),
+    );
+    return json(pageOf(rows, params));
+  }
+  const bookingEarn = /^\/provider\/earnings\/bookings\/([^/]+)$/.exec(path);
+  if (method === 'GET' && bookingEarn) {
+    const bookingId = decodeURIComponent(bookingEarn[1]);
+    if (e.bookingDetails?.[bookingId]) {
+      return json({ data: e.bookingDetails[bookingId] });
+    }
+    const related = e.transactions.filter((tx) => tx.booking_id === bookingId);
+    if (related.length === 0) return notFound('Rincian pendapatan pesanan tidak ditemukan.');
+    const earningTx = related.find((tx) => tx.type === 'earning') ?? related[0];
+    const commissionTx = related.find((tx) => tx.type === 'commission');
+    const clawbackTx = related.find((tx) => tx.type === 'refund_clawback');
+    const priceTotal = Math.abs(Number(earningTx?.amount ?? 0));
+    const commission = Math.abs(Number(commissionTx?.amount ?? Math.round(priceTotal * 0.1)));
+    const clawback = clawbackTx ? Math.abs(Number(clawbackTx.amount)) : 0;
+    return json({
+      data: {
+        booking_id: bookingId,
+        booking_code: earningTx.booking_code ?? bookingId,
+        service_title: earningTx.service_title ?? 'Layanan',
+        price_total: priceTotal,
+        commission,
+        net: priceTotal - commission,
+        available_at: earningTx.available_at ?? null,
+        status: earningTx.status ?? 'available',
+        clawback,
+      },
+    });
+  }
+  if (method === 'GET' && path === '/provider/payouts') {
+    return json(pageOf(e.payouts, params));
+  }
+  if (method === 'POST' && path === '/provider/payouts') {
+    if (e.payoutError) return json(...e.payoutError);
+    if (!idempotencyKey || !/^[A-Za-z0-9_-]{8,80}$/.test(idempotencyKey)) {
+      return json(
+        {
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Header Idempotency-Key tidak valid.',
+          },
+        },
+        400,
+      );
+    }
+    if (e.idempotencyMap[idempotencyKey]) {
+      return json({ data: e.idempotencyMap[idempotencyKey] }, 200);
+    }
+    const amount = body?.amount ?? e.summary.available;
+    if (!e.summary.can_withdraw) {
+      return json(
+        {
+          error: {
+            code: 'PAYOUT_REJECTED',
+            message: e.summary.reason_message || 'Pencairan belum dapat dilakukan.',
+            details: [{ reason: e.summary.reason || 'REJECTED' }],
+          },
+        },
+        422,
+      );
+    }
+    if (amount < e.summary.minimum) {
+      return json(
+        {
+          error: {
+            code: 'PAYOUT_REJECTED',
+            message: `Minimal pencairan Rp${e.summary.minimum}.`,
+            details: [{ reason: 'BELOW_MINIMUM' }],
+          },
+        },
+        422,
+      );
+    }
+    if (amount > e.summary.available) {
+      return json(
+        {
+          error: {
+            code: 'PAYOUT_REJECTED',
+            message: 'Jumlah melebihi dana siap dicairkan.',
+            details: [{ reason: 'EXCEEDS_AVAILABLE' }],
+          },
+        },
+        422,
+      );
+    }
+    payoutSeq += 1;
+    const fee = Number(e.summary.fee ?? 0);
+    const activeBank = e.bank.active;
+    const created = {
+      id: `payout-${payoutSeq}`,
+      status: 'requested',
+      amount,
+      fee,
+      net_amount: amount - fee,
+      bank: activeBank
+        ? {
+            bank_code: activeBank.bank_code,
+            bank_name: activeBank.bank_name,
+            masked: activeBank.masked,
+          }
+        : null,
+      failure_reason: null,
+      requested_at: '2026-12-10T06:30:00.000Z',
+      completed_at: null,
+      source: 'manual',
+    };
+    e.summary.available -= amount;
+    e.summary.processing += amount;
+    if (e.summary.available < e.summary.minimum) {
+      e.summary.can_withdraw = false;
+      e.summary.reason = 'BELOW_MINIMUM';
+      e.summary.reason_message = 'Minimal pencairan Rp50.000.';
+      e.summary.reason_detail = { minimum: e.summary.minimum };
+    }
+    e.payouts.unshift(created);
+    e.idempotencyMap[idempotencyKey] = created;
+    return json({ data: created }, 201);
+  }
+  if (method === 'GET' && path === '/provider/bank-account') {
+    return json({ data: { active: e.bank.active, pending: e.bank.pending } });
+  }
+  if (method === 'POST' && path === '/provider/bank-account') {
+    const bankName = EARNINGS_BANK_NAMES[body?.bank_code];
+    if (!bankName) return validationError('bank_code', 'Bank tidak didukung.');
+    const acc = String(body?.account_number ?? '');
+    if (!/^\d{6,20}$/.test(acc)) {
+      return validationError('account_number', 'Nomor rekening harus 6–20 digit angka.');
+    }
+    const holder = String(body?.holder_name ?? '').trim();
+    if (holder.length < 3 || holder.length > 100) {
+      return validationError('holder_name', 'Nama pemilik rekening harus 3–100 karakter.');
+    }
+    bankSeq += 1;
+    const pending = {
+      id: `bank-pending-${bankSeq}`,
+      bank_code: body.bank_code,
+      bank_name: bankName,
+      masked: `****${acc.slice(-4)}`,
+      holder_name: holder,
+      usable_from: null,
+      usable_now: false,
+      status: 'pending',
+    };
+    e.bank.pending = pending;
+    e.otpAttemptsLeft = 5;
+    return json({ data: { pending, otp_expires_at: '2026-12-10T06:45:00.000Z' } }, 202);
+  }
+  if (method === 'POST' && path === '/provider/bank-account/verify-otp') {
+    if (e.otpError) return json(...e.otpError);
+    if (!e.bank.pending) return notFound('Tidak ada permintaan verifikasi rekening.');
+    if (body?.code !== e.otpCode) {
+      e.otpAttemptsLeft = Math.max(0, (e.otpAttemptsLeft ?? 5) - 1);
+      if (e.otpAttemptsLeft === 0) {
+        return json(
+          {
+            error: {
+              code: 'OTP_LOCKED',
+              message: 'Terlalu banyak percobaan salah. Silakan kirim kode baru.',
+            },
+          },
+          429,
+        );
+      }
+      return json(
+        {
+          error: {
+            code: 'OTP_INVALID',
+            message: `Kode verifikasi salah. Sisa ${e.otpAttemptsLeft} percobaan.`,
+          },
+        },
+        400,
+      );
+    }
+    const activated = {
+      ...e.bank.pending,
+      status: 'active',
+      usable_now: false,
+      usable_from: '2026-12-11T06:30:00.000Z',
+    };
+    e.bank.active = activated;
+    e.bank.pending = null;
+    e.summary.can_withdraw = false;
+    e.summary.reason = 'BANK_ACCOUNT_COOLDOWN';
+    e.summary.reason_message =
+      'Rekening baru bisa dipakai mulai Jumat, 11 Desember 2026 13.30 WIB.';
+    e.summary.reason_detail = { usable_from: activated.usable_from };
+    return json({ data: { active: activated, pending: null } }, 200);
+  }
+  return null;
+}
+
 /** Status tiruan yang bisa diatur test. */
 export const fakeApi = {
   /** Semua permintaan yang diterima: { method, path, body }. */
@@ -470,6 +753,8 @@ export const fakeApi = {
   providerReviews: {},
   /** Data milik provider di balik endpoint /provider/*. */
   provider: demoProviderState(),
+  /** Data pendapatan, pencairan, dan rekening penyedia. */
+  earnings: demoEarningsState(),
   /** Data milik admin di balik endpoint /admin/*. */
   admin: demoAdminState(),
   reset() {
@@ -485,11 +770,14 @@ export const fakeApi = {
     this.account = demoAccount();
     this.providerReviews = {};
     this.provider = demoProviderState();
+    this.earnings = demoEarningsState();
     this.admin = demoAdminState();
     bookingSeq = 0;
     addressSeq = 0;
     providerServiceSeq = 0;
     adminCategorySeq = 0;
+    payoutSeq = 0;
+    bankSeq = 0;
   },
 };
 
@@ -502,7 +790,18 @@ export async function fakeFetch(input, init = {}) {
   const method = (init.method ?? 'GET').toUpperCase();
   const path = url.href.startsWith(BASE) ? url.pathname.replace('/api/v1', '') : url.pathname;
   const body = init.body ? JSON.parse(init.body) : undefined;
-  fakeApi.calls.push({ method, path, search: url.search, body });
+  const rawHeaders = init.headers ?? {};
+  const idempotencyKey =
+    rawHeaders instanceof Headers
+      ? rawHeaders.get('Idempotency-Key')
+      : (rawHeaders['Idempotency-Key'] ?? rawHeaders['idempotency-key'] ?? null);
+  fakeApi.calls.push({
+    method,
+    path,
+    search: url.search,
+    body,
+    ...(idempotencyKey ? { idempotencyKey } : {}),
+  });
 
   if (fakeApi.offline) throw new TypeError('Failed to fetch');
 
@@ -875,6 +1174,15 @@ export async function fakeFetch(input, init = {}) {
     if (!row) return notFound('Layanan tidak ditemukan.');
     Object.assign(row, body ?? {});
     return json({ data: { ...row } });
+  }
+
+  if (
+    path.startsWith('/provider/earnings') ||
+    path === '/provider/payouts' ||
+    path.startsWith('/provider/bank-account')
+  ) {
+    const response = earningsRoute(method, path, url.searchParams, body, idempotencyKey);
+    if (response) return response;
   }
 
   const bookingPay = /^\/bookings\/([^/]+)\/pay$/.exec(path);
