@@ -417,6 +417,38 @@
   }
 }
 
+/* Tombol Filter hanya di HP: kelima filter dilipat supaya hasil pencarian langsung terlihat. */
+.search-panel__filters-toggle {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .search-panel__filters-toggle {
+    display: inline-flex;
+    width: 100%;
+    justify-content: center;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+  }
+
+  .search-panel__filters-count {
+    padding: 2px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--color-primary);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .search-panel__filters:not(.is-open) {
+    display: none;
+  }
+
+  .search-panel__filters.is-open {
+    margin-top: var(--space-3);
+  }
+}
+
 /* ===== Tata letak daftar + peta SIG (gaya Airbnb) ===== */
 .search-split {
   display: grid;
@@ -493,6 +525,8 @@
 
   .search-split__list {
     display: grid;
+    /* Ruang untuk tombol mengambang Tampilkan peta agar kartu terakhir tidak tertutup. */
+    padding-bottom: 88px;
   }
 
   .search-split .results__grid {

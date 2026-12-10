@@ -5,6 +5,7 @@ import {
   PRICE_OPTIONS,
   RATING_OPTIONS,
 } from '@/features/search/catalog';
+import { useState } from 'react';
 import { describeActiveFilters } from '@/features/search/searchProviders';
 import {
   CalendarIcon,
@@ -64,6 +65,8 @@ const FILTERS = [
 /** Section 3. PANEL PENCARIAN — kata kunci + 5 filter. Filter langsung diterapkan saat diubah. */
 export default function SearchPanel({ criteria, onSearch, onFilterChange, onReset }) {
   const active = describeActiveFilters(criteria);
+  // Di HP kelima filter disembunyikan di balik tombol Filter agar hasil langsung terlihat.
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const handleSubmit = (event) => {
     event.preventDefault();
@@ -102,7 +105,24 @@ export default function SearchPanel({ criteria, onSearch, onFilterChange, onRese
           </button>
         </div>
 
-        <div className="search-panel__filters">
+        <button
+          type="button"
+          className="btn btn--outline search-panel__filters-toggle"
+          aria-expanded={filtersOpen}
+          aria-controls="search-filters"
+          onClick={() => setFiltersOpen((open) => !open)}
+        >
+          <FilterIcon />
+          {filtersOpen ? 'Sembunyikan filter' : 'Filter'}
+          {active.length > 0 && (
+            <span className="search-panel__filters-count">{active.length} aktif</span>
+          )}
+        </button>
+
+        <div
+          id="search-filters"
+          className={`search-panel__filters${filtersOpen ? ' is-open' : ''}`}
+        >
           {FILTERS.map(({ key, id, label, icon: Icon, placeholder, options }) => (
             <div key={key} className="search-panel__filter">
               <label htmlFor={id} className="search-panel__label">

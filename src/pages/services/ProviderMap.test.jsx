@@ -3,6 +3,8 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import L from 'leaflet';
 import { MemoryRouter } from 'react-router';
+import jahitIcon from '@/assets/icons/cat-jahit.svg';
+import locationIcon from '@/assets/icons/location.svg';
 import ProviderMap from './ProviderMap';
 
 const PROVIDER = {
@@ -69,5 +71,35 @@ describe('ProviderMap: keyboard & fallback (QA-03)', () => {
 
     act(() => layers[0].fire('tileload'));
     expect(screen.queryByText(/gambar peta belum bisa dimuat/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('ProviderMap: pin tanpa harga', () => {
+  it('pin penyedia berisi ikon kategori dan tidak menampilkan harga', () => {
+    render(<Harness />);
+    const pin = screen.getByRole('button', { name: /siti nurjanah, jahit/i });
+    expect(pin).not.toHaveTextContent(/Rp/);
+    expect(pin.querySelector('img.pm-pin__icon')).toHaveAttribute('src', jahitIcon);
+    expect(pin).toHaveAccessibleName(/mulai Rp\s?30\.000/i);
+  });
+
+  it('kategori tanpa ikon memakai ikon lokasi umum', () => {
+    render(<Harness providers={[{ ...PROVIDER, categorySlug: 'lainnya', category: 'Lainnya' }]} />);
+    const pin = screen.getByRole('button', { name: /siti nurjanah/i });
+    expect(pin.querySelector('img.pm-pin__icon')).toHaveAttribute('src', locationIcon);
+  });
+
+  it('penyedia bertumpuk tampil sebagai lingkaran jumlah tanpa harga', () => {
+    render(
+      <Harness
+        providers={[
+          PROVIDER,
+          { ...PROVIDER, id: 'p-2', name: 'Rina Marlina', initials: 'RM', priceFrom: 50000 },
+        ]}
+      />,
+    );
+    const cluster = document.querySelector('.pm-cluster');
+    expect(cluster).toHaveTextContent('2');
+    expect(cluster).not.toHaveTextContent(/Rp/);
   });
 });
