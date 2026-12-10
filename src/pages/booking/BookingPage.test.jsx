@@ -530,6 +530,41 @@ describe('Pesan Layanan', () => {
     expect(screen.getByText(/terpilih:/i)).toHaveTextContent('belum lengkap');
   });
 
+  it('kalender memakai roving tabindex: satu tanggal tabIndex 0, panah memindahkan fokus tanpa memilih, Enter memilih', async () => {
+    const user = userEvent.setup();
+    renderAt('/pesan/rizki-maulana?tanggal=2026-10-21&langkah=2', customer);
+
+    expect(await screen.findByRole('heading', { level: 2, name: /pilih jadwal/i })).toBeVisible();
+    const calendar = screen.getByRole('group', { name: /pilih tanggal/i });
+    expect(calendar).toHaveAccessibleDescription(
+      'Gunakan tombol panah untuk berpindah tanggal, Enter untuk memilih.',
+    );
+
+    const dayButtons = within(calendar).getAllByRole('button');
+    const tabbable = dayButtons.filter((button) => button.tabIndex === 0);
+    expect(tabbable).toHaveLength(1);
+    expect(tabbable[0]).toHaveAccessibleName(/rabu, 21 oktober 2026/i);
+
+    tabbable[0].focus();
+    await user.keyboard('{ArrowRight}');
+
+    const thu22 = within(calendar).getByRole('button', { name: /kamis, 22 oktober 2026/i });
+    expect(thu22).toHaveFocus();
+    expect(thu22).toHaveAttribute('aria-pressed', 'false');
+    expect(tabbable[0]).toHaveAttribute('aria-pressed', 'true');
+    expect(dayButtons.filter((button) => button.tabIndex === 0)).toEqual([thu22]);
+
+    await user.keyboard('{Enter}');
+    expect(thu22).toHaveAttribute('aria-pressed', 'true');
+    expect(within(summary()).getByText('Kamis, 22 Oktober 2026')).toBeInTheDocument();
+
+    // Lewati hari libur (Minggu, 25 Oktober 2026) saat menekan ArrowRight dari Sabtu, 24 Oktober.
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}');
+    const mon26 = within(calendar).getByRole('button', { name: /senin, 26 oktober 2026/i });
+    expect(mon26).toHaveFocus();
+    expect(mon26).toHaveAttribute('aria-pressed', 'false');
+  });
+
   it('server tidak bisa dihubungi saat memuat profil → Coba Lagi', async () => {
     const user = userEvent.setup();
     fakeApi.offline = true;

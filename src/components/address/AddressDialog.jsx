@@ -170,6 +170,8 @@ function AddressForm({ initialCenter, address, locationOnly = false, onSave, onC
   const id = useId();
   const editing = Boolean(address);
   const mapRef = useRef(null);
+  const searchInputRef = useRef(null);
+  const textPointerDown = useRef(false);
   // Alamat yang diubah sudah berisi teks sendiri: titik peta tidak menimpanya.
   const textEdited = useRef(editing);
   const firstPoint = useRef(true);
@@ -179,6 +181,7 @@ function AddressForm({ initialCenter, address, locationOnly = false, onSave, onC
     ADDRESS_LABELS.includes(address?.label) ? address.label : 'Rumah',
   );
   const [text, setText] = useState(address?.text ?? '');
+  const [autoFilled, setAutoFilled] = useState(false);
   const [area, setArea] = useState(address?.area ?? '');
   const [detail, setDetail] = useState(address?.detail ?? '');
   const [primary, setPrimary] = useState(false);
@@ -204,8 +207,17 @@ function AddressForm({ initialCenter, address, locationOnly = false, onSave, onC
       reverseGeocode(point, controller.signal).then(
         (found) => {
           setArea(found.area);
-          if (!textEdited.current) setText(found.text.slice(0, ADDRESS_TEXT_MAX));
-          setGeo({ state: 'idle', message: '' });
+          if (!textEdited.current) {
+            setText(found.text.slice(0, ADDRESS_TEXT_MAX));
+            setAutoFilled(true);
+            setGeo({
+              state: 'idle',
+              message:
+                'Alamat lengkap terisi otomatis dari titik peta. Periksa dan ubah bila perlu.',
+            });
+          } else {
+            setGeo({ state: 'idle', message: '' });
+          }
         },
         (err) => {
           if (err?.name === 'AbortError') return;
@@ -319,12 +331,18 @@ function AddressForm({ initialCenter, address, locationOnly = false, onSave, onC
         <div className="input-shell">
           <SearchIcon className="input-shell__icon" />
           <input
+            ref={searchInputRef}
             id={`${id}-search`}
             type="search"
             className="input-shell__control"
             placeholder="Cari jalan, gedung, atau daerah"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              if (search.state === 'selected') {
+                setSearch({ state: 'idle', results: [], message: '' });
+              }
+            }}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
                 event.preventDefault();
@@ -342,7 +360,7 @@ function AddressForm({ initialCenter, address, locationOnly = false, onSave, onC
           Mencari lokasi…
         </p>
       )}
-      {search.state === 'error' && (
+      {(search.state === 'error' || search.state === 'selected') && search.message && (
         <p className="field-hint" role="status">
           {search.message}
         </p>
@@ -356,7 +374,12 @@ function AddressForm({ initialCenter, address, locationOnly = false, onSave, onC
                 onClick={() => {
                   textEdited.current = false;
                   moveTo(result);
-                  setSearch({ state: 'idle', results: [] });
+                  setSearch({
+                    state: 'selected',
+                    results: [],
+                    message: `Titik dipindah ke ${result.name}.`,
+                  });
+                  searchInputRef.current?.focus();
                 }}
               >
                 <MapPinIcon size={18} />
@@ -427,8 +450,25 @@ function AddressForm({ initialCenter, address, locationOnly = false, onSave, onC
             className="input-shell__control"
             placeholder="Nama jalan, nomor rumah, kelurahan, kecamatan, kota"
             value={text}
+            onPointerDown={() => {
+              textPointerDown.current = true;
+            }}
+            onMouseDown={() => {
+              textPointerDown.current = true;
+            }}
+            onFocus={(event) => {
+              const fromPointer = textPointerDown.current;
+              textPointerDown.current = false;
+              if (!fromPointer && autoFilled) {
+                event.currentTarget.select();
+              }
+            }}
+            onBlur={() => {
+              textPointerDown.current = false;
+            }}
             onChange={(event) => {
               textEdited.current = true;
+              setAutoFilled(false);
               setText(event.target.value);
               if (error) setError('');
             }}

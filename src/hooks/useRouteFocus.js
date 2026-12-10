@@ -11,15 +11,17 @@ export function useRouteFocus(ref) {
   const { pathname, hash } = useLocation();
   const previousPathname = useRef(pathname);
   const navigationType = useNavigationType();
+  const initialMount = useRef({ navigationType, hash });
 
   // Layout baru terpasang karena navigasi di dalam aplikasi (mis. Masuk → Beranda):
-  // mulai dari atas, jangan mewarisi posisi gulir halaman sebelumnya. Muat ulang/Back
-  // (POP) dibiarkan agar browser memulihkan posisi gulirnya sendiri.
+  // mulai dari atas lalu fokuskan konten utama. Muat ulang/Back (POP) dibiarkan agar
+  // browser memulihkan posisi gulir & fokusnya sendiri.
   useEffect(() => {
-    if (navigationType !== 'POP' && !hash) window.scrollTo(0, 0);
-    // Hanya saat layout pertama kali terpasang.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const { navigationType: initialNav, hash: initialHash } = initialMount.current;
+    if (initialNav === 'POP') return;
+    if (!initialHash) window.scrollTo(0, 0);
+    ref.current?.focus({ preventScroll: true });
+  }, [ref]);
 
   useEffect(() => {
     if (previousPathname.current === pathname) return;
