@@ -960,6 +960,8 @@ export const fakeApi = {
   account: demoAccount(),
   /** Ulasan publik per id penyedia untuk GET /providers/:id/reviews. */
   providerReviews: {},
+  /** Rentang jam terisi per tanggal (`YYYY-MM-DD`) untuk GET /providers/:id/booked-slots. */
+  bookedSlots: {},
   /** Data milik provider di balik endpoint /provider/*. */
   provider: demoProviderState(),
   /** Data pendapatan, pencairan, dan rekening penyedia. */
@@ -980,6 +982,7 @@ export const fakeApi = {
     this.payError = null;
     this.account = demoAccount();
     this.providerReviews = {};
+    this.bookedSlots = {};
     this.provider = demoProviderState();
     this.earnings = demoEarningsState();
     this.admin = demoAdminState();
@@ -1051,6 +1054,12 @@ export async function fakeFetch(input, init = {}) {
   if (method === 'GET' && provider) {
     const profile = providerProfile(decodeURIComponent(provider[1]));
     return profile ? json({ data: profile }) : notFound('Penyedia jasa tidak ditemukan.');
+  }
+
+  const bookedSlots = /^\/providers\/([^/]+)\/booked-slots$/.exec(path);
+  if (method === 'GET' && bookedSlots) {
+    const date = url.searchParams.get('date') ?? '';
+    return json({ data: fakeApi.bookedSlots[date] ?? [] });
   }
 
   const publicReviews = /^\/providers\/([^/]+)\/reviews$/.exec(path);

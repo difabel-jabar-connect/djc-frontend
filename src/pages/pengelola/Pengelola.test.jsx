@@ -137,9 +137,9 @@ describe('Panel Pengelola', () => {
     expect(screen.getByRole('list', { name: 'Pesanan per status' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /pesanan per kategori/i })).toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText('Status:'), 'menunggu');
+    await user.selectOptions(screen.getByLabelText('Status:'), 'menunggu_bayar');
     const table = within(screen.getByRole('table', { name: /daftar pesanan/i }));
-    table.getAllByText('Menunggu').forEach((badge) => expect(badge).toBeInTheDocument());
+    table.getAllByText('Menunggu pembayaran').forEach((badge) => expect(badge).toBeInTheDocument());
     await user.click(table.getByRole('button', { name: 'Detail pesanan BK-0013' }));
     expect(screen.getByRole('dialog', { name: 'BK-0013' })).toBeInTheDocument();
   });

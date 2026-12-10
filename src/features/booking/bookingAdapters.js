@@ -88,18 +88,27 @@ export function toWibStamp(iso) {
 
 export const isBackendBooking = (booking) => isBackendId(booking?.id);
 
+/** Perkiraan waktu server saat ini (ms) berdasarkan selisih jam perangkat dan `server_now`. */
+export function serverNowMs(booking, nowMs = Date.now()) {
+  const offset = Number(booking?.clockOffsetMs);
+  return nowMs + (Number.isFinite(offset) ? offset : 0);
+}
+
 /** Apakah pesanan masih bisa dibayar oleh pelanggan saat `nowMs`? */
 export function isPayable(booking, nowMs = Date.now()) {
   if (!booking?.allowedActions?.includes('pay') || !booking.payDueAt) return false;
   const dueMs = new Date(booking.payDueAt).getTime();
-  return !Number.isNaN(dueMs) && dueMs > nowMs;
+  return !Number.isNaN(dueMs) && dueMs > serverNowMs(booking, nowMs);
 }
 
 /**
  * Mengubah satu objek booking dari `GET /bookings`, `GET /bookings/:id`, atau
  * aksi status menjadi model tampilan pelanggan.
  */
-export function fromApiBooking(row) {
+export function fromApiBooking(row, nowMs = Date.now()) {
+  const serverNow = row.server_now ?? null;
+  const parsedServerNow = serverNow ? Date.parse(serverNow) : Number.NaN;
+  const clockOffsetMs = Number.isFinite(parsedServerNow) ? parsedServerNow - nowMs : 0;
   const status = mapStatus(row.status, 'menunggu_bayar');
   const hourly = row.pricing_type_snapshot === 'hourly';
   const startTime = String(row.start_time ?? '09:00').slice(0, 5);
@@ -175,6 +184,8 @@ export function fromApiBooking(row) {
     payUrl: row.payment?.pay_url ?? null,
     paidAt: row.payment?.paid_at ?? null,
     refundedAt: row.payment?.refunded_at ?? null,
+    serverNow,
+    clockOffsetMs,
     providerDoneAt: row.provider_done_at ?? null,
     confirmDueAt: row.confirm_due_at ?? null,
     completedAt: row.completed_at ?? null,

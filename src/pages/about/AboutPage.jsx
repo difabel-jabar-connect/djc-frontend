@@ -91,10 +91,14 @@ const FLOW = [
     icon: PersonIcon,
   },
   { title: 'Lihat Lokasi', text: 'Cek posisi penyedia di peta interaktif.', icon: MapFoldIcon },
-  { title: 'Pesan', text: 'Pilih layanan, tanggal, waktu, dan alamat.', icon: CalendarIcon },
+  {
+    title: 'Pesan',
+    text: 'Pilih layanan, tanggal, waktu, dan alamat, lalu bayar.',
+    icon: CalendarIcon,
+  },
   {
     title: 'Layanan Berjalan',
-    text: 'Penyedia menerima dan mengerjakan pesanan.',
+    text: 'Penyedia mengerjakan pesanan sesuai jadwal hingga selesai.',
     icon: RotateCwIcon,
   },
   {
@@ -104,7 +108,7 @@ const FLOW = [
   },
 ];
 
-const STATUS_FLOW = ['menunggu', 'diterima', 'berjalan', 'selesai'];
+const STATUS_FLOW = ['menunggu_bayar', 'dibayar', 'berjalan', 'selesai'];
 
 const MAP_FEATURES = [
   {
@@ -327,7 +331,8 @@ export default function AboutPage() {
               </ol>
               <p className="about-note">
                 <InfoIcon size={18} />
-                Pesanan dapat dibatalkan sebelum selesai.
+                Pesanan bisa dibatalkan sebelum dikerjakan. Bila sudah dibayar, dana dikembalikan
+                penuh.
               </p>
             </div>
             <div className="about-card about-card--row">
@@ -335,7 +340,8 @@ export default function AboutPage() {
                 <WalletIcon size={24} />
               </span>
               <p className="about-card__strong">
-                Pembayaran dilakukan langsung kepada penyedia, di luar platform.
+                Pembayaran lewat platform yang aman. Dana diteruskan ke penyedia setelah layanan
+                selesai.
               </p>
             </div>
           </div>

@@ -112,6 +112,7 @@ describe('Pesan Layanan', () => {
     expect(stepTitle).toHaveFocus();
     expect(router.state.location.search).toBe('?langkah=2');
     expect(stepper()).toHaveTextContent('Pilih LayananSelesai');
+    expect(stepper()).toHaveTextContent('Langkah 2 dari 4 · Jadwal');
 
     await next(user);
     const alert = screen.getByRole('alert');
@@ -488,6 +489,45 @@ describe('Pesan Layanan', () => {
     expect(router.state.location.state).toEqual({
       from: '/pesan/rizki-maulana?langkah=4',
     });
+  });
+
+  it('jam yang sudah terisi dinonaktifkan dengan label terisi dan membatasi durasi', async () => {
+    fakeApi.bookedSlots['2026-10-21'] = [{ start_time: '10:00', end_time: '12:00' }];
+    const user = userEvent.setup();
+    renderAt('/pesan/rizki-maulana?tanggal=2026-10-21&langkah=2', customer);
+
+    expect(await screen.findByRole('heading', { level: 2, name: /pilih jadwal/i })).toBeVisible();
+    const booked10 = await screen.findByRole('button', { name: '10.00 WIB, terisi' });
+    expect(booked10).toBeDisabled();
+    expect(booked10).toHaveTextContent('Terisi');
+    // Default durasi 2 jam → 09.00–11.00 bertumpuk dengan 10.00–12.00 sehingga 09.00 ikut terisi.
+    expect(screen.getByRole('button', { name: '09.00 WIB, terisi' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '11.00 WIB, terisi' })).toBeDisabled();
+
+    // Pilih 08.00 (durasi default 2 jam → 08.00–10.00 aman), tombol Tambah durasi nonaktif agar tidak menabrak 10.00.
+    const slot08 = screen.getByRole('button', { name: '08.00 WIB' });
+    expect(slot08).toBeEnabled();
+    await user.click(slot08);
+    expect(screen.getByRole('button', { name: 'Tambah durasi' })).toBeDisabled();
+  });
+
+  it('pilihan jam yang ternyata terisi dikosongkan dengan pesan status', async () => {
+    fakeApi.bookedSlots['2026-10-20'] = [];
+    fakeApi.bookedSlots['2026-10-21'] = [{ start_time: '10:00', end_time: '12:00' }];
+    const user = userEvent.setup();
+    renderAt('/pesan/rizki-maulana?tanggal=2026-10-20&langkah=2', customer);
+
+    await screen.findByRole('heading', { level: 2, name: /pilih jadwal/i });
+    const slot10 = await screen.findByRole('button', { name: '10.00 WIB' });
+    await user.click(slot10);
+    expect(slot10).toHaveAttribute('aria-pressed', 'true');
+
+    // Pindah ke tanggal yang jam 10.00-nya sudah terisi → pilihan dikosongkan & tampil pesan status.
+    await user.click(screen.getByRole('button', { name: /rabu, 21 oktober 2026/i }));
+    const conflict = await screen.findByText('Jam 10.00 baru saja terisi. Pilih jam lain.');
+    expect(conflict).toHaveAttribute('role', 'status');
+    expect(screen.getByRole('button', { name: '10.00 WIB, terisi' })).toBeDisabled();
+    expect(screen.getByText(/terpilih:/i)).toHaveTextContent('belum lengkap');
   });
 
   it('server tidak bisa dihubungi saat memuat profil → Coba Lagi', async () => {

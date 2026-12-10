@@ -3,7 +3,7 @@ import { Link, useLocation, useParams } from 'react-router';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useCustomer } from '@/context/useCustomer';
 import { getBookingDetail, payBooking } from '@/features/booking/bookingApi';
-import { isBackendBooking, isPayable } from '@/features/booking/bookingAdapters';
+import { isBackendBooking, isPayable, serverNowMs } from '@/features/booking/bookingAdapters';
 import { BOOKING_STATUS, bookingTotal, findBooking } from '@/features/booking/customerBookings';
 import { bookingProvider } from '@/features/booking/bookingProvider';
 import { formatCountdown, formatWib } from '@/features/booking/payment';
@@ -30,8 +30,11 @@ import {
 } from '@/components/ui/icons';
 import './paymentStatus.css';
 
-const POLL_INTERVAL_MS = 3000;
+const FAST_POLL_INTERVAL_MS = 3000;
+const SLOW_POLL_INTERVAL_MS = 10000;
+const FAST_POLL_WINDOW_MS = 60000;
 const MAX_POLL_FAILURES = 3;
+const FAILED_PAYMENT_REASON = 'Pembayaran gagal.';
 const PAID_STATUSES = ['dibayar', 'berjalan', 'selesai'];
 const CANCELLED_STATUSES = ['dibatalkan', 'dikembalikan'];
 
@@ -78,6 +81,7 @@ export default function PaymentStatusPage() {
     () => !booking && (bookingsStatus === 'loading' || isBackendId(code)),
   );
   const [now, setNow] = useState(() => Date.now());
+  const [openedAt] = useState(() => Date.now());
   const [openingPay, setOpeningPay] = useState(false);
   const [payActionError, setPayActionError] = useState(null);
   const [dismissedRouteError, setDismissedRouteError] = useState(false);
@@ -89,6 +93,9 @@ export default function PaymentStatusPage() {
 
   const payable = bookingStatus === 'menunggu_bayar' && isPayable(booking, now);
 
+  const isPaymentFailed =
+    bookingStatus === 'kedaluwarsa' && booking?.expiredReason === FAILED_PAYMENT_REASON;
+
   const documentTitle = !booking
     ? bookingsStatus === 'loading' || detailLoading
       ? 'Menunggu Pembayaran'
@@ -96,7 +103,9 @@ export default function PaymentStatusPage() {
     : PAID_STATUSES.includes(bookingStatus)
       ? 'Pembayaran Berhasil'
       : bookingStatus === 'kedaluwarsa'
-        ? 'Pembayaran Kedaluwarsa'
+        ? isPaymentFailed
+          ? 'Pembayaran Gagal'
+          : 'Pembayaran Kedaluwarsa'
         : CANCELLED_STATUSES.includes(bookingStatus)
           ? (BOOKING_STATUS[bookingStatus]?.label ?? 'Status Pembayaran')
           : payable
@@ -133,20 +142,41 @@ export default function PaymentStatusPage() {
     return () => window.clearInterval(timerId);
   }, [bookingStatus, payDueAt]);
 
-  // Polling status ke backend tiap 3 detik selama status `menunggu_bayar`.
+  // Polling status ke backend: 3 dtk selama 60 dtk pertama sejak halaman dibuka, lalu 10 dtk.
+  // Berhenti saat tab tidak terlihat dan langsung memuat sekali saat kembali terlihat.
   useEffect(() => {
     if (!bookingId || bookingStatus !== 'menunggu_bayar' || pollError) return undefined;
     let active = true;
     let consecutiveFailures = 0;
     let inFlight = false;
     let controller = null;
+    let timerId = null;
+
+    const nextDelay = () =>
+      Date.now() - openedAt < FAST_POLL_WINDOW_MS ? FAST_POLL_INTERVAL_MS : SLOW_POLL_INTERVAL_MS;
+
+    const clearTimer = () => {
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+        timerId = null;
+      }
+    };
+
+    const scheduleNext = () => {
+      clearTimer();
+      if (!active || document.visibilityState === 'hidden') return;
+      timerId = window.setTimeout(pollOnce, nextDelay());
+    };
 
     const pollOnce = async () => {
-      if (!active || inFlight) return;
+      clearTimer();
+      if (!active || document.visibilityState === 'hidden' || inFlight) return;
       inFlight = true;
-      controller = new AbortController();
+      const myController = new AbortController();
+      controller = myController;
+      let failedOut = false;
       try {
-        const raw = await getBookingDetail(bookingId, { signal: controller.signal });
+        const raw = await getBookingDetail(bookingId, { signal: myController.signal });
         if (!active) return;
         consecutiveFailures = 0;
         if (raw) upsertBooking(raw);
@@ -154,25 +184,51 @@ export default function PaymentStatusPage() {
         if (!active || error?.name === 'AbortError') return;
         consecutiveFailures += 1;
         if (consecutiveFailures >= MAX_POLL_FAILURES) {
+          failedOut = true;
           setPollError(
             error?.message || 'Status pembayaran belum bisa diperbarui. Periksa koneksi Anda.',
           );
         }
       } finally {
-        inFlight = false;
+        if (controller === myController) {
+          inFlight = false;
+          controller = null;
+          if (active && !failedOut && document.visibilityState !== 'hidden') {
+            scheduleNext();
+          }
+        }
       }
     };
 
-    if (pollRetryKey > 0) {
-      pollOnce();
+    const handleVisibilityChange = () => {
+      if (!active) return;
+      if (document.visibilityState === 'hidden') {
+        clearTimer();
+        controller?.abort();
+        controller = null;
+        inFlight = false;
+      } else {
+        pollOnce();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    if (document.visibilityState !== 'hidden') {
+      if (pollRetryKey > 0) {
+        pollOnce();
+      } else {
+        scheduleNext();
+      }
     }
-    const timerId = window.setInterval(pollOnce, POLL_INTERVAL_MS);
+
     return () => {
       active = false;
-      window.clearInterval(timerId);
+      clearTimer();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       controller?.abort();
     };
-  }, [bookingId, bookingStatus, pollError, pollRetryKey, upsertBooking]);
+  }, [bookingId, bookingStatus, openedAt, pollError, pollRetryKey, upsertBooking]);
 
   const resolvedState = booking
     ? `${booking.status}:${booking.status === 'menunggu_bayar' ? (payable ? 'open' : 'overdue') : 'final'}`
@@ -195,6 +251,7 @@ export default function PaymentStatusPage() {
     setDismissedRouteError(true);
     try {
       const result = await payBooking(booking.id);
+      if (result?.booking) upsertBooking(result.booking);
       if (!result?.pay_url) {
         throw new Error('Link pembayaran tidak tersedia. Coba lagi.');
       }
@@ -269,7 +326,7 @@ export default function PaymentStatusPage() {
   const provider = bookingProvider(booking);
   const providerId = booking.providerId || provider.id;
   const routePayError = !dismissedRouteError ? location.state?.payError : null;
-  const remainingMs = payDueAt ? new Date(payDueAt).getTime() - now : 0;
+  const remainingMs = payDueAt ? new Date(payDueAt).getTime() - serverNowMs(booking, now) : 0;
   const remainingMinutes = remainingMs > 0 ? Math.ceil(remainingMs / 60000) : 0;
 
   if (PAID_STATUSES.includes(booking.status)) {
@@ -312,6 +369,7 @@ export default function PaymentStatusPage() {
   }
 
   if (booking.status === 'kedaluwarsa') {
+    const failed = booking.expiredReason === FAILED_PAYMENT_REASON;
     return (
       <div className="payment-status-page">
         <div className="container">
@@ -321,14 +379,15 @@ export default function PaymentStatusPage() {
                 className="payment-status__icon payment-status__icon--neutral"
                 aria-hidden="true"
               >
-                <ClockIcon size={36} />
+                {failed ? <XCircleIcon size={36} /> : <ClockIcon size={36} />}
               </span>
               <h1 id="payment-status-title" ref={titleRef} tabIndex={-1}>
-                Pembayaran kedaluwarsa
+                {failed ? 'Pembayaran gagal' : 'Pembayaran kedaluwarsa'}
               </h1>
               <p className="payment-status__lead">
-                {booking.expiredReason ||
-                  'Batas waktu pembayaran sudah lewat. Silakan pesan ulang.'}
+                {failed
+                  ? 'Pembayaran tidak berhasil. Jadwal sudah dilepas; kamu bisa memesan ulang.'
+                  : 'Pembayaran tidak diterima sampai batas waktu. Jadwal sudah dilepas; kamu bisa memesan ulang.'}
               </p>
             </div>
 

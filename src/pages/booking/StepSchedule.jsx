@@ -1,12 +1,21 @@
-import { MAX_DURATION, formatLongDate } from '@/features/booking/schedule';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { MAX_DURATION, formatLongDate, startHourOf } from '@/features/booking/schedule';
 import { isHourly, minHoursOf, priceLabel, timeLabel } from '@/features/booking/bookingDraft';
+import { useBookedSlots } from '@/features/booking/useBookedSlots';
 import { BriefcaseIcon, CheckIcon, ClockIcon, MinusIcon, PlusIcon } from '@/components/ui/icons';
 import BookingCalendar from './BookingCalendar';
 import { StepHeading } from './StepParts';
 
+function toMinutes(time) {
+  const match = /^(\d{1,2})[:.](\d{2})/.exec(String(time ?? '').trim());
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
 /**
  * Langkah 2 — tanggal, jam mulai, dan durasi. Jam mulai (`slots`) dihitung dari jadwal
- * penyedia pada tanggal terpilih; durasi dibatasi minimal paket dan jam tutup slot.
+ * penyedia pada tanggal terpilih; jam yang bertumpuk dengan pesanan lain dinonaktifkan dan
+ * durasi dibatasi minimal paket, jam tutup slot, serta awal rentang terisi berikutnya.
  */
 export default function StepSchedule({
   profile,
@@ -22,9 +31,65 @@ export default function StepSchedule({
 }) {
   const hourly = isHourly(pkg);
   const minHours = minHoursOf(pkg);
-  const maxHours = slots.find((s) => s.slot === draft.start)?.maxHours ?? MAX_DURATION;
+  const booked = useBookedSlots(profile?.id, date);
+  const [conflictSlot, setConflictSlot] = useState('');
+  const updateRef = useRef(update);
+  updateRef.current = update;
+
+  const bookedRanges = useMemo(
+    () =>
+      booked.ranges
+        .map((range) => ({
+          start: toMinutes(range?.start_time),
+          end: toMinutes(range?.end_time),
+        }))
+        .filter((range) => range.start != null && range.end != null && range.end > range.start),
+    [booked.ranges],
+  );
+
+  const slotOptions = useMemo(
+    () =>
+      slots.map((option) => {
+        const startMin = startHourOf(option.slot) * 60;
+        const checkDuration = hourly ? Math.min(hours, option.maxHours) : 1;
+        const endMin = startMin + checkDuration * 60;
+        const overlaps = bookedRanges.some((r) => startMin < r.end && r.start < endMin);
+        const nextBookedStart = bookedRanges
+          .filter((r) => r.start > startMin)
+          .reduce((min, r) => Math.min(min, r.start), Infinity);
+        const maxBeforeBooked =
+          nextBookedStart < Infinity
+            ? Math.floor((nextBookedStart - startMin) / 60)
+            : option.maxHours;
+        const effectiveMaxHours = overlaps
+          ? 0
+          : Math.max(minHours, Math.min(option.maxHours, maxBeforeBooked));
+        return {
+          ...option,
+          baseMaxHours: option.maxHours,
+          maxHours: effectiveMaxHours,
+          booked: overlaps,
+        };
+      }),
+    [slots, bookedRanges, hourly, hours, minHours],
+  );
+
+  const selectedOption = slotOptions.find((s) => s.slot === draft.start);
+  const maxHours = selectedOption ? selectedOption.maxHours : MAX_DURATION;
+  const limitedByBooked = Boolean(
+    selectedOption && selectedOption.maxHours < selectedOption.baseMaxHours,
+  );
+  const chosenBooked =
+    booked.status === 'ready' && Boolean(draft.start) && Boolean(selectedOption?.booked);
+
+  useEffect(() => {
+    if (!chosenBooked) return;
+    setConflictSlot(draft.start);
+    updateRef.current({ start: '' });
+  }, [chosenBooked, draft.start]);
 
   const pickStart = ({ slot, maxHours: limit }) => {
+    setConflictSlot('');
     update({ start: slot, duration: Math.max(minHours, Math.min(draft.duration, limit)) });
   };
 
@@ -71,7 +136,10 @@ export default function StepSchedule({
               today={today}
               value={date}
               workDays={profile.workDays}
-              onChange={(value) => update({ date: value })}
+              onChange={(value) => {
+                setConflictSlot('');
+                update({ date: value });
+              }}
               labelId="lbl-tanggal"
               invalid={Boolean(errors['booking-date'])}
             />
@@ -104,6 +172,9 @@ export default function StepSchedule({
             <ClockIcon size={16} />
             Jam layanan penyedia: {profile.hours}
           </p>
+          {booked.status === 'loading' && (
+            <p className="field-hint">Memeriksa jam yang tersedia…</p>
+          )}
           <div
             id="booking-time"
             tabIndex={-1}
@@ -111,20 +182,27 @@ export default function StepSchedule({
             aria-labelledby="lbl-waktu"
             className="time-slots time-slots--3"
           >
-            {slots.map((option) => (
+            {slotOptions.map((option) => (
               <button
                 key={option.slot}
                 type="button"
                 className="time-slot"
-                aria-label={`${option.slot} WIB`}
+                aria-label={option.booked ? `${option.slot} WIB, terisi` : `${option.slot} WIB`}
                 aria-pressed={draft.start === option.slot}
+                disabled={option.booked}
                 onClick={() => pickStart(option)}
               >
                 {draft.start === option.slot && <CheckIcon size={18} />}
-                {option.slot}
+                <span>{option.slot}</span>
+                {option.booked && <span className="time-slot__full">Terisi</span>}
               </button>
             ))}
           </div>
+          {conflictSlot && (
+            <p className="field-hint" role="status">
+              Jam {conflictSlot} baru saja terisi. Pilih jam lain.
+            </p>
+          )}
           {!slots.length && (
             <p className="field-hint" role="status">
               {date
@@ -148,7 +226,9 @@ export default function StepSchedule({
               {draft.start && maxHours < MAX_DURATION && (
                 <>
                   {' '}
-                  Dari jam {draft.start} paling lama {maxHours} jam (sebelum jam tutup penyedia).
+                  Dari jam {draft.start} paling lama {maxHours} jam (
+                  {limitedByBooked ? 'sebelum jam terisi berikutnya' : 'sebelum jam tutup penyedia'}
+                  ).
                 </>
               )}
             </p>

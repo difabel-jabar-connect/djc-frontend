@@ -1,4 +1,10 @@
-import { fromApiBooking, isPayable, STATUS_FROM_API, toWibStamp } from './bookingAdapters';
+import {
+  fromApiBooking,
+  isPayable,
+  serverNowMs,
+  STATUS_FROM_API,
+  toWibStamp,
+} from './bookingAdapters';
 
 const baseRow = (overrides = {}) => ({
   id: '22222222-2222-4222-8222-222222222202',
@@ -229,5 +235,34 @@ describe('bookingAdapters', () => {
     ).toBe(false);
     expect(isPayable({ allowedActions: ['pay'], payDueAt: null }, nowMs)).toBe(false);
     expect(isPayable(null, nowMs)).toBe(false);
+  });
+
+  it('menghitung clockOffsetMs dari server_now dan memakainya pada serverNowMs serta isPayable', () => {
+    const deviceNowMs = Date.parse('2026-11-25T03:35:00.000Z'); // perangkat lebih cepat 10 menit
+    const mapped = fromApiBooking(
+      baseRow({
+        status: 'pending_payment',
+        server_now: '2026-11-25T03:25:00.000Z',
+        payment: {
+          due_at: '2026-11-25T03:30:00.000Z', // 5 menit lagi menurut server, tapi sudah lewat menurut jam perangkat
+          paid_at: null,
+          refunded_at: null,
+          pay_url: null,
+        },
+        allowed_actions: ['pay', 'cancel'],
+      }),
+      deviceNowMs,
+    );
+
+    expect(mapped.serverNow).toBe('2026-11-25T03:25:00.000Z');
+    expect(mapped.clockOffsetMs).toBe(-10 * 60 * 1000);
+    expect(serverNowMs(mapped, deviceNowMs)).toBe(Date.parse('2026-11-25T03:25:00.000Z'));
+    expect(isPayable(mapped, deviceNowMs)).toBe(true);
+    expect(isPayable(mapped, deviceNowMs + 6 * 60 * 1000)).toBe(false);
+
+    const withoutServerNow = fromApiBooking(baseRow(), deviceNowMs);
+    expect(withoutServerNow.serverNow).toBeNull();
+    expect(withoutServerNow.clockOffsetMs).toBe(0);
+    expect(serverNowMs(withoutServerNow, deviceNowMs)).toBe(deviceNowMs);
   });
 });

@@ -837,6 +837,10 @@
   gap: 8px;
 }
 
+.detail-actions--mobile {
+  display: none;
+}
+
 .detail-aside__actions .btn {
   min-height: 52px;
   font-weight: 700;
@@ -1015,6 +1019,16 @@
   .detail-aside {
     position: static;
     padding-top: 0;
+  }
+}
+
+@media (max-width: 900px) {
+  .detail-actions--mobile {
+    display: flex;
+  }
+
+  .detail-actions--desktop {
+    display: none;
   }
 }
 

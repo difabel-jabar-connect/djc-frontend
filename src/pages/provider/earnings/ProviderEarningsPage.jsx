@@ -7,6 +7,7 @@ import { PROVIDER_ID } from '@/features/dashboard/providerDashboardData';
 import { getBankAccounts, getEarningsSummary } from '@/features/earnings/earningsApi';
 import { getProviderProfile } from '@/features/providers/providerProfiles';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { useScrollOverflow } from '@/hooks/useScrollOverflow';
 import { apiErrorMessage } from '@/lib/api/client';
 import { buildProviderPath } from '@/routes/paths';
 import { providerNavItems } from '../providerNav';
@@ -53,6 +54,18 @@ export default function ProviderEarningsPage() {
   const [announcement, setAnnouncement] = useState('');
 
   const tabRefs = useRef({});
+  const tabListRef = useRef(null);
+  useScrollOverflow(tabListRef, activeTab);
+
+  useEffect(() => {
+    const el = tabListRef.current;
+    const active = tabRefs.current[activeTab];
+    if (!el || !active || el.scrollWidth <= el.clientWidth) return;
+    const box = el.getBoundingClientRect();
+    const item = active.getBoundingClientRect();
+    const offset = item.left - box.left + el.scrollLeft;
+    el.scrollLeft = Math.max(0, offset - (el.clientWidth - item.width) / 2);
+  }, [activeTab]);
 
   useEffect(() => {
     if (!live) return undefined;
@@ -177,7 +190,12 @@ export default function ProviderEarningsPage() {
           </div>
         ) : (
           <>
-            <div className="earnings-tabs" role="tablist" aria-label="Bagian pendapatan">
+            <div
+              ref={tabListRef}
+              className="earnings-tabs"
+              role="tablist"
+              aria-label="Bagian pendapatan"
+            >
               {TABS.map((tab, index) => {
                 const selected = tab.id === activeTab;
                 return (

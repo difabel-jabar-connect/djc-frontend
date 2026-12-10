@@ -167,7 +167,7 @@ describe('Halaman Menunggu Pembayaran', () => {
     fakeApi.bookings = [
       apiBooking({
         status: 'expired',
-        status_reason: 'Batas waktu pembayaran 30 menit telah berakhir.',
+        status_reason: 'Batas waktu pembayaran habis.',
         allowed_actions: [],
       }),
     ];
@@ -177,7 +177,11 @@ describe('Halaman Menunggu Pembayaran', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Pembayaran kedaluwarsa' }),
     ).toBeVisible();
-    expect(screen.getByText('Batas waktu pembayaran 30 menit telah berakhir.')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Pembayaran tidak diterima sampai batas waktu. Jadwal sudah dilepas; kamu bisa memesan ulang.',
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Pesan Ulang' })).toHaveAttribute(
       'href',
       '/pesan/44444444-4444-4444-8444-444444444401',
@@ -186,6 +190,116 @@ describe('Halaman Menunggu Pembayaran', () => {
       'href',
       '/bookings',
     );
+  });
+
+  it('status expired dengan alasan gagal menampilkan judul Pembayaran gagal', async () => {
+    fakeApi.bookings = [
+      apiBooking({
+        status: 'expired',
+        status_reason: 'Pembayaran gagal.',
+        allowed_actions: [],
+      }),
+    ];
+
+    renderAt('/bookings/DJC-0002/pembayaran', backendCustomer);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Pembayaran gagal' }),
+    ).toBeVisible();
+    expect(
+      screen.getByText('Pembayaran tidak berhasil. Jadwal sudah dilepas; kamu bisa memesan ulang.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Pesan Ulang' })).toHaveAttribute(
+      'href',
+      '/pesan/44444444-4444-4444-8444-444444444401',
+    );
+  });
+
+  it('hitung mundur memakai offset jam server (server_now), bukan jam perangkat', async () => {
+    // Jam perangkat (BASE_TIME = 07:00Z) meleset +10 menit dibanding server (06:50Z).
+    // Batas pembayaran 07:20Z → sisa waktu menurut server = 30:00 (bukan 20:00).
+    fakeApi.bookings = [
+      apiBooking({
+        server_now: '2026-12-10T06:50:00.000Z',
+        payment: {
+          due_at: '2026-12-10T07:20:00.000Z',
+          paid_at: null,
+          refunded_at: null,
+          pay_url: 'https://pay.test/inv_22222222-2222-4222-8222-222222222202',
+        },
+      }),
+    ];
+
+    renderAt('/bookings/DJC-0002/pembayaran', backendCustomer);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Menunggu pembayaran' }),
+    ).toBeVisible();
+    expect(screen.getByText('30:00')).toBeInTheDocument();
+  });
+
+  it('polling melambat ke 10 detik setelah 60 detik dan berhenti saat tab hidden', async () => {
+    fakeApi.bookings = [apiBooking()];
+    const countDetailCalls = () =>
+      fakeApi.calls.filter(
+        (call) =>
+          call.method === 'GET' && call.path === '/bookings/22222222-2222-4222-8222-222222222202',
+      ).length;
+
+    const setVisibility = (value) => {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => value,
+      });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+
+    try {
+      renderAt('/bookings/DJC-0002/pembayaran', backendCustomer);
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Menunggu pembayaran' }),
+      ).toBeVisible();
+
+      // Lewati 60 detik (20 polling @ 3 detik).
+      for (let i = 0; i < 20; i += 1) {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(3000);
+        });
+      }
+      const callsAt60s = countDetailCalls();
+
+      // Setelah 60 detik: 3 dtk dan 9 dtk belum memicu polling baru.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(9000);
+      });
+      expect(countDetailCalls()).toBe(callsAt60s);
+
+      // Pada detik ke-10: baru memicu 1 polling.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(countDetailCalls()).toBe(callsAt60s + 1);
+
+      // Tab disembunyikan → polling berhenti walau waktu maju 30 detik.
+      const callsBeforeHide = countDetailCalls();
+      await act(async () => {
+        setVisibility('hidden');
+        await vi.advanceTimersByTimeAsync(30000);
+      });
+      expect(countDetailCalls()).toBe(callsBeforeHide);
+
+      // Tab terlihat kembali → langsung memuat sekali.
+      await act(async () => {
+        setVisibility('visible');
+        await Promise.resolve();
+      });
+      await vi.waitFor(() => expect(countDetailCalls()).toBe(callsBeforeHide + 1));
+    } finally {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => 'visible',
+      });
+    }
   });
 
   it('batas pembayaran lewat saat status masih pending menampilkan Batas pembayaran lewat', async () => {

@@ -108,8 +108,9 @@ describe('Halaman Detail Pesanan', () => {
     const user = userEvent.setup();
     renderAt('/bookings/BK-0011', customer);
 
-    expect(screen.getByText('Dana Rp120.000 akan dikembalikan penuh.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Batalkan pesanan BK-0011' }));
+    const aside = within(screen.getByRole('complementary', { name: 'Penyedia dan tindakan' }));
+    expect(aside.getByText('Dana Rp120.000 akan dikembalikan penuh.')).toBeInTheDocument();
+    await user.click(aside.getByRole('button', { name: 'Batalkan pesanan BK-0011' }));
     const dialog = screen.getByRole('dialog', { name: 'Batalkan pesanan?' });
     expect(dialog).toHaveAccessibleDescription(/BK-0011 · Servis Elektronik/);
     expect(dialog).toHaveAccessibleDescription(/Dana Rp120\.000 akan dikembalikan penuh\./);
@@ -136,8 +137,9 @@ describe('Halaman Detail Pesanan', () => {
   it('tombol Kembali menutup dialog tanpa membatalkan dan menampilkan info tanpa biaya', async () => {
     const user = userEvent.setup();
     renderAt('/bookings/BK-0012', customer);
-    expect(screen.getByText('Pesanan dibatalkan tanpa biaya.')).toBeInTheDocument();
-    const trigger = screen.getByRole('button', { name: 'Batalkan pesanan BK-0012' });
+    const aside = within(screen.getByRole('complementary', { name: 'Penyedia dan tindakan' }));
+    expect(aside.getByText('Pesanan dibatalkan tanpa biaya.')).toBeInTheDocument();
+    const trigger = aside.getByRole('button', { name: 'Batalkan pesanan BK-0012' });
 
     await user.click(trigger);
     const dialog = screen.getByRole('dialog', { name: 'Batalkan pesanan?' });
@@ -154,12 +156,13 @@ describe('Halaman Detail Pesanan', () => {
     expect(screen.getByRole('region', { name: 'Kontak & Lokasi' })).toHaveTextContent(
       /ditutup kembali setelah layanan selesai/i,
     );
+    const aside = within(screen.getByRole('complementary', { name: 'Penyedia dan tindakan' }));
     expect(
-      screen.getByText('Bagikan pengalamanmu agar pelanggan lain terbantu.'),
+      aside.getByText('Bagikan pengalamanmu agar pelanggan lain terbantu.'),
     ).toBeInTheDocument();
     expect(screen.queryByText(/7 hari/i)).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Beri ulasan untuk Siti Nurjanah' }));
+    await user.click(aside.getByRole('button', { name: 'Beri ulasan untuk Siti Nurjanah' }));
     const dialog = screen.getByRole('dialog', { name: 'Beri Ulasan' });
     const submit = within(dialog).getByRole('button', { name: 'Kirim Ulasan' });
     expect(submit).toBeDisabled();
@@ -180,7 +183,7 @@ describe('Halaman Detail Pesanan', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(/ulasan anda untuk siti nurjanah/i);
-    expect(screen.getByText('Ulasan Anda: 4 dari 5 bintang.')).toBeInTheDocument();
+    expect(aside.getByText('Ulasan Anda: 4 dari 5 bintang.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /beri ulasan/i })).not.toBeInTheDocument();
   });
 
@@ -282,7 +285,12 @@ describe('Halaman Detail Pesanan', () => {
     expect(
       within(screen.getByRole('region', { name: 'Pembayaran' })).getByText('Tidak dibayar'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /pesan lagi/i })).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('complementary', { name: 'Penyedia dan tindakan' })).getByRole(
+        'link',
+        { name: /pesan lagi/i },
+      ),
+    ).toBeInTheDocument();
     view.unmount();
 
     // 5. dikembalikan
@@ -328,6 +336,18 @@ describe('Halaman Detail Pesanan', () => {
     expect(screen.queryByRole('button', { name: /konfirmasi selesai/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /batalkan pesanan/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /beri ulasan/i })).not.toBeInTheDocument();
+    expect(document.querySelector('.detail-actions--mobile')).toBeNull();
+  });
+
+  it('blok aksi utama untuk HP dirender tepat di bawah banner status sebelum Rincian Layanan', () => {
+    renderAt('/bookings/BK-0011', customer);
+    const mobileActions = document.querySelector('.detail-actions--mobile');
+    expect(mobileActions).not.toBeNull();
+    expect(
+      within(mobileActions).getByRole('button', { name: 'Batalkan pesanan BK-0011' }),
+    ).toBeInTheDocument();
+    expect(mobileActions.previousElementSibling).toHaveAttribute('aria-label', 'Status pesanan');
+    expect(mobileActions.nextElementSibling).toHaveAttribute('aria-labelledby', 'detail-service');
   });
 
   it('konfirmasi selesai lewat dialog: gagal menampilkan alert, sukses memanggil POST /confirm dan muncul Beri Ulasan', async () => {
@@ -377,7 +397,7 @@ describe('Halaman Detail Pesanan', () => {
       ),
     ).toBe(true);
     expect(
-      screen.getByRole('button', { name: 'Beri ulasan untuk Siti Rahmawati' }),
+      within(aside).getByRole('button', { name: 'Beri ulasan untuk Siti Rahmawati' }),
     ).toBeInTheDocument();
   });
 
@@ -398,8 +418,9 @@ describe('Halaman Detail Pesanan', () => {
     expect(contact.getByText('Jl. Dago No. 10, Coblong, Kota Bandung')).toBeInTheDocument();
 
     // Batalkan via POST /bookings/:id/cancel.
-    expect(screen.getByText('Dana Rp35.000 akan dikembalikan penuh.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Batalkan pesanan DJC-0002' }));
+    const aside = within(screen.getByRole('complementary', { name: 'Penyedia dan tindakan' }));
+    expect(aside.getByText('Dana Rp35.000 akan dikembalikan penuh.')).toBeInTheDocument();
+    await user.click(aside.getByRole('button', { name: 'Batalkan pesanan DJC-0002' }));
     const dialog = screen.getByRole('dialog', { name: 'Batalkan pesanan?' });
     expect(dialog).toHaveAccessibleDescription(/Dana Rp35\.000 akan dikembalikan penuh\./);
     await user.type(within(dialog).getByLabelText(/alasan pembatalan/i), 'Ada keperluan mendadak');
@@ -454,7 +475,8 @@ describe('Halaman Detail Pesanan', () => {
       { error: { code: 'CONFLICT', message: 'Pesanan ini sudah diberi ulasan.' } },
       409,
     ];
-    await user.click(screen.getByRole('button', { name: 'Beri ulasan untuk Deni Setiawan' }));
+    const aside = within(screen.getByRole('complementary', { name: 'Penyedia dan tindakan' }));
+    await user.click(aside.getByRole('button', { name: 'Beri ulasan untuk Deni Setiawan' }));
     const dialog = screen.getByRole('dialog', { name: 'Beri Ulasan' });
     expect(within(dialog).getByRole('img', { name: 'Foto Deni Setiawan' })).toHaveAttribute(
       'src',

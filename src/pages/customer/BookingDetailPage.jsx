@@ -327,6 +327,98 @@ function cancelHint(booking) {
   return 'Pembatalan akan memberi tahu penyedia secara otomatis.';
 }
 
+/** Blok aksi utama pesanan; dipakai di atas banner (HP ≤ 900 px) dan di kolom samping (desktop). */
+function BookingActions({
+  booking,
+  provider,
+  canPay,
+  canConfirm,
+  canCancel,
+  canReview,
+  onOpenDialog,
+  className = '',
+}) {
+  const canReorder = ['selesai', 'kedaluwarsa', 'dibatalkan', 'dikembalikan'].includes(
+    booking.status,
+  );
+  const showReviewedNote = booking.status === 'selesai' && booking.reviewed;
+  if (!canPay && !canConfirm && !canCancel && !canReview && !canReorder && !showReviewedNote) {
+    return null;
+  }
+  return (
+    <div className={`detail-aside__actions${className ? ` ${className}` : ''}`}>
+      {canPay && (
+        <Link to={buildBookingPaymentPath(booking.code)} className="btn btn--primary btn--block">
+          Lanjutkan Pembayaran
+          <ArrowRightIcon />
+        </Link>
+      )}
+      {canConfirm && (
+        <>
+          <button
+            type="button"
+            className="btn btn--primary btn--block"
+            onClick={() => onOpenDialog('confirm')}
+          >
+            <CheckCircleIcon />
+            Konfirmasi Selesai
+          </button>
+          {booking.confirmDueAt && (
+            <p className="detail-aside__hint">
+              Otomatis selesai pada {formatWib(booking.confirmDueAt)}.
+            </p>
+          )}
+        </>
+      )}
+      {canCancel && (
+        <>
+          <button
+            type="button"
+            className="btn btn--danger btn--block"
+            aria-label={`Batalkan pesanan ${booking.code}`}
+            onClick={() => onOpenDialog('cancel')}
+          >
+            <XCircleIcon />
+            Batalkan Pesanan
+          </button>
+          <p className="detail-aside__hint">{cancelHint(booking)}</p>
+        </>
+      )}
+      {canReview && (
+        <>
+          <button
+            type="button"
+            className="btn btn--primary btn--block"
+            aria-label={`Beri ulasan untuk ${provider.name}`}
+            onClick={() => onOpenDialog('review')}
+          >
+            <PencilIcon />
+            Beri Ulasan
+          </button>
+          <p className="detail-aside__hint">Bagikan pengalamanmu agar pelanggan lain terbantu.</p>
+        </>
+      )}
+      {showReviewedNote && (
+        <p className="detail-aside__hint">
+          {booking.review
+            ? `Ulasan Anda: ${booking.review.rating} dari 5 bintang.`
+            : 'Anda sudah memberi ulasan untuk pesanan ini.'}
+        </p>
+      )}
+      {canReorder && (
+        <Link
+          to={buildBookingPath(provider.id)}
+          className="btn btn--outline btn--block"
+          aria-label={`Pesan lagi ${booking.service} dari ${provider.name}`}
+        >
+          <RotateCcwIcon />
+          Pesan Lagi
+        </Link>
+      )}
+    </div>
+  );
+}
+
 function BookingNotFound({ code }) {
   return (
     <div className="customer-page">
@@ -527,6 +619,17 @@ export default function BookingDetailPage() {
               </div>
             </section>
 
+            <BookingActions
+              booking={booking}
+              provider={provider}
+              canPay={canPay}
+              canConfirm={canConfirm}
+              canCancel={canCancel}
+              canReview={canReview}
+              onOpenDialog={openDialog}
+              className="detail-actions--mobile"
+            />
+
             <section className="detail-card detail-card--tight" aria-labelledby="detail-service">
               <h2 id="detail-service" className="detail-card__title">
                 <span className="detail-card__title-icon" aria-hidden="true">
@@ -630,83 +733,16 @@ export default function BookingDetailPage() {
 
             <ContactCard booking={booking} provider={provider} />
 
-            <div className="detail-aside__actions">
-              {canPay && (
-                <Link
-                  to={buildBookingPaymentPath(booking.code)}
-                  className="btn btn--primary btn--block"
-                >
-                  Lanjutkan Pembayaran
-                  <ArrowRightIcon />
-                </Link>
-              )}
-              {canConfirm && (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn--primary btn--block"
-                    onClick={() => openDialog('confirm')}
-                  >
-                    <CheckCircleIcon />
-                    Konfirmasi Selesai
-                  </button>
-                  {booking.confirmDueAt && (
-                    <p className="detail-aside__hint">
-                      Otomatis selesai pada {formatWib(booking.confirmDueAt)}.
-                    </p>
-                  )}
-                </>
-              )}
-              {canCancel && (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn--danger btn--block"
-                    aria-label={`Batalkan pesanan ${booking.code}`}
-                    onClick={() => openDialog('cancel')}
-                  >
-                    <XCircleIcon />
-                    Batalkan Pesanan
-                  </button>
-                  <p className="detail-aside__hint">{cancelHint(booking)}</p>
-                </>
-              )}
-              {canReview && (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn--primary btn--block"
-                    aria-label={`Beri ulasan untuk ${provider.name}`}
-                    onClick={() => openDialog('review')}
-                  >
-                    <PencilIcon />
-                    Beri Ulasan
-                  </button>
-                  <p className="detail-aside__hint">
-                    Bagikan pengalamanmu agar pelanggan lain terbantu.
-                  </p>
-                </>
-              )}
-              {booking.status === 'selesai' && booking.reviewed && (
-                <p className="detail-aside__hint">
-                  {booking.review
-                    ? `Ulasan Anda: ${booking.review.rating} dari 5 bintang.`
-                    : 'Anda sudah memberi ulasan untuk pesanan ini.'}
-                </p>
-              )}
-              {['selesai', 'kedaluwarsa', 'dibatalkan', 'dikembalikan'].includes(
-                booking.status,
-              ) && (
-                <Link
-                  to={buildBookingPath(provider.id)}
-                  className="btn btn--outline btn--block"
-                  aria-label={`Pesan lagi ${booking.service} dari ${provider.name}`}
-                >
-                  <RotateCcwIcon />
-                  Pesan Lagi
-                </Link>
-              )}
-            </div>
+            <BookingActions
+              booking={booking}
+              provider={provider}
+              canPay={canPay}
+              canConfirm={canConfirm}
+              canCancel={canCancel}
+              canReview={canReview}
+              onOpenDialog={openDialog}
+              className="detail-actions--desktop"
+            />
           </aside>
         </div>
       </div>

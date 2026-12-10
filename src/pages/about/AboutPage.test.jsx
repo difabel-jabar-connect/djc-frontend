@@ -38,8 +38,14 @@ describe('Halaman Tentang', () => {
       'Langkah 6: Beri Ulasan',
     ]);
     expect(screen.getByRole('list', { name: 'Status pesanan' })).toHaveTextContent(
-      'Status: MenungguStatus: DiterimaStatus: BerjalanStatus: Selesai',
+      'Status: Menunggu pembayaranStatus: Dibayar, menunggu jadwalStatus: Sedang dikerjakanStatus: Selesai',
     );
+    expect(screen.queryByText(/langsung kepada penyedia/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Pembayaran lewat platform yang aman. Dana diteruskan ke penyedia setelah layanan selesai.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('tautan ke Cari Layanan, profil penyedia di peta, dan kontak', () => {

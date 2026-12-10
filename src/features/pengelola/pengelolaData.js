@@ -71,12 +71,13 @@ const alumnus = (data) => {
     hours: '08.00 – 17.00 WIB',
     breakTime: '12.00 – 13.00 WIB',
     orderStats: {
-      menunggu: completed ? 1 : 0,
-      diterima: completed ? 1 : 0,
+      menunggu_bayar: completed ? 1 : 0,
+      dibayar: completed ? 1 : 0,
       berjalan: 0,
       selesai: completed,
-      ditolak: completed > 20 ? 1 : 0,
+      kedaluwarsa: completed > 20 ? 1 : 0,
       dibatalkan: completed > 10 ? 1 : 0,
+      dikembalikan: 0,
     },
     monthly: [0.12, 0.15, 0.17, 0.16, 0.19, 0.21].map((share) => Math.round(completed * share)),
     reviews: [],
@@ -105,7 +106,15 @@ export const SAMPLE_ALUMNI = [
     coords: { lat: -6.9175, lng: 107.6191 },
     description:
       'Servis laptop, komputer, dan elektronik rumah tangga. Lulusan pelatihan elektronika UPTD PPSGHD 2021.',
-    orderStats: { menunggu: 1, diterima: 1, berjalan: 0, selesai: 41, ditolak: 2, dibatalkan: 1 },
+    orderStats: {
+      menunggu_bayar: 1,
+      dibayar: 1,
+      berjalan: 0,
+      selesai: 41,
+      kedaluwarsa: 2,
+      dibatalkan: 1,
+      dikembalikan: 0,
+    },
     monthly: [5, 6, 8, 7, 9, 11],
     reviews: [
       {
@@ -637,12 +646,13 @@ export const SAMPLE_SERVICES = [
 export const serviceOrderStats = (item) => {
   const done = item.orders;
   return {
-    menunggu: 0,
-    diterima: done ? 1 : 0,
+    menunggu_bayar: 0,
+    dibayar: done ? 1 : 0,
     berjalan: done > 5 ? 1 : 0,
     selesai: done,
-    ditolak: 0,
+    kedaluwarsa: 0,
     dibatalkan: done > 10 ? 1 : 0,
+    dikembalikan: 0,
   };
 };
 

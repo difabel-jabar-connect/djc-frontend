@@ -62,7 +62,7 @@ describe('Halaman Pendapatan Penyedia', () => {
     expect(screen.getByText('Belum ada rekening pencairan.')).toBeVisible();
   });
 
-  it('BANK_ACCOUNT_COOLDOWN menampilkan kalimat menunggu di tempat tombol', async () => {
+  it('BANK_ACCOUNT_COOLDOWN menyusun kalimat menunggu memakai formatWib', async () => {
     Object.assign(fakeApi.earnings.summary, {
       can_withdraw: false,
       reason: 'BANK_ACCOUNT_COOLDOWN',
@@ -74,7 +74,7 @@ describe('Halaman Pendapatan Penyedia', () => {
 
     expect(
       await screen.findByText(
-        'Rekening baru bisa dipakai mulai Jumat, 11 Desember 2026 13.30 WIB.',
+        'Rekening baru bisa dipakai mulai Jumat, 11 Desember 2026 pukul 13.30 WIB.',
       ),
     ).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Cairkan' })).not.toBeInTheDocument();
@@ -338,6 +338,45 @@ describe('Halaman Pendapatan Penyedia', () => {
 
     expect(await screen.findByText(/Rekening aktif\. Bisa dipakai mulai/)).toBeVisible();
     expect(screen.queryByText(/123456789012/)).not.toBeInTheDocument();
+  });
+
+  it('tidak ada titik ganda pada alasan pencairan gagal di banner maupun daftar pencairan', async () => {
+    fakeApi.earnings.summary.last_failed_payout = {
+      id: 'payout-fail-dot',
+      amount: 100000,
+      failure_reason: 'Transfer gagal (simulasi).',
+      completed_at: '2026-12-09T08:00:00.000Z',
+    };
+    fakeApi.earnings.payouts = [
+      {
+        id: 'payout-fail-dot',
+        status: 'failed',
+        amount: 100000,
+        fee: 2500,
+        net_amount: 97500,
+        bank: { bank_code: 'BCA', bank_name: 'BCA', masked: '****1234' },
+        failure_reason: 'Transfer gagal (simulasi).',
+        requested_at: '2026-12-09T07:00:00.000Z',
+        completed_at: '2026-12-09T08:00:00.000Z',
+        source: 'manual',
+      },
+    ];
+
+    const user = userEvent.setup();
+    renderAt('/dashboard/provider/pendapatan', { user: LIVE_PROVIDER });
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'Pencairan Rp100.000 gagal: Transfer gagal (simulasi). Dana sudah dikembalikan ke Siap dicairkan.',
+    );
+    expect(alert.textContent).not.toContain('..');
+
+    await user.click(screen.getByRole('tab', { name: 'Pencairan' }));
+    const note = await screen.findByText(
+      'Transfer gagal (simulasi). Dana sudah dikembalikan ke Siap dicairkan.',
+    );
+    expect(note).toBeVisible();
+    expect(note.textContent).not.toContain('..');
   });
 
   it('berpindah tab menggunakan tombol panah keyboard', async () => {

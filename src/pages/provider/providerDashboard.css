@@ -838,8 +838,9 @@
 
   .orders-table--cards tbody tr:not(.orders-table__detail) {
     display: grid;
-    gap: var(--space-2);
-    padding: var(--space-3);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    padding: 12px;
     border: 1px solid var(--color-border-strong);
     border-radius: var(--radius);
     background: var(--color-bg);
@@ -851,10 +852,17 @@
 
   .orders-table--cards tbody tr:not(.orders-table__detail) td {
     display: grid;
-    gap: 4px;
+    align-content: start;
+    gap: 2px;
     min-width: 0;
     padding: 0;
     border-bottom: 0;
+  }
+
+  .orders-table--cards tbody tr:not(.orders-table__detail) td[data-label='Pelanggan'],
+  .orders-table--cards tbody tr:not(.orders-table__detail) td[data-label='Layanan'],
+  .orders-table--cards tbody tr:not(.orders-table__detail) td[data-label='Aksi'] {
+    grid-column: 1 / -1;
   }
 
   .orders-table--cards tbody tr:not(.orders-table__detail) td::before {
@@ -864,9 +872,48 @@
     font-weight: 600;
   }
 
+  .orders-table--cards tbody tr:not(.orders-table__detail) td[data-label='Pelanggan']::before,
+  .orders-table--cards tbody tr:not(.orders-table__detail) td[data-label='Layanan']::before,
+  .orders-table--cards tbody tr:not(.orders-table__detail) td[data-label='Aksi']::before {
+    content: none;
+  }
+
+  .orders-table--cards .dash-person {
+    min-width: 0;
+  }
+
+  .orders-table--cards td[data-label='Pelanggan'] .dash-avatar--md {
+    width: 32px;
+    height: 32px;
+    font-size: 0.75rem;
+  }
+
+  .orders-table--cards td[data-label='Pelanggan'] .dash-person > span:last-child,
   .orders-table--cards .orders-table__service {
-    overflow-wrap: normal;
-    word-break: normal;
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+
+  .orders-table--cards .orders-table__service .dash-muted {
+    margin-left: auto;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .orders-table--cards td[data-label='Tanggal'] {
+    font-size: var(--font-size-sm);
+    line-height: 1.3;
+  }
+
+  .orders-table--cards td[data-label='Status'] .dash-status {
+    justify-self: start;
+    max-width: 100%;
+    white-space: normal;
   }
 
   .orders-table--cards .orders-table__actions {

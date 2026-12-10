@@ -125,6 +125,23 @@ export async function startBooking(id) {
 }
 
 /**
+ * Mengambil rentang jam yang sudah terisi untuk penyedia pada tanggal tertentu (publik).
+ * Mengembalikan array `[{ start_time: 'HH:mm', end_time: 'HH:mm' }]`.
+ *
+ * @param {string} providerId
+ * @param {string} date - Format 'YYYY-MM-DD'
+ * @param {{ signal?: AbortSignal }} [options]
+ */
+export async function getBookedSlots(providerId, date, { signal } = {}) {
+  const params = new URLSearchParams({ date });
+  const res = await api.get(
+    `/providers/${encodeURIComponent(providerId)}/booked-slots?${params.toString()}`,
+    { signal },
+  );
+  return Array.isArray(res?.data) ? res.data : [];
+}
+
+/**
  * Provider menandai pengerjaan pesanan sudah selesai (menunggu konfirmasi customer).
  *
  * @param {string} id - UUID booking

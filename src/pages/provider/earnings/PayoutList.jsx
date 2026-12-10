@@ -4,6 +4,14 @@ import { getPayouts } from '@/features/earnings/earningsApi';
 import { formatMoney, PAYOUT_STATUS } from '@/features/earnings/earningsFormat';
 import { apiErrorMessage } from '@/lib/api/client';
 
+/** Pastikan teks diakhiri tepat satu titik agar tidak muncul titik ganda saat disambung kalimat lain. */
+function sentence(text) {
+  const trimmed = String(text ?? '')
+    .trim()
+    .replace(/\.+$/, '');
+  return trimmed ? `${trimmed}.` : '';
+}
+
 /** Tab Pencairan: daftar permintaan & riwayat pencairan dana penyedia. */
 export default function PayoutList({ refreshKey = 0 }) {
   const [items, setItems] = useState([]);
@@ -146,8 +154,8 @@ export default function PayoutList({ refreshKey = 0 }) {
                       </span>
                       {payout.status === 'failed' && (
                         <p className="earnings-failure-note">
-                          {payout.failure_reason ? `${payout.failure_reason}. ` : ''}Dana sudah
-                          dikembalikan ke Siap dicairkan.
+                          {payout.failure_reason ? `${sentence(payout.failure_reason)} ` : ''}Dana
+                          sudah dikembalikan ke Siap dicairkan.
                         </p>
                       )}
                       {isInProgress && (

@@ -1,9 +1,18 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { formatMoney, nextPayoutLabel } from '@/features/earnings/earningsFormat';
+import { formatWib } from '@/features/booking/payment';
+import { formatMoney } from '@/features/earnings/earningsFormat';
 import { PATHS } from '@/routes/paths';
 
 const FAILED_SEEN_PREFIX = 'djc:payout-failed-seen:';
+
+/** Pastikan teks diakhiri tepat satu titik agar tidak muncul titik ganda saat disambung kalimat lain. */
+function sentence(text) {
+  const trimmed = String(text ?? '')
+    .trim()
+    .replace(/\.+$/, '');
+  return trimmed ? `${trimmed}.` : '';
+}
 
 function isFailedSeen(id) {
   if (!id) return true;
@@ -72,6 +81,10 @@ export default function EarningsSummary({
 
   const isNegative = summary.reason === 'NEGATIVE_BALANCE';
   const negativeAmount = Math.abs(Number(summary.reason_detail?.amount ?? summary.available ?? 0));
+  const withdrawReason =
+    summary.reason === 'BANK_ACCOUNT_COOLDOWN' && summary.reason_detail?.usable_from
+      ? `Rekening baru bisa dipakai mulai ${formatWib(summary.reason_detail.usable_from)}.`
+      : summary.reason_message;
 
   const isAllZero =
     Number(summary.held ?? 0) === 0 &&
@@ -92,7 +105,8 @@ export default function EarningsSummary({
       {showFailedBanner && (
         <div className="earnings-banner earnings-banner--danger" role="alert">
           <p>
-            Pencairan {formatMoney(failedPayout.amount)} gagal: {failedPayout.failure_reason}. Dana
+            Pencairan {formatMoney(failedPayout.amount)} gagal
+            {failedPayout.failure_reason ? `: ${sentence(failedPayout.failure_reason)}` : '.'} Dana
             sudah dikembalikan ke Siap dicairkan.
           </p>
           <div className="earnings-banner__actions">
@@ -151,9 +165,7 @@ export default function EarningsSummary({
               </button>
             </div>
           ) : (
-            summary.reason_message && (
-              <p className="earnings-card__reason">{summary.reason_message}</p>
-            )
+            withdrawReason && <p className="earnings-card__reason">{withdrawReason}</p>
           )}
         </article>
 
@@ -170,7 +182,7 @@ export default function EarningsSummary({
 
       {summary.next_scheduled_payout_at && (
         <p className="earnings-schedule">
-          Pencairan otomatis berikutnya: {nextPayoutLabel(summary.next_scheduled_payout_at)}
+          Pencairan otomatis berikutnya: {formatWib(summary.next_scheduled_payout_at)}
         </p>
       )}
 

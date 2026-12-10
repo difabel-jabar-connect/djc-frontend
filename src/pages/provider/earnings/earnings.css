@@ -42,6 +42,24 @@
   display: none;
 }
 
+.earnings-tabs[data-overflow-end='true'] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+}
+
+.earnings-tabs[data-overflow-start='true'] {
+  mask-image: linear-gradient(to right, transparent, #000 32px);
+}
+
+.earnings-tabs[data-overflow-start='true'][data-overflow-end='true'] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 32px,
+    #000 calc(100% - 32px),
+    transparent
+  );
+}
+
 .earnings-tab {
   display: inline-flex;
   flex: none;

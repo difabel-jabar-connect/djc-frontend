@@ -203,13 +203,30 @@ describe('Dashboard Penyedia', () => {
     expect(cancelCall.body).toEqual({ reason: 'Jadwal penuh pada jam tersebut.' });
   });
 
-  it('pesanan pending_payment tidak tampil di Pesanan Masuk', async () => {
+  it('pesanan yang tidak pernah dibayar tidak tampil di Pesanan Masuk', async () => {
     fakeApi.bookings = [
       baseBooking({
         id: '44444444-4444-4444-8444-444444444401',
         code: 'DJC-PENDING',
         status: 'pending_payment',
+        payment: { due_at: '2026-10-19T01:30:00.000Z', paid_at: null, refunded_at: null },
         customer: { name: 'Belum Bayar', phone: null },
+        allowed_actions: [],
+      }),
+      baseBooking({
+        id: '44444444-4444-4444-8444-444444444403',
+        code: 'DJC-EXPIRED',
+        status: 'expired',
+        payment: { due_at: '2026-10-19T01:30:00.000Z', paid_at: null, refunded_at: null },
+        customer: { name: 'Kedaluwarsa Bayar', phone: null },
+        allowed_actions: [],
+      }),
+      baseBooking({
+        id: '44444444-4444-4444-8444-444444444404',
+        code: 'DJC-CANCEL-UNPAID',
+        status: 'cancelled',
+        payment: { due_at: '2026-10-19T01:30:00.000Z', paid_at: null, refunded_at: null },
+        customer: { name: 'Batal Sebelum Bayar', phone: null },
         allowed_actions: [],
       }),
       baseBooking({
@@ -225,6 +242,88 @@ describe('Dashboard Penyedia', () => {
     renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
     expect(await ordersTable().findByText('Sudah Bayar')).toBeVisible();
     expect(ordersTable().queryByText('Belum Bayar')).not.toBeInTheDocument();
+    expect(ordersTable().queryByText('Kedaluwarsa Bayar')).not.toBeInTheDocument();
+    expect(ordersTable().queryByText('Batal Sebelum Bayar')).not.toBeInTheDocument();
+  });
+
+  it('Pesanan Masuk mengurutkan paid (jadwal terdekat) paling atas lalu in_progress lalu sisanya terbaru', async () => {
+    fakeApi.bookings = [
+      baseBooking({
+        id: '55555555-5555-4555-8555-555555555501',
+        code: 'DJC-DONE-OLD',
+        status: 'completed',
+        customer: { name: 'Selesai Lama', phone: null },
+        scheduled_date: '2026-10-18',
+        start_time: '09:00',
+        created_at: '2026-10-17T01:00:00.000Z',
+        allowed_actions: [],
+      }),
+      baseBooking({
+        id: '55555555-5555-4555-8555-555555555502',
+        code: 'DJC-DONE-NEW',
+        status: 'completed',
+        customer: { name: 'Selesai Baru', phone: null },
+        scheduled_date: '2026-10-19',
+        start_time: '08:00',
+        created_at: '2026-10-19T02:00:00.000Z',
+        allowed_actions: [],
+      }),
+      baseBooking({
+        id: '55555555-5555-4555-8555-555555555503',
+        code: 'DJC-WAIT-CONF',
+        status: 'in_progress',
+        provider_done_at: '2026-10-19T04:00:00.000Z',
+        confirm_due_at: '2026-10-20T04:00:00.000Z',
+        customer: { name: 'Tunggu Konfirmasi', phone: '+6281200000013' },
+        scheduled_date: '2026-10-19',
+        start_time: '09:00',
+        allowed_actions: [],
+      }),
+      baseBooking({
+        id: '55555555-5555-4555-8555-555555555504',
+        code: 'DJC-WORKING',
+        status: 'in_progress',
+        customer: { name: 'Sedang Dikerjakan', phone: '+6281200000014' },
+        scheduled_date: '2026-10-19',
+        start_time: '11:00',
+        allowed_actions: ['finish', 'cancel'],
+      }),
+      baseBooking({
+        id: '55555555-5555-4555-8555-555555555505',
+        code: 'DJC-PAID-LATER',
+        status: 'paid',
+        customer: { name: 'Paid Besok', phone: '+6281200000015' },
+        scheduled_date: '2026-10-20',
+        start_time: '10:00',
+        allowed_actions: ['start', 'cancel'],
+      }),
+      baseBooking({
+        id: '55555555-5555-4555-8555-555555555506',
+        code: 'DJC-PAID-SOON',
+        status: 'paid',
+        customer: { name: 'Paid Hari Ini', phone: '+6281200000016' },
+        scheduled_date: '2026-10-19',
+        start_time: '10:00',
+        allowed_actions: ['start', 'cancel'],
+      }),
+    ];
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+    await ordersTable().findByText('Paid Hari Ini');
+
+    const rows = [
+      ...ordersTable().getByRole('table').querySelectorAll('tbody tr:not(.orders-table__detail)'),
+    ].map((tr) => tr.querySelector('td strong')?.textContent);
+
+    expect(rows).toEqual([
+      'Paid Hari Ini',
+      'Paid Besok',
+      'Sedang Dikerjakan',
+      'Tunggu Konfirmasi',
+      'Selesai Baru',
+      'Selesai Lama',
+    ]);
   });
 
   it('rincian menampilkan komisi 10% dan perkiraan pendapatan bersih', async () => {

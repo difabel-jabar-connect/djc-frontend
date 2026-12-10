@@ -94,6 +94,42 @@ const dateLabel = (date, today) =>
     ? 'Hari ini'
     : `${date.getDate()} ${MONTH[date.getMonth()]} ${date.getFullYear()}`;
 
+const NEVER_PAID_STATUSES = new Set(['pending_payment', 'expired']);
+const DEMO_PAID_STATUSES = new Set(['paid', 'in_progress', 'completed', 'refunded']);
+
+/** Pesanan yang pernah dibayar (live: punya `paidAt`; demo: status pasca-bayar). */
+function isPaidOrder(order, live) {
+  if (NEVER_PAID_STATUSES.has(order.status)) return false;
+  if (live) return Boolean(order.paidAt);
+  return Boolean(order.paidAt) || DEMO_PAID_STATUSES.has(order.status);
+}
+
+function orderPriority(order) {
+  if (order.status === 'paid') return 0;
+  if (order.status === 'in_progress') return order.providerDoneAt ? 2 : 1;
+  return 3;
+}
+
+function scheduleStamp(order) {
+  return `${order.scheduledDate || toISODate(order.date)}T${order.startTime || '00:00'}`;
+}
+
+function createdTime(order) {
+  const parsed = order.createdAt ? Date.parse(order.createdAt) : Number.NaN;
+  return Number.isFinite(parsed) ? parsed : (order.date?.getTime?.() ?? 0);
+}
+
+/** Urutan Pesanan Masuk: paid (jadwal terdekat), in_progress aktif, menunggu konfirmasi, lalu terbaru. */
+function compareIncomingOrders(a, b) {
+  const pa = orderPriority(a);
+  const pb = orderPriority(b);
+  if (pa !== pb) return pa - pb;
+  if (pa < 3) {
+    return scheduleStamp(a).localeCompare(scheduleStamp(b)) || createdTime(b) - createdTime(a);
+  }
+  return createdTime(b) - createdTime(a) || scheduleStamp(b).localeCompare(scheduleStamp(a));
+}
+
 /** Status agenda berdasar waktu sekarang. */
 function agendaState(order, now) {
   const start = new Date(order.date);
@@ -339,24 +375,23 @@ export default function ProviderDashboardPage() {
     };
   }, [live, apiProfile, user?.name, demoProfile]);
 
+  const paidOrders = useMemo(() => orders.filter((o) => isPaidOrder(o, live)), [orders, live]);
+
   const liveMetrics = useMemo(
     () =>
       computeProviderMetrics({
-        orders,
+        orders: paidOrders,
         services,
         profile: apiProfile,
         portfolio,
         today,
       }),
-    [orders, services, apiProfile, portfolio, today],
+    [paidOrders, services, apiProfile, portfolio, today],
   );
 
-  const incomingOrders = useMemo(
-    () => orders.filter((o) => o.status !== 'pending_payment'),
-    [orders],
-  );
-  const newCount = orders.filter((o) => o.status === 'paid').length;
-  const needsAction = orders.filter(
+  const incomingOrders = useMemo(() => [...paidOrders].sort(compareIncomingOrders), [paidOrders]);
+  const newCount = paidOrders.filter((o) => o.status === 'paid').length;
+  const needsAction = paidOrders.filter(
     (o) => o.status === 'paid' || (o.status === 'in_progress' && !o.providerDoneAt),
   ).length;
   const completeness = live ? liveMetrics.completeness : profileCompleteness();
@@ -364,7 +399,7 @@ export default function ProviderDashboardPage() {
 
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const ordersOn = (iso) =>
-    orders.filter(
+    paidOrders.filter(
       (o) => toISODate(o.date) === iso && (o.status === 'paid' || o.status === 'in_progress'),
     );
   const agenda = ordersOn(selectedDay);
