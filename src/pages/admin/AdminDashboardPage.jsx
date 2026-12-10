@@ -20,8 +20,8 @@ import {
   formatDayMonth,
   formatWaiting,
   daysSince,
-  hoursSince,
 } from '@/features/admin/adminFormat';
+import { BOOKING_STATUS } from '@/features/booking/customerBookings';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { PATHS, buildAdminPath } from '@/routes/paths';
 import { AuditActionIcon, Badge, CategoryIcon, FilterSelect, PersonCell } from './AdminParts';
@@ -176,12 +176,13 @@ const RANGE_OPTIONS = [
 ];
 
 const LIVE_BOOKING_ROWS = [
-  { key: 'requested', label: 'Menunggu Konfirmasi', tone: 'warning' },
-  { key: 'accepted', label: 'Diterima', tone: 'info' },
-  { key: 'in_progress', label: 'Sedang Dikerjakan', tone: 'navy' },
-  { key: 'completed', label: 'Selesai', tone: 'success' },
-  { key: 'rejected', label: 'Ditolak', tone: 'neutral' },
-  { key: 'cancelled', label: 'Dibatalkan', tone: 'danger' },
+  { key: 'pending_payment', ...BOOKING_STATUS.menunggu_bayar },
+  { key: 'paid', ...BOOKING_STATUS.dibayar },
+  { key: 'in_progress', ...BOOKING_STATUS.berjalan },
+  { key: 'completed', ...BOOKING_STATUS.selesai },
+  { key: 'expired', ...BOOKING_STATUS.kedaluwarsa },
+  { key: 'cancelled', ...BOOKING_STATUS.dibatalkan },
+  { key: 'refunded', ...BOOKING_STATUS.dikembalikan },
 ];
 
 function LiveBookingBreakdown({ bookings }) {
@@ -237,9 +238,9 @@ export default function AdminDashboardPage() {
   const hiddenReviews =
     dashboardStats?.reviews?.hidden ?? reviews.filter((r) => r.status === 'disembunyikan').length;
   const emptyCategories = categories.filter((c) => c.services === 0).length;
-  const lateOrders = orders.filter(
-    (o) => o.status === 'menunggu' && hoursSince(o.createdAt) > 20,
-  ).length;
+  const pendingPaymentOrders = live
+    ? (dashboardStats?.bookings?.pending_payment ?? 0)
+    : orders.filter((o) => o.status === 'menunggu_bayar').length;
   const categoryOf = (id) => categories.find((c) => c.id === id);
 
   const pendingCount = dashboardStats?.providers?.pending ?? pending.length;
@@ -248,7 +249,9 @@ export default function AdminDashboardPage() {
   const totalUsersCount = dashboardStats?.users?.total ?? PLATFORM_STATS.users.value;
   const ordersMetricCount = dashboardStats?.bookings?.total ?? PLATFORM_STATS.ordersThisMonth.value;
   const completedOrdersCount = dashboardStats?.bookings?.completed ?? ORDER_TREND.completed.value;
-  const cancelledOrdersCount = dashboardStats?.bookings?.cancelled ?? ORDER_TREND.cancelled;
+  const cancelledOrdersCount = dashboardStats?.bookings
+    ? (dashboardStats.bookings.cancelled ?? 0) + (dashboardStats.bookings.expired ?? 0)
+    : ORDER_TREND.cancelled;
 
   const actionItems = [
     {
@@ -273,9 +276,9 @@ export default function AdminDashboardPage() {
       tone: 'neutral',
     },
     {
-      label: 'Pesanan Menunggu > 20 jam',
-      count: lateOrders,
-      to: buildAdminPath(PATHS.adminOrders, { status: 'menunggu' }),
+      label: 'Pesanan menunggu pembayaran',
+      count: pendingPaymentOrders,
+      to: buildAdminPath(PATHS.adminOrders, { status: 'menunggu_bayar' }),
       icon: ClockIcon,
       tone: 'warning',
     },
@@ -496,10 +499,12 @@ export default function AdminDashboardPage() {
                 {!live && <Trend value={ORDER_TREND.completed.trend} note="30 hari terakhir" />}
               </div>
               <div className="ad-mini-stat">
-                <span>Pesanan Dibatalkan</span>
+                <span>Pesanan Batal</span>
                 <strong>{fmt(cancelledOrdersCount)}</strong>
                 <span className="ad-mini-stat__note">
-                  {live ? 'Data kumulatif database' : '2% dari total, 30 hari terakhir'}
+                  {live
+                    ? 'Dibatalkan & kedaluwarsa (kumulatif)'
+                    : '2% dari total, 30 hari terakhir'}
                 </span>
               </div>
             </div>

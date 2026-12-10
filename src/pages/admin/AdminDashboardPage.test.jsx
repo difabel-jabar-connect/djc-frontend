@@ -71,6 +71,9 @@ describe('Dashboard Admin', () => {
       'href',
       '/admin/ulasan?tab=dilaporkan',
     );
+    expect(
+      todo.getByRole('link', { name: 'Buka: Pesanan menunggu pembayaran, 2' }),
+    ).toHaveAttribute('href', '/admin/pesanan?status=menunggu_bayar');
   });
 
   it('rentang waktu mengubah grafik tren pesanan', async () => {
@@ -170,11 +173,23 @@ describe('Dashboard Admin', () => {
     const user = userEvent.setup();
     renderAt('/admin', { user: LIVE_ADMIN });
 
-    // 1. Dashboard memuat metrik dari GET /admin/dashboard dan distribusi status live (bukan grafik dummy)
+    // 1. Dashboard memuat metrik dari GET /admin/dashboard dan distribusi 7 status pesanan baru
     expect(await screen.findByText('Yusuf Hidayat')).toBeVisible();
     const stats = within(screen.getByRole('region', { name: /ringkasan platform/i }));
     expect(stats.getByText('7')).toBeInTheDocument();
-    expect(screen.getByRole('list', { name: /distribusi status pesanan database/i })).toBeVisible();
+    expect(stats.getByText('Ditolak: 0')).toBeInTheDocument();
+    const breakdown = within(
+      screen.getByRole('list', { name: /distribusi status pesanan database/i }),
+    );
+    expect(breakdown.getByText('Menunggu pembayaran')).toBeVisible();
+    expect(breakdown.getByText('Dibayar, menunggu jadwal')).toBeVisible();
+    expect(breakdown.getByText('Sedang dikerjakan')).toBeVisible();
+    expect(breakdown.getByText('Selesai')).toBeVisible();
+    expect(breakdown.getByText('Pembayaran kedaluwarsa')).toBeVisible();
+    expect(breakdown.getByText('Dibatalkan')).toBeVisible();
+    expect(breakdown.getByText('Dana dikembalikan')).toBeVisible();
+    expect(breakdown.queryByText('Menunggu Konfirmasi')).not.toBeInTheDocument();
+    expect(screen.getByText('Pesanan Batal').closest('.ad-mini-stat')).toHaveTextContent('2');
     expect(screen.queryByText(/207 pesanan/)).not.toBeInTheDocument();
 
     // 2. Verifikasi penyedia → GET /admin/providers/:id/nik & PUT /admin/providers/:id/verify

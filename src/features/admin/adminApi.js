@@ -106,7 +106,7 @@ const toPage = (res) => ({
   totalPages: Math.max(1, Number(res?.meta?.total_pages ?? 1)),
 });
 
-/** Monitoring semua pesanan, hanya baca (AD10 `GET /admin/bookings`). */
+/** Monitoring semua pesanan (AD10 `GET /admin/bookings`). */
 export async function listAdminBookings({
   page = 1,
   limit = 10,
@@ -122,6 +122,12 @@ export async function listAdminBookings({
       { signal },
     ),
   );
+}
+
+/** Refund sengketa pesanan selesai oleh admin (`POST /admin/bookings/:id/refund`). */
+export async function refundBooking(id, reason) {
+  const res = await api.post(`/admin/bookings/${encodeURIComponent(id)}/refund`, { reason });
+  return res?.data ?? null;
 }
 
 /** Jejak audit aksi admin, hanya baca (AD11 `GET /admin/audit`). */

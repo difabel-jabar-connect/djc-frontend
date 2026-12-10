@@ -239,6 +239,7 @@ const demoProviderState = () => ({
 const demoAdminState = () => ({
   bookings: [],
   audit: [],
+  refundError: null,
   providers: [
     {
       id: 'aaaa1111-1111-4111-8111-111111111111',
@@ -871,12 +872,13 @@ export async function fakeFetch(input, init = {}) {
         providers,
         bookings: {
           total: 7,
-          requested: 1,
-          accepted: 1,
+          pending_payment: 1,
+          paid: 1,
           in_progress: 1,
-          completed: 2,
-          rejected: 1,
+          completed: 1,
+          expired: 1,
           cancelled: 1,
+          refunded: 1,
         },
         reviews: {
           total: a.reviews.length,
@@ -1014,6 +1016,64 @@ export async function fakeFetch(input, init = {}) {
         (!params.get('date_to') || b.scheduled_date <= params.get('date_to')),
     );
     return json(pageOf(rows, params));
+  }
+  const adminRefund = /^\/admin\/bookings\/([^/]+)\/refund$/.exec(path);
+  if (adminRefund && method === 'POST') {
+    if (fakeApi.admin.refundError) return json(...fakeApi.admin.refundError);
+    const id = decodeURIComponent(adminRefund[1]);
+    const reason = String(body?.reason ?? '').trim();
+    if (reason.length < 10) {
+      return validationError('reason', 'Alasan minimal 10 karakter.');
+    }
+    if (reason.length > 500) {
+      return validationError('reason', 'Alasan maksimal 500 karakter.');
+    }
+    const row = fakeApi.admin.bookings.find((b) => b.id === id);
+    if (!row) return notFound('Pesanan tidak ditemukan.');
+    if (row.status !== 'completed') {
+      return json(
+        {
+          error: {
+            code: 'INVALID_TRANSITION',
+            message: 'Hanya pesanan selesai yang bisa direfund admin.',
+          },
+        },
+        409,
+      );
+    }
+    const refundedAt = '2026-11-25T09:00:00.000Z';
+    row.status = 'refunded';
+    row.status_reason = reason;
+    row.payment = { ...(row.payment ?? {}), refunded_at: refundedAt };
+    const detailRow = fakeApi.bookings.find((b) => b.id === id);
+    if (detailRow) {
+      detailRow.status = 'refunded';
+      detailRow.status_reason = reason;
+      detailRow.payment = { ...(detailRow.payment ?? {}), refunded_at: refundedAt };
+      detailRow.history = [
+        ...(detailRow.history ?? []),
+        {
+          from_status: 'completed',
+          to_status: 'refunded',
+          changed_by_role: 'admin',
+          reason,
+          created_at: refundedAt,
+        },
+      ];
+    }
+    const total = Number(row.price?.total ?? row.final_total ?? row.estimated_total ?? 0);
+    const commission =
+      row.price?.commission != null ? Number(row.price.commission) : Math.round(total * 0.1);
+    const net = row.price?.net != null ? Number(row.price.net) : total - commission;
+    return json({
+      data: {
+        id: row.id,
+        code: row.code,
+        status: 'refunded',
+        refunded_at: refundedAt,
+        clawback: net,
+      },
+    });
   }
   if (path === '/admin/audit' && method === 'GET') {
     const params = url.searchParams;
