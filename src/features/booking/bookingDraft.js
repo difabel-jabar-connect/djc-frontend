@@ -1,6 +1,5 @@
 import { addressLine, addressesFor } from './addressBook';
 import { providerSnapshot } from './bookingProvider';
-import { findPaymentMethod, fromApiPayment } from './payment';
 import { formatRupiah } from '@/lib/format';
 import {
   MAX_DURATION,
@@ -18,7 +17,7 @@ import {
  * Draf disimpan di sessionStorage per penyedia agar tidak hilang saat halaman dimuat ulang
  * di tengah alur. Langkah 4 mengirim POST /bookings (lihat draftToApiPayload).
  */
-export const BOOKING_STEPS = ['Pilih Layanan', 'Jadwal', 'Detail Pesanan', 'Kirim Pesanan'];
+export const BOOKING_STEPS = ['Pilih Layanan', 'Jadwal', 'Detail Pesanan', 'Tinjau & Bayar'];
 
 export const NOTE_MAX = 300;
 export const DEFAULT_DURATION = 2;
@@ -85,7 +84,6 @@ export function createDraft({ profile, user, packageId, date }) {
     customAddress: '',
     note: '',
     phone: '',
-    paymentMethod: '',
     agree: false,
   };
 }
@@ -181,11 +179,9 @@ export function validateStep(step, { draft, profile, user, today, now }) {
     }
   }
   if (step === 4) {
-    if (!findPaymentMethod(draft.paymentMethod)) {
-      errors['booking-payment'] = 'Pilih metode pembayaran.';
-    }
     if (!draft.agree) {
-      errors['booking-agree'] = 'Centang persetujuan Syarat & Ketentuan untuk mengirim pesanan.';
+      errors['booking-agree'] =
+        'Centang persetujuan Syarat & Ketentuan untuk melanjutkan pembayaran.';
     }
   }
   return errors;
@@ -239,21 +235,23 @@ export function draftToApiPayload({ draft, profile, user }) {
         }
       : {}),
     ...(note ? { customer_note: note } : {}),
-    payment_method: draft.paymentMethod,
   };
 }
 
 /**
  * Pesanan dari respons POST /bookings → data pesanan lokal (bentuk SAMPLE_BOOKINGS) agar
- * pop-up sukses dan Pesanan Saya langsung menampilkannya.
+ * halaman Menunggu Pembayaran dan Pesanan Saya langsung menampilkannya.
  */
 export function draftToBooking({ draft, profile, user }, created = {}) {
   const pkg = profile.packages.find((p) => p.id === draft.packageId);
   const hours = effectiveDuration(draft, pkg, bookableSlots({ draft, profile, pkg }));
   const address = selectedAddress(draft, user);
+  const unitPrice = created.unit_price_snapshot ?? pkg.priceFrom;
+  const quantity = created.quantity ?? (isHourly(pkg) ? hours : 1);
   return {
     id: created.id,
     code: created.code,
+    status: 'menunggu_bayar',
     providerId: profile.id,
     provider: providerSnapshot(profile),
     service: pkg.title,
@@ -264,13 +262,18 @@ export function draftToBooking({ draft, profile, user }, created = {}) {
     date: draft.date,
     start: startHourOf(draft.start),
     hours,
-    unitPrice: created.unit_price_snapshot ?? pkg.priceFrom,
+    unitPrice,
     unit: pkg.priceUnit ?? 'layanan',
-    quantity: created.quantity ?? (isHourly(pkg) ? hours : 1),
+    quantity,
+    price: {
+      total: Number(created.price?.total ?? created.estimated_total ?? unitPrice * quantity),
+    },
+    payDueAt: created.payment?.due_at ?? null,
+    allowedActions: Array.isArray(created.allowed_actions)
+      ? created.allowed_actions
+      : ['pay', 'cancel'],
     note: draft.note.trim(),
     address: address?.text ?? '',
     customerPhone: user?.phone ?? `+62${normalizePhone(draft.phone)}`,
-    autoCancelHours: RESPONSE_HOURS,
-    payment: fromApiPayment(created.payment ?? { method: draft.paymentMethod, status: 'unpaid' }),
   };
 }

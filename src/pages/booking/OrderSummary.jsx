@@ -11,7 +11,7 @@ import { formatLongDate } from '@/features/booking/schedule';
 import { isHourly, priceLabel, timeLabel } from '@/features/booking/bookingDraft';
 import { ProviderAvatar } from '@/pages/customer/BookingParts';
 
-/** Rincian biaya (sidebar & langkah 4). Pembayaran langsung ke penyedia, tanpa biaya admin. */
+/** Rincian biaya (sidebar & langkah 4). Total final dibayar lewat halaman pembayaran. */
 export function CostBreakdown({ pkg, hours, total, children }) {
   const hourly = isHourly(pkg);
   return (
@@ -144,7 +144,9 @@ export default function OrderSummary({
 
       {pkg && (
         <CostBreakdown pkg={pkg} hours={hours} total={total}>
-          <span className="cost-total__note">Harga final disepakati dengan penyedia.</span>
+          <span className="cost-total__note">
+            Total ini yang kamu bayar. Tidak ada tagihan tambahan setelah layanan.
+          </span>
         </CostBreakdown>
       )}
     </section>

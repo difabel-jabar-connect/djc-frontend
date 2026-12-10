@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { swapIn } from '@/lib/motion';
+import { formatRupiah } from '@/lib/format';
+import { openExternal } from '@/lib/externalNavigation';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useAuth } from '@/context/useAuth';
 import { useCustomer } from '@/context/useCustomer';
 import { useProviderProfile } from '@/features/providers/useProviderProfile';
-import { createBooking as createBookingRequest } from '@/features/booking/bookingApi';
+import { createBooking as createBookingRequest, payBooking } from '@/features/booking/bookingApi';
 import {
   calculateServiceFee,
   parseISODate,
@@ -29,14 +31,18 @@ import {
   selectedAddress,
   validateStep,
 } from '@/features/booking/bookingDraft';
-import { findBooking } from '@/features/booking/customerBookings';
 import { useAddressBook } from '@/features/booking/addressBook';
 import { homePathFor, needsInitialPasswordChange } from '@/features/auth/session';
 import { saveAuthRedirect } from '@/features/auth/redirect';
 import { lastVisitedPath } from '@/hooks/useNavigationTrail';
 import { ensureThread } from '@/features/chat/chatStore';
 import { isBackendId } from '@/features/chat/chatSync';
-import { PATHS, buildBookingPath, buildProviderPath } from '@/routes/paths';
+import {
+  PATHS,
+  buildBookingPath,
+  buildBookingPaymentPath,
+  buildProviderPath,
+} from '@/routes/paths';
 import { ArrowLeftIcon, ArrowRightIcon, LogInIcon } from '@/components/ui/icons';
 import ProviderStatus from '@/pages/providers/ProviderStatus';
 import BookingStepper from './BookingStepper';
@@ -45,14 +51,12 @@ import StepService from './StepService';
 import StepSchedule from './StepSchedule';
 import StepDetails from './StepDetails';
 import StepReview from './StepReview';
-import BookingSuccessDialog from './BookingSuccess';
 import { BookingAssurance, ErrorSummary, GuestLoginNote, StepNav } from './StepParts';
 import './booking.css';
 import './bookingSteps.css';
 
 const LEADS = {
-  4: 'Satu langkah lagi. Periksa pesanan Anda, pilih metode pembayaran, lalu kirim.',
-  5: 'Pesanan Anda sudah terkirim ke penyedia.',
+  4: 'Satu langkah lagi. Periksa pesanan Anda, lalu tekan Bayar untuk membuka halaman pembayaran.',
 };
 const DEFAULT_LEAD =
   'Lengkapi detail pemesanan untuk mendapatkan layanan dari penyedia terpercaya Difabel Jabar Connect.';
@@ -115,7 +119,6 @@ const FIELD_STEP = {
   location_lat: 3,
   location_lng: 3,
   customer_note: 3,
-  payment_method: 4,
 };
 const STEP_LABEL = { 1: 'Ubah layanan', 2: 'Ubah jadwal', 3: 'Ubah detail pesanan' };
 /** Field error backend (B1) → id elemen isian pada langkah terkait. */
@@ -129,7 +132,6 @@ const FIELD_TARGET = {
   location_address: 'booking-address',
   location_lat: 'booking-address',
   location_lng: 'booking-address',
-  payment_method: 'booking-payment',
 };
 
 /** Pesan gagal kirim dari respons backend: pesan utama + pesan per isian (bila ada). */
@@ -155,12 +157,13 @@ function submitErrorOf(error) {
 }
 
 /**
- * Pesan Layanan (FR-CUST-06/07) — 4 langkah, lalu pop-up sukses (desain pesan-layanan-1…5).
+ * Pesan Layanan (FR-CUST-06/07) — 4 langkah, lalu pembayaran lewat payment gateway.
  * Langkah aktif ada di URL (?langkah=2) sehingga tombol Back browser berpindah langkah;
  * langkah yang prasyaratnya belum lengkap dikembalikan ke langkah pertama yang belum lengkap.
  * Tamu hanya sampai langkah 2 (jadwal); "Lanjut" membawanya ke halaman Masuk dan, setelah
  * berhasil masuk, kembali ke langkah 3 (Detail Pesanan) dengan draf yang tersimpan.
- * Profil, paket, dan jadwal dari GET /providers/:id; "Kirim Pesanan" = POST /bookings.
+ * Profil, paket, dan jadwal dari GET /providers/:id; tombol Bayar memanggil POST /bookings
+ * lalu POST /bookings/:id/pay dan membuka halaman pembayaran.
  */
 export default function BookingPage() {
   const { id } = useParams();
@@ -188,33 +191,28 @@ export default function BookingPage() {
 function BookingFlow({ profile, user }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { bookings, createBooking } = useCustomer();
+  const { createBooking } = useCustomer();
 
   const today = startOfDay(new Date());
   const [draft, setDraft] = useState(() => initialDraft(profile, user, searchParams, today));
   const [origin] = useState(() => bookingOrigin(profile.id));
   const [attempted, setAttempted] = useState(null);
-  const [createdCode, setCreatedCode] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
   const [serverErrors, setServerErrors] = useState(null);
-  // Metode yang ditolak backend karena penyedia belum punya rekening/QRIS (API tidak membuka
-  // daftar metode penyedia sebelum pesanan dikirim).
-  const [unavailableMethods, setUnavailableMethods] = useState([]);
+  const submittingRef = useRef(false);
   const errorRef = useRef(null);
   const submitErrorRef = useRef(null);
   const previousStep = useRef(null);
 
   const context = { draft, profile, user, today };
-  // Pesanan yang baru terkirim → pop-up sukses di atas langkah 4.
-  const created = createdCode ? findBooking(bookings, createdCode) : null;
   const requested = Number(searchParams.get('langkah')) || 1;
   const maxStep = user ? 4 : GUEST_LAST_STEP;
   const step = Math.max(1, Math.min(requested, maxStep, firstIncompleteStep(context)));
 
   useEffect(() => {
-    if (!createdCode && step >= 1 && step <= 4) saveDraft(profile.id, draft);
-  }, [profile, draft, step, createdCode]);
+    if (!submitting && step >= 1 && step <= 4) saveDraft(profile.id, draft);
+  }, [profile, draft, step, submitting]);
 
   // Pindah langkah: kembali ke atas lalu fokus ke judul langkah (bukan saat halaman pertama dibuka).
   useEffect(() => {
@@ -272,7 +270,7 @@ function BookingFlow({ profile, user }) {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (submitting || loadingAddresses) return;
+    if (submitting || submittingRef.current || loadingAddresses) return;
     if (Object.keys(validateStep(step, context)).length) {
       setAttempted(step);
       // Tunggu ringkasan error dirender, lalu fokuskan agar dibacakan pembaca layar.
@@ -295,9 +293,10 @@ function BookingFlow({ profile, user }) {
     await sendBooking();
   };
 
-  /** Kirim pesanan (POST /bookings); pembayaran dilakukan langsung ke penyedia. */
+  /** Buat pesanan (POST /bookings), minta link bayar (POST /bookings/:id/pay), lalu buka halaman bayar. */
   const sendBooking = async () => {
-    if (submitting) return;
+    if (submitting || submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setAttempted(null);
     setSubmitError(null);
@@ -306,6 +305,7 @@ function BookingFlow({ profile, user }) {
     try {
       created = await createBookingRequest(draftToApiPayload(context));
     } catch (error) {
+      submittingRef.current = false;
       setSubmitting(false);
       if (error?.status === 401) {
         // Sesi di server habis: masuk lagi lewat location.state, lalu kembali ke langkah 4.
@@ -317,19 +317,12 @@ function BookingFlow({ profile, user }) {
       }
       const parsed = submitErrorOf(error);
       setServerErrors(parsed.fieldErrors);
-      if (parsed.step === 4) {
-        // Metode bayar ditolak: tandai metodenya dan arahkan ke isian di langkah ini.
-        setUnavailableMethods((list) => [...new Set([...list, draft.paymentMethod])]);
-        setDraft((current) => ({ ...current, paymentMethod: '' }));
-        requestAnimationFrame(() => errorRef.current?.focus());
-        return;
-      }
       setSubmitError(parsed);
       requestAnimationFrame(() => submitErrorRef.current?.focus());
       return;
     }
-    setSubmitting(false);
-    // Simpan juga di data pesanan lokal agar pop-up sukses & Pesanan Saya langsung menampilkannya.
+
+    // Simpan pesanan ke context agar halaman Menunggu Pembayaran & Pesanan Saya langsung memilikinya.
     const code = createBooking(draftToBooking(context, created));
     // Buka percakapan chat pesanan ini agar langsung muncul di kotak masuk penyedia.
     ensureThread({
@@ -342,11 +335,24 @@ function BookingFlow({ profile, user }) {
       service: pkg.title,
     });
     clearDraft(profile.id);
-    setCreatedCode(code);
-  };
 
-  // Menutup pop-up (✕ / Escape) → ke Pesanan Saya, tempat pesanan baru sudah tercantum.
-  const closeSuccess = () => navigate(PATHS.customerBookings, { replace: true });
+    try {
+      const payment = await payBooking(created.id);
+      if (!payment?.pay_url) {
+        throw new Error('Link pembayaran belum tersedia. Coba lagi di halaman pembayaran.');
+      }
+      openExternal(payment.pay_url);
+    } catch (error) {
+      submittingRef.current = false;
+      setSubmitting(false);
+      navigate(buildBookingPaymentPath(code), {
+        replace: true,
+        state: {
+          payError: error?.message || 'Link pembayaran belum bisa dibuat. Silakan coba lagi.',
+        },
+      });
+    }
+  };
 
   const stepProps = {
     profile,
@@ -363,7 +369,7 @@ function BookingFlow({ profile, user }) {
   };
   const steps = BOOKING_STEPS.map((label, index) => ({
     label,
-    done: Boolean(created) || index < step - 1,
+    done: index < step - 1,
   }));
 
   return (
@@ -374,13 +380,11 @@ function BookingFlow({ profile, user }) {
             <h1 id="page-title" className="search-hero__title">
               Pesan Layanan
             </h1>
-            <p className="search-hero__lead">{LEADS[created ? 5 : step] ?? DEFAULT_LEAD}</p>
+            <p className="search-hero__lead">{LEADS[step] ?? DEFAULT_LEAD}</p>
           </div>
           <BookingStepper steps={steps} />
         </div>
       </section>
-
-      <BookingSuccessDialog booking={created} provider={profile} onClose={closeSuccess} />
 
       <div className={`container booking-layout${step === 4 ? ' booking-layout--single' : ''}`}>
         <form
@@ -425,9 +429,7 @@ function BookingFlow({ profile, user }) {
               <StepSchedule {...stepProps} today={today} onChangeService={() => goTo(1)} />
             )}
             {step === 3 && <StepDetails {...stepProps} />}
-            {step === 4 && (
-              <StepReview {...stepProps} unavailableMethods={unavailableMethods} goTo={goTo} />
-            )}
+            {step === 4 && <StepReview {...stepProps} goTo={goTo} />}
           </motion.div>
           {!user && step === GUEST_LAST_STEP && <GuestLoginNote />}
           {step === 1 ? (
@@ -455,8 +457,8 @@ function BookingFlow({ profile, user }) {
                     disabled={submitting}
                     aria-busy={submitting}
                   >
-                    {submitting ? 'Mengirim pesanan…' : 'Kirim Pesanan'}
-                    <ArrowRightIcon />
+                    {submitting ? 'Memproses pembayaran…' : `Bayar ${formatRupiah(total)}`}
+                    {!submitting && <ArrowRightIcon />}
                   </button>
                 ) : loadingAddresses ? (
                   <button

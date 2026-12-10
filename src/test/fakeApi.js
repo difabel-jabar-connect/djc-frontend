@@ -459,9 +459,10 @@ export const fakeApi = {
   bookingResponse: null,
   /** Daftar booking mentah (format backend) untuk GET/PUT /bookings & POST /reviews. */
   bookings: [],
-  /** Respons error kustom untuk cancel/review, atau null. */
+  /** Respons error kustom untuk cancel/review/pay, atau null. */
   cancelError: null,
   reviewError: null,
+  payError: null,
   /** Akun di balik endpoint /me; test bisa mengubah isinya (mis. `addresses = []`). */
   account: demoAccount(),
   /** Ulasan publik per id penyedia untuk GET /providers/:id/reviews. */
@@ -478,6 +479,7 @@ export const fakeApi = {
     this.bookings = [];
     this.cancelError = null;
     this.reviewError = null;
+    this.payError = null;
     this.account = demoAccount();
     this.providerReviews = {};
     this.provider = demoProviderState();
@@ -873,6 +875,56 @@ export async function fakeFetch(input, init = {}) {
     return json({ data: { ...row } });
   }
 
+  const bookingPay = /^\/bookings\/([^/]+)\/pay$/.exec(path);
+  if (method === 'POST' && bookingPay) {
+    if (fakeApi.payError) return json(...fakeApi.payError);
+    const id = decodeURIComponent(bookingPay[1]);
+    const row = fakeApi.bookings.find((b) => b.id === id);
+    if (!row) return notFound('Pesanan tidak ditemukan.');
+    if (row.status !== 'pending_payment') {
+      return json(
+        {
+          error: {
+            code: 'INVALID_TRANSITION',
+            message: 'Pesanan tidak dalam status menunggu pembayaran.',
+          },
+        },
+        409,
+      );
+    }
+    const payUrl = `https://pay.test/inv_${row.id}`;
+    return json({
+      data: {
+        pay_url: payUrl,
+        expires_at: row.payment?.due_at ?? null,
+        booking: row,
+      },
+    });
+  }
+
+  const bookingFinish = /^\/bookings\/([^/]+)\/finish$/.exec(path);
+  if (method === 'POST' && bookingFinish) {
+    const id = decodeURIComponent(bookingFinish[1]);
+    const row = fakeApi.bookings.find((b) => b.id === id);
+    if (!row) return notFound('Pesanan tidak ditemukan.');
+    row.provider_done_at = new Date().toISOString();
+    row.confirm_due_at = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+    row.allowed_actions = ['confirm'];
+    return json({ data: { ...row } });
+  }
+
+  const bookingConfirm = /^\/bookings\/([^/]+)\/confirm$/.exec(path);
+  if (method === 'POST' && bookingConfirm) {
+    const id = decodeURIComponent(bookingConfirm[1]);
+    const row = fakeApi.bookings.find((b) => b.id === id);
+    if (!row) return notFound('Pesanan tidak ditemukan.');
+    row.status = 'completed';
+    row.completed_at = new Date().toISOString();
+    row.can_review = true;
+    row.allowed_actions = ['review'];
+    return json({ data: { ...row } });
+  }
+
   const bookingAction = /^\/bookings\/([^/]+)\/(accept|reject|start|complete)$/.exec(path);
   if ((method === 'PUT' || method === 'POST') && bookingAction) {
     const id = decodeURIComponent(bookingAction[1]);
@@ -977,29 +1029,35 @@ export async function fakeFetch(input, init = {}) {
     bookingSeq += 1;
     const service = SERVICES.find((item) => item.id === body.service_id);
     const quantity = body.quantity ?? 1;
-    return json(
-      {
-        data: {
-          id: `booking-${bookingSeq}`,
-          code: `DJC-TEST${String(bookingSeq).padStart(4, '0')}`,
-          status: 'requested',
-          service: { id: service?.id, title: service?.title },
-          scheduled_date: body.scheduled_date,
-          start_time: body.start_time,
-          service_mode: body.service_mode,
-          unit_price_snapshot: service?.price_amount ?? 0,
-          quantity,
-          estimated_total: (service?.price_amount ?? 0) * quantity,
-          payment: {
-            method: body.payment_method ?? 'cod',
-            status: 'unpaid',
-            paid_at: null,
-            accounts: null,
-          },
-        },
+    const total = (service?.price_amount ?? 0) * quantity;
+    const dueAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+    const row = {
+      id: `booking-${bookingSeq}`,
+      code: `DJC-TEST${String(bookingSeq).padStart(4, '0')}`,
+      status: 'pending_payment',
+      service: { id: service?.id, title: service?.title },
+      provider: service?.provider ?? null,
+      scheduled_date: body.scheduled_date,
+      start_time: body.start_time,
+      service_mode: body.service_mode,
+      unit_price_snapshot: service?.price_amount ?? 0,
+      quantity,
+      estimated_total: total,
+      price: { total, commission: null, net: null },
+      payment: {
+        due_at: dueAt,
+        paid_at: null,
+        refunded_at: null,
+        pay_url: null,
       },
-      201,
-    );
+      provider_done_at: null,
+      confirm_due_at: null,
+      completed_at: null,
+      allowed_actions: ['pay', 'cancel'],
+      created_at: new Date().toISOString(),
+    };
+    fakeApi.bookings.unshift(row);
+    return json({ data: row }, 201);
   }
 
   return notFound('Endpoint tidak tersedia di backend tiruan.');

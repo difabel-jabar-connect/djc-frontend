@@ -1,8 +1,25 @@
-import { draftToApiPayload, firstIncompleteStep, hasPin, validateStep } from './bookingDraft';
+import {
+  BOOKING_STEPS,
+  createDraft,
+  draftToApiPayload,
+  draftToBooking,
+  firstIncompleteStep,
+  hasPin,
+  validateStep,
+} from './bookingDraft';
 
 const AVAILABILITY = [{ day_of_week: 3, start_time: '08:00', end_time: '17:00' }];
 
 const profile = (serviceMode) => ({
+  id: 'rizki-maulana',
+  name: 'Rizki Maulana',
+  initials: 'RM',
+  avatarColor: '#0b3c6e',
+  city: 'Bandung',
+  rating: 4.9,
+  reviewCount: 20,
+  category: 'Kebersihan',
+  categorySlug: 'kebersihan',
   packages: [
     {
       id: 'paket-1',
@@ -31,6 +48,7 @@ const draft = {
   addressId: 'rumah',
   note: '',
   phone: '',
+  agree: false,
 };
 
 describe('Validasi titik peta alamat (#52)', () => {
@@ -146,5 +164,67 @@ describe('Validasi titik peta alamat (#52)', () => {
     expect(atProvider.service_mode).toBe('at_provider');
     expect(atProvider).not.toHaveProperty('location_lat');
     expect(atProvider).not.toHaveProperty('location_address');
+  });
+});
+
+describe('Alur bayar dulu (bookingDraft)', () => {
+  it('BOOKING_STEPS terakhir bernama Tinjau & Bayar dan draf awal tanpa paymentMethod', () => {
+    expect(BOOKING_STEPS.at(-1)).toBe('Tinjau & Bayar');
+    const initial = createDraft({
+      profile: profile('at_customer'),
+      user: userWith({ lat: -6.9, lng: 107.6 }),
+    });
+    expect(initial).not.toHaveProperty('paymentMethod');
+  });
+
+  it('draftToApiPayload tidak menyertakan payment_method', () => {
+    const payload = draftToApiPayload({
+      draft,
+      profile: profile('at_customer'),
+      user: userWith({ lat: -6.9, lng: 107.6 }),
+    });
+    expect(payload).not.toHaveProperty('payment_method');
+  });
+
+  it('validasi langkah 4 hanya memeriksa persetujuan Syarat & Ketentuan', () => {
+    const errUnchecked = validateStep(4, {
+      draft: { ...draft, agree: false },
+      profile: profile('at_customer'),
+      user: userWith({ lat: -6.9, lng: 107.6 }),
+    });
+    expect(Object.keys(errUnchecked)).toEqual(['booking-agree']);
+
+    const errChecked = validateStep(4, {
+      draft: { ...draft, agree: true },
+      profile: profile('at_customer'),
+      user: userWith({ lat: -6.9, lng: 107.6 }),
+    });
+    expect(errChecked).toEqual({});
+  });
+
+  it('draftToBooking menghasilkan status menunggu_bayar dengan price, payDueAt, dan allowedActions', () => {
+    const mapped = draftToBooking(
+      {
+        draft: { ...draft, agree: true },
+        profile: profile('at_customer'),
+        user: userWith({ lat: -6.9, lng: 107.6 }),
+      },
+      {
+        id: 'booking-1',
+        code: 'DJC-0001',
+        unit_price_snapshot: 50000,
+        quantity: 2,
+        price: { total: 100000, commission: null, net: null },
+        payment: { due_at: '2026-10-19T02:30:00.000Z' },
+        allowed_actions: ['pay', 'cancel'],
+      },
+    );
+
+    expect(mapped.status).toBe('menunggu_bayar');
+    expect(mapped.price).toEqual({ total: 100000 });
+    expect(mapped.payDueAt).toBe('2026-10-19T02:30:00.000Z');
+    expect(mapped.allowedActions).toEqual(['pay', 'cancel']);
+    expect(mapped).not.toHaveProperty('autoCancelHours');
+    expect(mapped).not.toHaveProperty('payment');
   });
 });

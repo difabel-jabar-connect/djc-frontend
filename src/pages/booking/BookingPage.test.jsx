@@ -2,11 +2,17 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { DEMO_ACCOUNTS } from '@/features/auth/session';
+import { openExternal } from '@/lib/externalNavigation';
 import { renderAt } from '@/test/renderWithRouter';
 import { fakeApi } from '@/test/fakeApi';
 
+vi.mock('@/lib/externalNavigation', () => ({
+  openExternal: vi.fn(),
+}));
+
 beforeEach(() => {
   localStorage.clear();
+  openExternal.mockClear();
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2026, 9, 19, 9)); // Senin, 19 Oktober 2026
 });
@@ -21,20 +27,23 @@ const next = (user) => user.click(screen.getByRole('button', { name: 'Lanjut' })
 const loaded = () => screen.findByRole('heading', { level: 1, name: 'Pesan Layanan' });
 const bookingRequests = () =>
   fakeApi.calls.filter((call) => call.method === 'POST' && call.path === '/bookings');
+const payRequests = () =>
+  fakeApi.calls.filter(
+    (call) => call.method === 'POST' && /^\/bookings\/[^/]+\/pay$/.test(call.path),
+  );
 
-/** Isi langkah 1–4 dengan jadwal Rabu 21 Okt 10.00 lalu kirim. */
+/** Langkah 4: tekan tombol Bayar. */
+const pay = (user) => user.click(screen.getByRole('button', { name: /^bayar rp/i }));
+
+/** Isi langkah 1–4 dengan jadwal Rabu 21 Okt 10.00 lalu tekan Bayar. */
 async function fillAndSend(user) {
   await next(user);
   await user.click(await screen.findByRole('button', { name: '10.00 WIB' }));
   await next(user);
   await next(user);
   await user.click(await screen.findByRole('checkbox', { name: /saya menyetujui/i }));
-  await user.click(screen.getByRole('radio', { name: /^qris/i }));
   await pay(user);
 }
-
-/** Langkah 4: kirim pesanan (pembayaran dilakukan langsung ke penyedia). */
-const pay = (user) => user.click(screen.getByRole('button', { name: 'Kirim Pesanan' }));
 
 /** Pop-up Tambah Alamat: isi alamat lengkap lalu simpan. */
 async function addAddress(user, text) {
@@ -87,7 +96,7 @@ describe('Pesan Layanan', () => {
     ).toBeInTheDocument();
   });
 
-  it('alur lengkap 4 langkah → pesanan terkirim dan muncul di Pesanan Saya', async () => {
+  it('alur lengkap 4 langkah → tanpa pilihan metode bayar, mengirim POST /bookings tanpa payment_method lalu membuka halaman bayar', async () => {
     const user = userEvent.setup();
     const { router } = renderAt('/pesan/rizki-maulana', customer);
 
@@ -151,43 +160,39 @@ describe('Pesan Layanan', () => {
     await addAddress(user, 'Jl. Dago No. 5, Bandung');
     expect(screen.queryByRole('dialog', { name: 'Tambah Alamat' })).not.toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /jl\. dago no\. 5/i })).toBeChecked();
-    // Alamat baru tersimpan di akun (backend), bukan hanya di browser.
     expect(
       fakeApi.calls.find((call) => call.method === 'POST' && call.path === '/me/addresses').body,
     ).toMatchObject({ label: 'Rumah', address: 'Jl. Dago No. 5, Bandung' });
-    // Kartu Pembayaran lama di Detail Pesanan sudah dihapus.
     expect(screen.queryByRole('heading', { name: 'Pembayaran' })).not.toBeInTheDocument();
     await user.type(screen.getByRole('textbox', { name: /catatan untuk penyedia/i }), 'Ada kucing');
     expect(screen.getByText('10/300 karakter')).toBeInTheDocument();
     await next(user);
 
-    // Langkah 4 — Kirim Pesanan: persetujuan wajib
+    // Langkah 4 — Tinjau & Bayar: tanpa pilihan COD/Transfer/QRIS, hanya persetujuan S&K
     expect(
       await screen.findByRole('heading', { level: 2, name: /periksa kembali pesanan anda/i }),
     ).toHaveFocus();
+    expect(stepper()).toHaveTextContent('Tinjau & BayarSedang diisi');
     const review = screen.getByRole('region', { name: 'Ringkasan pesanan' });
     expect(review).toHaveTextContent('Selasa, 20 Oktober 2026 · 09.00–11.00 WIB (2 jam)');
     expect(review).toHaveTextContent('Jl. Dago No. 5, Bandung');
     expect(review).toHaveTextContent('Budi Santoso · +62 812-3456-7890');
+    expect(
+      screen.queryByRole('group', { name: /pilih metode pembayaran/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: /cod|transfer|qris/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Pembayaran' })).toHaveTextContent(
+      /selesaikan dalam 30 menit/i,
+    );
 
     await pay(user);
-    expect(screen.getByRole('alert')).toHaveTextContent('Pilih metode pembayaran.');
     expect(screen.getByRole('alert')).toHaveTextContent(/centang persetujuan/i);
     expect(bookingRequests()).toHaveLength(0);
+
     await user.click(screen.getByRole('checkbox', { name: /saya menyetujui/i }));
-    // Metode sesuai kontrak backend; tidak ada lagi simulasi pembayaran.
-    expect(
-      within(screen.getByRole('group', { name: 'Pilih metode pembayaran' }))
-        .getAllByRole('radio')
-        .map((radio) => radio.value),
-    ).toEqual(['cod', 'transfer', 'qris']);
-    expect(document.body).not.toHaveTextContent(/simulasi|virtual account/i);
-    await user.click(screen.getByRole('radio', { name: /^qris/i }));
     await pay(user);
 
-    // Sukses: pop-up di atas langkah 4
-    const dialog = await screen.findByRole('dialog', { name: 'Pesanan Berhasil Dikirim!' });
-    // Body POST /bookings mengikuti kontrak backend (B1).
+    await vi.waitFor(() => expect(openExternal).toHaveBeenCalledTimes(1));
     expect(bookingRequests()).toHaveLength(1);
     expect(bookingRequests()[0].body).toEqual({
       service_id: 'rizki-maulana--kebersihan-rumah',
@@ -200,42 +205,70 @@ describe('Pesan Layanan', () => {
       location_lat: expect.any(Number),
       location_lng: expect.any(Number),
       customer_note: 'Ada kucing',
-      payment_method: 'qris',
     });
-    await vi.waitFor(() => expect(within(dialog).getByRole('heading', { level: 2 })).toHaveFocus());
-    expect(dialog).toHaveAccessibleDescription(/batas respons 24 jam/i);
-    expect(router.state.location.search).toBe('?langkah=4');
-    expect(stepper()).toHaveTextContent('Kirim PesananSelesai');
-    // Kode pesanan dari respons backend.
-    expect(within(dialog).getByText('DJC-TEST0001')).toBeInTheDocument();
-    expect(dialog).toHaveTextContent('Status: Menunggu');
-    expect(within(dialog).getByText('Sel, 20 Okt 2026 · 09.00–11.00 WIB')).toBeInTheDocument();
-    expect(within(dialog).getByText('QRIS · Belum dibayar')).toBeInTheDocument();
-    expect(
-      within(dialog).getByRole('link', { name: 'Chat Penyedia Rizki Maulana' }),
-    ).toHaveAttribute('href', '/bookings/DJC-TEST0001/chat');
-    expect(within(dialog).queryByText(/whatsapp/i)).not.toBeInTheDocument();
-
-    await user.click(within(dialog).getByRole('link', { name: /lihat detail pesanan/i }));
-    expect(await screen.findByRole('heading', { level: 1, name: /DJC-TEST0001/ })).toBeVisible();
-    expect(screen.getByLabelText('Status pesanan')).toHaveTextContent('Menunggu respons penyedia');
-    expect(screen.getByText('“Ada kucing”')).toBeInTheDocument();
+    expect(bookingRequests()[0].body).not.toHaveProperty('payment_method');
+    expect(payRequests()).toHaveLength(1);
+    expect(openExternal).toHaveBeenCalledWith('https://pay.test/inv_booking-1');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('menutup pop-up sukses membuka Pesanan Saya dengan pesanan baru', async () => {
+  it('tombol Bayar membuat pesanan, meminta link bayar, lalu membuka halaman bayar', async () => {
+    const baseFetch = globalThis.fetch;
+    let releasePay;
+    const payGate = new Promise((resolve) => {
+      releasePay = resolve;
+    });
+    vi.stubGlobal('fetch', async (input, init) => {
+      const url = typeof input === 'string' ? input : input.url;
+      if ((init?.method ?? 'GET').toUpperCase() === 'POST' && /\/bookings\/[^/]+\/pay$/.test(url)) {
+        await payGate;
+      }
+      return baseFetch(input, init);
+    });
+
+    const user = userEvent.setup();
+    renderAt('/pesan/rizki-maulana?tanggal=2026-10-21', customer);
+    await loaded();
+    await next(user);
+    await user.click(await screen.findByRole('button', { name: '10.00 WIB' }));
+    await next(user);
+    await next(user);
+    await user.click(await screen.findByRole('checkbox', { name: /saya menyetujui/i }));
+
+    const payButton = screen.getByRole('button', { name: 'Bayar Rp100.000' });
+    await user.click(payButton);
+
+    // Saat proses: tombol nonaktif, aria-busy="true", teks berubah; klik ganda tidak buat 2 pesanan.
+    const busyButton = await screen.findByRole('button', { name: 'Memproses pembayaran…' });
+    expect(busyButton).toBeDisabled();
+    expect(busyButton).toHaveAttribute('aria-busy', 'true');
+    await user.click(busyButton);
+    expect(bookingRequests()).toHaveLength(1);
+
+    releasePay();
+    await vi.waitFor(() => expect(openExternal).toHaveBeenCalledTimes(1));
+    expect(openExternal).toHaveBeenCalledWith('https://pay.test/inv_booking-1');
+    expect(payRequests()).toHaveLength(1);
+  });
+
+  it('link bayar gagal → pindah ke halaman Menunggu Pembayaran dengan pesan', async () => {
+    fakeApi.payError = [
+      { error: { code: 'PAYMENT_UNAVAILABLE', message: 'Layanan pembayaran sedang sibuk.' } },
+      503,
+    ];
     const user = userEvent.setup();
     const { router } = renderAt('/pesan/rizki-maulana?tanggal=2026-10-21', customer);
     await loaded();
     await fillAndSend(user);
 
-    const dialog = await screen.findByRole('dialog', { name: 'Pesanan Berhasil Dikirim!' });
-    await user.click(within(dialog).getByRole('button', { name: 'Tutup' }));
-    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/bookings'));
+    await vi.waitFor(() =>
+      expect(router.state.location.pathname).toBe('/bookings/DJC-TEST0001/pembayaran'),
+    );
+    expect(openExternal).not.toHaveBeenCalled();
     expect(
-      await screen.findByRole('link', {
-        name: /DJC-TEST0001.*menunggu/i,
-      }),
-    ).toBeInTheDocument();
+      await screen.findByRole('heading', { level: 1, name: 'Menunggu pembayaran' }),
+    ).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent('Layanan pembayaran sedang sibuk.');
   });
 
   it('Ubah di langkah 4 kembali ke langkah terkait', async () => {
@@ -373,52 +406,6 @@ describe('Pesan Layanan', () => {
     const addressGroup = screen.getByRole('radiogroup', { name: /pilih alamat/i });
     expect(addressGroup).toHaveAttribute('aria-invalid', 'true');
     expect(addressGroup).toHaveAccessibleDescription(/pilih titik lokasi di peta/i);
-  });
-
-  it('metode yang belum disediakan penyedia (400 payment_method) ditandai dan bisa diganti', async () => {
-    const user = userEvent.setup();
-    const message = 'Penyedia jasa ini belum menyediakan QRIS. Pilih bayar di tempat.';
-    fakeApi.bookingResponse = [
-      {
-        error: {
-          code: 'VALIDATION_ERROR',
-          message: 'Data yang dikirim belum valid.',
-          details: [{ field: 'payment_method', message }],
-        },
-      },
-      400,
-    ];
-    renderAt('/pesan/rizki-maulana?tanggal=2026-10-21', customer);
-    await loaded();
-    await next(user);
-    await user.click(await screen.findByRole('button', { name: '10.00 WIB' }));
-    await next(user);
-    await next(user);
-    // Picu validasi klien di langkah 4 dulu: error backend payment_method tidak boleh tertimpa.
-    await pay(user);
-    expect(screen.getByRole('alert')).toHaveTextContent('Pilih metode pembayaran.');
-    await user.click(screen.getByRole('checkbox', { name: /saya menyetujui/i }));
-    await user.click(screen.getByRole('radio', { name: /^qris/i }));
-    await pay(user);
-
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent(message);
-    expect(alert).not.toHaveTextContent('Pilih metode pembayaran.');
-    const qris = screen.getByRole('radio', { name: /^qris/i });
-    expect(qris).toBeDisabled();
-    expect(qris).not.toBeChecked();
-    expect(
-      screen.getByRole('group', { name: 'Pilih metode pembayaran' }),
-    ).toHaveAccessibleDescription(new RegExp(message));
-
-    fakeApi.bookingResponse = null;
-    await user.click(screen.getByRole('radio', { name: /^tunai/i }));
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    await pay(user);
-    expect(
-      await screen.findByRole('dialog', { name: 'Pesanan Berhasil Dikirim!' }),
-    ).toHaveTextContent('Tunai (COD) · Belum dibayar');
-    expect(bookingRequests().at(-1).body.payment_method).toBe('cod');
   });
 
   it('layanan di tempat penyedia (at_provider) tetap bisa lanjut tanpa titik peta', async () => {

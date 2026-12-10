@@ -18,6 +18,7 @@ import ChangeInitialPasswordPage from '@/pages/auth/ChangeInitialPasswordPage';
 import RegisterSuccessPage from '@/pages/auth/RegisterSuccessPage';
 import CustomerBookingsPage from '@/pages/customer/CustomerBookingsPage';
 import BookingDetailPage from '@/pages/customer/BookingDetailPage';
+import PaymentStatusPage from '@/pages/customer/PaymentStatusPage';
 import BookingChatPage from '@/pages/customer/BookingChatPage';
 import ProfilePage from '@/pages/account/ProfilePage';
 import ProviderDashboardPage from '@/pages/provider/ProviderDashboardPage';
@@ -217,6 +218,7 @@ export const routes = [
             children: [
               { path: PATHS.customerBookings, element: <CustomerBookingsPage /> },
               { path: PATHS.bookingDetail, element: <BookingDetailPage /> },
+              { path: PATHS.bookingPayment, element: <PaymentStatusPage /> },
               {
                 path: PATHS.bookingChat,
                 element: <BookingChatPage />,

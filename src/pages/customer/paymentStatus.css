@@ -1,0 +1,220 @@
+/* ===== Halaman Menunggu Pembayaran (/bookings/:code/pembayaran) ===== */
+.payment-status-page {
+  min-height: 100%;
+  padding-block: var(--space-5) var(--space-6);
+  background: var(--color-paper);
+}
+
+.payment-status-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 560px;
+  margin-inline: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+}
+
+.payment-status__header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+.payment-status__header h1 {
+  margin: 0;
+  color: var(--color-primary);
+  font-size: var(--font-size-xl);
+  line-height: 1.25;
+}
+
+.payment-status__header h1:focus {
+  outline: none;
+}
+
+.payment-status__lead {
+  margin: 0;
+  color: var(--color-text-body);
+  line-height: var(--line-height-base);
+}
+
+.payment-status__icon {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border-radius: var(--radius-pill);
+}
+
+.payment-status__icon--warning {
+  background: #fdf6e7;
+  color: #92400e;
+}
+
+.payment-status__icon--success {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+.payment-status__icon--neutral {
+  background: var(--color-surface);
+  color: var(--color-text-body);
+}
+
+/* ----- Hitung mundur ----- */
+.payment-status__timer {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  text-align: center;
+}
+
+.payment-status__timer-label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.payment-status__countdown {
+  margin: 0;
+  color: var(--color-primary);
+  font-size: clamp(2.25rem, 1.8rem + 2vw, 3rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+}
+
+.payment-status__deadline {
+  margin: 0;
+  color: var(--color-text-body);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+/* ----- Ringkasan pesanan ----- */
+.payment-status__summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-paper);
+}
+
+.payment-status__summary > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.payment-status__summary dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.payment-status__summary dd {
+  margin: 0;
+  color: var(--color-text);
+  font-weight: 600;
+  text-align: right;
+}
+
+.payment-status__code {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.payment-status__total {
+  margin-top: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border-strong);
+}
+
+.payment-status__total dt {
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  font-weight: 700;
+}
+
+.payment-status__total dd {
+  color: var(--color-primary);
+  font-size: var(--font-size-lg);
+  font-weight: 800;
+}
+
+/* ----- Peringatan & error ----- */
+.payment-status__alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius);
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.payment-status__alert svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.payment-status__alert p {
+  margin: 0;
+}
+
+.payment-status__alert > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.payment-status__error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-align: center;
+}
+
+/* ----- Aksi ----- */
+.payment-status__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.payment-status__note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .payment-status-page {
+    padding-block: var(--space-4) var(--space-5);
+  }
+
+  .payment-status-card {
+    padding: var(--space-3);
+  }
+
+  .payment-status__actions .btn {
+    width: 100%;
+  }
+}

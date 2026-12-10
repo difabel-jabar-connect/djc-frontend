@@ -55,18 +55,20 @@ function bookingsReducer(bookings, action) {
       if (index === -1) return [action.booking, ...bookings];
       return bookings.map((b, i) => (i === index ? mergeBooking(b, action.booking) : b));
     }
-    case 'create':
+    case 'create': {
+      const initialStatus = action.booking.status ?? 'menunggu_bayar';
       return [
         {
           ...action.booking,
           // Kode dari backend (POST /bookings) bila ada; selain itu kode lokal berikutnya.
           code: action.booking.code ?? nextBookingCode(bookings),
-          status: 'menunggu',
+          status: initialStatus,
           unread: false,
-          history: [{ status: 'menunggu', by: 'Anda', at: nowStamp() }],
+          history: [{ status: initialStatus, by: 'Anda', at: nowStamp() }],
         },
         ...bookings,
       ];
+    }
     case 'cancel':
       return bookings.map((b) =>
         b.code === action.code
@@ -172,6 +174,13 @@ export function CustomerProvider({ children, initialBookings }) {
     if (useBackend) setRefreshTick((n) => n + 1);
   }, [useBackend]);
 
+  const upsertBooking = useCallback((raw) => {
+    if (!raw) return null;
+    const mapped = fromApiBooking(raw);
+    dispatch({ type: 'upsert', booking: mapped });
+    return mapped;
+  }, []);
+
   const loadBookingDetail = useCallback(
     async (codeOrId, { signal } = {}) => {
       if (!useBackend) return null;
@@ -243,6 +252,7 @@ export function CustomerProvider({ children, initialBookings }) {
       bookingsError,
       refreshBookings,
       loadBookingDetail,
+      upsertBooking,
       createBooking,
       cancelBooking,
       reviewBooking,
@@ -256,6 +266,7 @@ export function CustomerProvider({ children, initialBookings }) {
       bookingsError,
       refreshBookings,
       loadBookingDetail,
+      upsertBooking,
       createBooking,
       cancelBooking,
       reviewBooking,

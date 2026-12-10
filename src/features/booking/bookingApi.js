@@ -1,7 +1,7 @@
 import { api } from '@/lib/api/client';
 
 /**
- * Membuat pesanan booking baru (B1).
+ * Membuat pesanan booking baru (B1) dengan status awal `pending_payment`.
  * Hanya dapat dipanggil oleh customer yang sudah terverifikasi/aktif.
  *
  * @param {Object} payload
@@ -10,13 +10,25 @@ import { api } from '@/lib/api/client';
  * @param {string} payload.start_time - Format 'HH:mm'
  * @param {'at_customer'|'at_provider'} payload.service_mode
  * @param {number} [payload.quantity=1] - Durasi/jumlah unit
- * @param {string} [payload.address_text] - Wajib jika service_mode === 'at_customer'
- * @param {number} [payload.lat]
- * @param {number} [payload.lng]
- * @param {string} [payload.notes]
+ * @param {string} [payload.location_area] - Area layanan (wajib jika service_mode === 'at_customer')
+ * @param {string} [payload.location_address] - Alamat lengkap (wajib jika service_mode === 'at_customer')
+ * @param {number} [payload.location_lat]
+ * @param {number} [payload.location_lng]
+ * @param {string} [payload.customer_note]
  */
 export async function createBooking(payload) {
   const res = await api.post('/bookings', payload);
+  return res?.data;
+}
+
+/**
+ * Meminta tautan halaman pembayaran untuk pesanan berstatus `pending_payment`.
+ * Mengembalikan `{ pay_url, expires_at, booking }`.
+ *
+ * @param {string} id - UUID booking
+ */
+export async function payBooking(id) {
+  const res = await api.post(`/bookings/${encodeURIComponent(id)}/pay`, {});
   return res?.data;
 }
 
@@ -26,7 +38,7 @@ export async function createBooking(payload) {
  * Untuk provider: pesanan yang masuk.
  *
  * @param {Object} [filters]
- * @param {string} [filters.status] - Filter tab status ('requested', 'accepted', 'in_progress', 'completed', 'cancelled', 'rejected')
+ * @param {string} [filters.status] - Filter status ('pending_payment', 'paid', 'in_progress', 'completed', 'expired', 'cancelled', 'refunded')
  * @param {number} [filters.page]
  * @param {number} [filters.limit]
  * @param {{ signal?: AbortSignal }} [options]
@@ -66,7 +78,7 @@ export async function listCustomerBookings({ signal } = {}) {
 
 /**
  * Mengambil detail pesanan berdasarkan ID (B3).
- * Kontak & alamat lawan transaksi hanya dibuka jika status pesanan adalah 'accepted' atau 'in_progress'.
+ * Kontak & alamat lawan transaksi hanya dibuka jika status pesanan adalah `paid` atau `in_progress`.
  *
  * @param {string} id - UUID booking
  * @param {{ signal?: AbortSignal }} [options]
@@ -77,21 +89,52 @@ export async function getBookingDetail(id, { signal } = {}) {
 }
 
 /**
- * Membatalkan pesanan (S5).
- * Customer dapat membatalkan saat 'requested' atau 'accepted'.
- * Provider dapat membatalkan saat 'accepted' dengan alasan wajib.
+ * Membatalkan pesanan.
+ * Customer dapat membatalkan saat `pending_payment` atau `paid`.
+ * Provider dapat membatalkan saat `paid` dengan alasan wajib (min. 10 karakter).
  *
  * @param {string} id - UUID booking
- * @param {string} reason - Alasan pembatalan
+ * @param {string} [reason] - Alasan pembatalan
  */
 export async function cancelBooking(id, reason) {
-  const res = await api.put(`/bookings/${encodeURIComponent(id)}/cancel`, { reason });
+  const res = await api.post(`/bookings/${encodeURIComponent(id)}/cancel`, { reason });
   return res?.data;
 }
 
 /**
- * Provider menerima pesanan (S1).
- * Mengubah status dari 'requested' menjadi 'accepted'.
+ * Customer mengonfirmasi layanan sudah selesai dikerjakan.
+ * Mengubah status dari `in_progress` menjadi `completed`.
+ *
+ * @param {string} id - UUID booking
+ */
+export async function confirmBooking(id) {
+  const res = await api.post(`/bookings/${encodeURIComponent(id)}/confirm`, {});
+  return res?.data;
+}
+
+/**
+ * Provider memulai pengerjaan pesanan.
+ * Mengubah status dari `paid` menjadi `in_progress`.
+ *
+ * @param {string} id - UUID booking
+ */
+export async function startBooking(id) {
+  const res = await api.post(`/bookings/${encodeURIComponent(id)}/start`, {});
+  return res?.data;
+}
+
+/**
+ * Provider menandai pengerjaan pesanan sudah selesai (menunggu konfirmasi customer).
+ *
+ * @param {string} id - UUID booking
+ */
+export async function finishBooking(id) {
+  const res = await api.post(`/bookings/${encodeURIComponent(id)}/finish`, {});
+  return res?.data;
+}
+
+/**
+ * @deprecated Endpoint sudah dihapus backend; dihapus bersama dasbor penyedia (FE-PAY-2).
  */
 export async function acceptBooking(id) {
   const res = await api.put(`/bookings/${id}/accept`);
@@ -99,11 +142,7 @@ export async function acceptBooking(id) {
 }
 
 /**
- * Provider menolak pesanan (S2).
- * Mengubah status dari 'requested' menjadi 'rejected'.
- *
- * @param {string} id
- * @param {string} reason - Alasan penolakan (min. 10 karakter)
+ * @deprecated Endpoint sudah dihapus backend; dihapus bersama dasbor penyedia (FE-PAY-2).
  */
 export async function rejectBooking(id, reason) {
   const res = await api.put(`/bookings/${id}/reject`, { reason });
@@ -111,22 +150,7 @@ export async function rejectBooking(id, reason) {
 }
 
 /**
- * Provider memulai pengerjaan pesanan (S3).
- * Mengubah status dari 'accepted' menjadi 'in_progress'.
- */
-export async function startBooking(id) {
-  const res = await api.put(`/bookings/${id}/start`);
-  return res?.data;
-}
-
-/**
- * Provider menyelesaikan pesanan (S4).
- * Mengubah status dari 'in_progress' menjadi 'completed'.
- *
- * @param {string} id
- * @param {Object} [data]
- * @param {number} [data.actual_quantity] - Wajib jika skema tarif hourly
- * @param {number} [data.final_total] - Total biaya final (Rp)
+ * @deprecated Endpoint sudah dihapus backend; dihapus bersama dasbor penyedia (FE-PAY-2).
  */
 export async function completeBooking(id, data = {}) {
   const res = await api.put(`/bookings/${id}/complete`, data);

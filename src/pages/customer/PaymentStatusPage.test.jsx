@@ -1,0 +1,262 @@
+import { act, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { vi } from 'vitest';
+import { openExternal } from '@/lib/externalNavigation';
+import { renderAt } from '@/test/renderWithRouter';
+import { fakeApi } from '@/test/fakeApi';
+
+vi.mock('@/lib/externalNavigation', () => ({
+  openExternal: vi.fn(),
+}));
+
+const BASE_TIME = new Date('2026-12-10T07:00:00.000Z'); // 14.00 WIB
+
+const backendCustomer = {
+  user: {
+    id: '11111111-1111-4111-8111-111111111101',
+    name: 'Ani Wijaya',
+    email: 'ani@djc.test',
+    role: 'customer',
+  },
+};
+
+const apiBooking = (overrides = {}) => ({
+  id: '22222222-2222-4222-8222-222222222202',
+  code: 'DJC-0002',
+  status: 'pending_payment',
+  service: { id: '33333333-3333-4333-8333-333333333301', title: 'Permak celana' },
+  provider: {
+    id: '44444444-4444-4444-8444-444444444401',
+    display_name: 'Siti Rahmawati',
+    city: 'Kota Bandung',
+    district: 'Coblong',
+    phone: null,
+    address_detail: null,
+  },
+  scheduled_date: '2026-12-12',
+  start_time: '10:00',
+  service_mode: 'at_provider',
+  customer_note: '',
+  pricing_type_snapshot: 'fixed',
+  unit_price_snapshot: 35000,
+  quantity: 1,
+  estimated_total: 35000,
+  final_total: null,
+  price: { total: 35000, commission: null, net: null },
+  payment: {
+    due_at: '2026-12-10T07:30:00.000Z', // 14.30 WIB (30 menit dari BASE_TIME)
+    paid_at: null,
+    refunded_at: null,
+    pay_url: 'https://pay.test/inv_22222222-2222-4222-8222-222222222202',
+  },
+  provider_done_at: null,
+  confirm_due_at: null,
+  completed_at: null,
+  allowed_actions: ['pay', 'cancel'],
+  cancelled_by: null,
+  status_reason: null,
+  can_review: false,
+  created_at: '2026-12-10T07:00:00.000Z',
+  ...overrides,
+});
+
+beforeEach(() => {
+  openExternal.mockClear();
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.setSystemTime(BASE_TIME);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('Halaman Menunggu Pembayaran', () => {
+  it('menampilkan hitung mundur dan tombol Buka Halaman Bayar memanggil payBooking + openExternal', async () => {
+    fakeApi.bookings = [apiBooking()];
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+    renderAt('/bookings/DJC-0002/pembayaran', backendCustomer);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Menunggu pembayaran' }),
+    ).toBeVisible();
+    expect(screen.getByText('DJC-0002')).toBeInTheDocument();
+    expect(screen.getByText('Permak celana')).toBeInTheDocument();
+    expect(screen.getByText('Siti Rahmawati')).toBeInTheDocument();
+    expect(screen.getByText('Rp35.000')).toBeInTheDocument();
+    expect(screen.getByText('30:00')).toBeInTheDocument();
+    expect(screen.getByText(/bayar sebelum.*wib/i)).toBeInTheDocument();
+    expect(screen.getByText('Sisa waktu 30 menit')).toBeInTheDocument();
+    expect(
+      screen.getByText(/status diperbarui otomatis setelah pembayaran dikonfirmasi/i),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Lihat Pesanan Saya' })).toHaveAttribute(
+      'href',
+      '/bookings',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Buka Halaman Bayar' }));
+
+    await vi.waitFor(() => expect(openExternal).toHaveBeenCalledTimes(1));
+    expect(openExternal).toHaveBeenCalledWith(
+      'https://pay.test/inv_22222222-2222-4222-8222-222222222202',
+    );
+    expect(
+      fakeApi.calls.some(
+        (call) =>
+          call.method === 'POST' &&
+          call.path === '/bookings/22222222-2222-4222-8222-222222222202/pay',
+      ),
+    ).toBe(true);
+  });
+
+  it('polling: status berubah ke paid setelah 3 detik → tampil Pembayaran berhasil dan fokus ke judul', async () => {
+    fakeApi.bookings = [apiBooking()];
+
+    renderAt('/bookings/DJC-0002/pembayaran', backendCustomer);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Menunggu pembayaran' }),
+    ).toBeVisible();
+
+    // Ubah status di backend tiruan ke paid sebelum tick polling berikutnya.
+    fakeApi.bookings[0] = apiBooking({
+      status: 'paid',
+      payment: {
+        due_at: '2026-12-10T07:30:00.000Z',
+        paid_at: '2026-12-10T07:00:02.000Z',
+        refunded_at: null,
+        pay_url: null,
+      },
+      allowed_actions: ['cancel'],
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Pembayaran berhasil' });
+    expect(heading).toBeVisible();
+    expect(heading).toHaveFocus();
+    expect(screen.getByRole('link', { name: 'Lihat Detail Pesanan' })).toHaveAttribute(
+      'href',
+      '/bookings/DJC-0002',
+    );
+    expect(screen.getByRole('link', { name: 'Chat Penyedia' })).toHaveAttribute(
+      'href',
+      '/bookings/DJC-0002/chat',
+    );
+
+    // Polling berhenti setelah status berubah.
+    const detailCallsAfterPaid = fakeApi.calls.filter(
+      (call) =>
+        call.method === 'GET' && call.path === '/bookings/22222222-2222-4222-8222-222222222202',
+    ).length;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6000);
+    });
+    expect(
+      fakeApi.calls.filter(
+        (call) =>
+          call.method === 'GET' && call.path === '/bookings/22222222-2222-4222-8222-222222222202',
+      ),
+    ).toHaveLength(detailCallsAfterPaid);
+  });
+
+  it('status expired menampilkan Pembayaran kedaluwarsa, alasan, dan tombol Pesan Ulang', async () => {
+    fakeApi.bookings = [
+      apiBooking({
+        status: 'expired',
+        status_reason: 'Batas waktu pembayaran 30 menit telah berakhir.',
+        allowed_actions: [],
+      }),
+    ];
+
+    renderAt('/bookings/DJC-0002/pembayaran', backendCustomer);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Pembayaran kedaluwarsa' }),
+    ).toBeVisible();
+    expect(screen.getByText('Batas waktu pembayaran 30 menit telah berakhir.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Pesan Ulang' })).toHaveAttribute(
+      'href',
+      '/pesan/44444444-4444-4444-8444-444444444401',
+    );
+    expect(screen.getByRole('link', { name: 'Lihat Pesanan Saya' })).toHaveAttribute(
+      'href',
+      '/bookings',
+    );
+  });
+
+  it('batas pembayaran lewat saat status masih pending menampilkan Batas pembayaran lewat', async () => {
+    fakeApi.bookings = [
+      apiBooking({
+        status: 'pending_payment',
+        payment: {
+          due_at: '2026-12-10T06:55:00.000Z', // sudah lewat 5 menit
+          paid_at: null,
+          refunded_at: null,
+          pay_url: null,
+        },
+        allowed_actions: ['pay', 'cancel'],
+      }),
+    ];
+
+    renderAt('/bookings/DJC-0002/pembayaran', backendCustomer);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Batas pembayaran lewat' }),
+    ).toBeVisible();
+    expect(screen.getByText('Pesanan akan dibatalkan otomatis.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Pesan Ulang' })).toHaveAttribute(
+      'href',
+      '/pesan/44444444-4444-4444-8444-444444444401',
+    );
+    expect(screen.queryByRole('button', { name: 'Buka Halaman Bayar' })).not.toBeInTheDocument();
+  });
+
+  it('kode pesanan tidak ada menampilkan pesan tidak ditemukan dan tautan Pesanan Saya', async () => {
+    fakeApi.bookings = [];
+
+    renderAt('/bookings/DJC-9999/pembayaran', backendCustomer);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Pesanan tidak ditemukan' }),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Lihat Pesanan Saya' })).toHaveAttribute(
+      'href',
+      '/bookings',
+    );
+  });
+
+  it('polling berhenti setelah 3 kali gagal berturut-turut dan menampilkan tombol Coba lagi', async () => {
+    fakeApi.bookings = [apiBooking()];
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+    renderAt('/bookings/DJC-0002/pembayaran', backendCustomer);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Menunggu pembayaran' }),
+    ).toBeVisible();
+
+    fakeApi.offline = true;
+    for (let i = 0; i < 3; i += 1) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+    }
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/tidak dapat terhubung|belum bisa diperbarui/i);
+    const retryButton = screen.getByRole('button', { name: 'Coba lagi' });
+    expect(retryButton).toBeVisible();
+
+    // Pulihkan koneksi & ubah ke paid, lalu tekan Coba lagi → langsung memperbarui status.
+    fakeApi.offline = false;
+    fakeApi.bookings[0] = apiBooking({ status: 'paid', allowed_actions: ['cancel'] });
+    await user.click(retryButton);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Pembayaran berhasil' }),
+    ).toBeVisible();
+  });
+});

@@ -1,29 +1,44 @@
 import { MONTH_SHORT, WEEKDAY_SHORT, formatLongDate, parseISODate } from './schedule';
 
 /**
- * Data contoh pesanan milik pelanggan demo (desain HTML Pesanan Saya & Detail Pesanan).
- * Ganti dengan API daftar & detail pesanan pelanggan setelah endpoint tersedia.
- *
- * Status: menunggu → diterima → berjalan → selesai, atau dibatalkan/ditolak.
+ * Model status dan data contoh pesanan milik pelanggan demo.
+ * Status: menunggu_bayar → dibayar → berjalan → selesai, atau kedaluwarsa/dibatalkan/dikembalikan.
  * `history` diurutkan dari yang paling lama.
  */
 
 export const BOOKING_STATUS = {
-  menunggu: { label: 'Menunggu', tone: 'warning', tab: 'menunggu' },
-  diterima: { label: 'Diterima', tone: 'info', tab: 'diterima' },
-  berjalan: { label: 'Berjalan', tone: 'teal', tab: 'berjalan' },
+  menunggu_bayar: { label: 'Menunggu pembayaran', tone: 'warning', tab: 'menunggu_bayar' },
+  dibayar: { label: 'Dibayar, menunggu jadwal', tone: 'info', tab: 'dibayar' },
+  berjalan: { label: 'Sedang dikerjakan', tone: 'teal', tab: 'berjalan' },
   selesai: { label: 'Selesai', tone: 'success', tab: 'selesai' },
+  kedaluwarsa: { label: 'Pembayaran kedaluwarsa', tone: 'neutral', tab: 'batal' },
   dibatalkan: { label: 'Dibatalkan', tone: 'neutral', tab: 'batal' },
-  ditolak: { label: 'Ditolak', tone: 'danger', tab: 'batal' },
+  dikembalikan: { label: 'Dana dikembalikan', tone: 'neutral', tab: 'batal' },
 };
+
+// Alias non-enumerable untuk kunci lama agar halaman di luar cakupan (AboutPage → StatusBadge)
+// tidak melempar TypeError sebelum diperbarui di tugas berikutnya; Object.keys tetap 7 kunci baru.
+Object.defineProperties(BOOKING_STATUS, {
+  menunggu: { value: BOOKING_STATUS.menunggu_bayar, enumerable: false },
+  diterima: { value: BOOKING_STATUS.dibayar, enumerable: false },
+  ditolak: { value: BOOKING_STATUS.dibatalkan, enumerable: false },
+});
+
+/** Label status yang mempertimbangkan kondisi penyedia sudah selesai (menunggu konfirmasi pelanggan). */
+export function statusLabel(booking) {
+  if (booking?.status === 'berjalan' && booking?.providerDoneAt) {
+    return 'Menunggu konfirmasimu';
+  }
+  return BOOKING_STATUS[booking?.status]?.label ?? booking?.status;
+}
 
 export const BOOKING_TABS = [
   { value: 'semua', label: 'Semua' },
-  { value: 'menunggu', label: 'Menunggu' },
-  { value: 'diterima', label: 'Diterima' },
+  { value: 'menunggu_bayar', label: 'Menunggu pembayaran' },
+  { value: 'dibayar', label: 'Dibayar' },
   { value: 'berjalan', label: 'Berjalan' },
   { value: 'selesai', label: 'Selesai' },
-  { value: 'batal', label: 'Dibatalkan/Ditolak' },
+  { value: 'batal', label: 'Dibatalkan/Kedaluwarsa' },
 ];
 
 export const RATING_LABELS = ['Sangat Buruk', 'Buruk', 'Cukup', 'Baik', 'Sangat Baik'];
@@ -32,17 +47,17 @@ export const REVIEW_MAX = 500;
 export const CANCEL_REASON_MAX = 200;
 
 /** Status yang masih boleh dibatalkan pelanggan. */
-export const CANCELLABLE = ['menunggu', 'diterima'];
+export const CANCELLABLE = ['menunggu_bayar', 'dibayar'];
 
 /** Alamat penyedia hanya terbuka selama pesanan aktif (komunikasi lewat chat). */
-export const CONTACT_VISIBLE = ['diterima', 'berjalan'];
+export const CONTACT_VISIBLE = ['dibayar', 'berjalan'];
 
 export const SAMPLE_BOOKINGS = [
   {
     code: 'BK-0012',
     providerId: 'rizki-maulana',
     service: 'Layanan Kebersihan Rumah',
-    status: 'menunggu',
+    status: 'menunggu_bayar',
     mode: 'Penyedia datang ke lokasi Anda',
     date: '2026-10-27',
     start: 9,
@@ -50,16 +65,17 @@ export const SAMPLE_BOOKINGS = [
     unitPrice: 50000,
     unit: 'jam',
     quantity: 2,
+    price: { total: 100000 },
+    allowedActions: ['pay', 'cancel'],
     note: 'Fokus bersihkan dapur dan kamar mandi.',
-    autoCancelHours: 18,
     unread: false,
-    history: [{ status: 'menunggu', by: 'Anda', at: '2026-10-22T19:10' }],
+    history: [{ status: 'menunggu_bayar', by: 'Anda', at: '2026-10-22T19:10' }],
   },
   {
     code: 'BK-0011',
     providerId: 'deni-setiawan',
     service: 'Servis Elektronik',
-    status: 'diterima',
+    status: 'dibayar',
     mode: 'Penyedia datang ke lokasi Anda',
     date: '2026-10-24',
     start: 10,
@@ -67,14 +83,16 @@ export const SAMPLE_BOOKINGS = [
     unitPrice: 60000,
     unit: 'jam',
     quantity: 2,
+    price: { total: 120000 },
+    allowedActions: ['cancel'],
     note: 'Kipas angin berdiri tidak mau berputar dan berbunyi mendengung.',
     contact: {
       address: 'Jl. Cikutra No. 112, Cibeunying Kidul, Kota Bandung, Jawa Barat 40124',
     },
     unread: true,
     history: [
-      { status: 'menunggu', by: 'Anda', at: '2026-10-22T14:30' },
-      { status: 'diterima', by: 'Penyedia', at: '2026-10-22T16:05' },
+      { status: 'menunggu_bayar', by: 'Anda', at: '2026-10-22T14:30' },
+      { status: 'dibayar', by: 'Sistem', at: '2026-10-22T16:05' },
     ],
   },
   {
@@ -89,14 +107,16 @@ export const SAMPLE_BOOKINGS = [
     unitPrice: 100000,
     unit: 'desain',
     quantity: 1,
+    price: { total: 100000 },
+    allowedActions: [],
     note: 'Logo untuk usaha kue rumahan, warna hijau toska.',
     contact: {
       address: 'Jl. Dipatiukur No. 35, Coblong, Kota Bandung, Jawa Barat 40132',
     },
     unread: true,
     history: [
-      { status: 'menunggu', by: 'Anda', at: '2026-10-20T10:00' },
-      { status: 'diterima', by: 'Penyedia', at: '2026-10-20T13:15' },
+      { status: 'menunggu_bayar', by: 'Anda', at: '2026-10-20T10:00' },
+      { status: 'dibayar', by: 'Sistem', at: '2026-10-20T13:15' },
       { status: 'berjalan', by: 'Penyedia', at: '2026-10-23T09:05' },
     ],
   },
@@ -112,14 +132,16 @@ export const SAMPLE_BOOKINGS = [
     unitPrice: 35000,
     unit: 'potong',
     quantity: 3,
+    price: { total: 105000 },
+    allowedActions: ['review'],
     note: 'Permak 3 celana panjang, dipotong 4 cm.',
     reviewed: false,
     unread: false,
     history: [
-      { status: 'menunggu', by: 'Anda', at: '2026-10-17T08:20' },
-      { status: 'diterima', by: 'Penyedia', at: '2026-10-17T09:02' },
+      { status: 'menunggu_bayar', by: 'Anda', at: '2026-10-17T08:20' },
+      { status: 'dibayar', by: 'Sistem', at: '2026-10-17T09:02' },
       { status: 'berjalan', by: 'Penyedia', at: '2026-10-19T10:05' },
-      { status: 'selesai', by: 'Penyedia', at: '2026-10-19T11:40' },
+      { status: 'selesai', by: 'Anda', at: '2026-10-19T11:40' },
     ],
   },
   {
@@ -134,12 +156,14 @@ export const SAMPLE_BOOKINGS = [
     unitPrice: 25000,
     unit: 'pesanan',
     quantity: 4,
+    price: { total: 100000 },
+    allowedActions: [],
     note: 'Snack box untuk arisan.',
     cancelReason: 'Acara arisan diundur ke bulan depan.',
     unread: false,
     history: [
-      { status: 'menunggu', by: 'Anda', at: '2026-10-12T09:30' },
-      { status: 'diterima', by: 'Penyedia', at: '2026-10-12T11:00' },
+      { status: 'menunggu_bayar', by: 'Anda', at: '2026-10-12T09:30' },
+      { status: 'dibayar', by: 'Sistem', at: '2026-10-12T11:00' },
       { status: 'dibatalkan', by: 'Anda', at: '2026-10-14T18:45' },
     ],
   },
@@ -155,14 +179,16 @@ export const SAMPLE_BOOKINGS = [
     unitPrice: 50000,
     unit: 'jam',
     quantity: 3,
+    price: { total: 150000 },
+    allowedActions: [],
     note: '',
     reviewed: true,
     unread: false,
     history: [
-      { status: 'menunggu', by: 'Anda', at: '2026-10-09T20:00' },
-      { status: 'diterima', by: 'Penyedia', at: '2026-10-10T07:30' },
+      { status: 'menunggu_bayar', by: 'Anda', at: '2026-10-09T20:00' },
+      { status: 'dibayar', by: 'Sistem', at: '2026-10-10T07:30' },
       { status: 'berjalan', by: 'Penyedia', at: '2026-10-12T08:02' },
-      { status: 'selesai', by: 'Penyedia', at: '2026-10-12T11:10' },
+      { status: 'selesai', by: 'Anda', at: '2026-10-12T11:10' },
     ],
   },
   {
@@ -177,21 +203,23 @@ export const SAMPLE_BOOKINGS = [
     unitPrice: 75000,
     unit: 'servis',
     quantity: 1,
+    price: { total: 75000 },
+    allowedActions: [],
     note: 'Rice cooker tidak panas.',
     reviewed: true,
     unread: false,
     history: [
-      { status: 'menunggu', by: 'Anda', at: '2026-09-27T16:20' },
-      { status: 'diterima', by: 'Penyedia', at: '2026-09-27T17:00' },
+      { status: 'menunggu_bayar', by: 'Anda', at: '2026-09-27T16:20' },
+      { status: 'dibayar', by: 'Sistem', at: '2026-09-27T17:00' },
       { status: 'berjalan', by: 'Penyedia', at: '2026-09-29T13:05' },
-      { status: 'selesai', by: 'Penyedia', at: '2026-09-29T14:00' },
+      { status: 'selesai', by: 'Anda', at: '2026-09-29T14:00' },
     ],
   },
   {
     code: 'BK-0005',
     providerId: 'fahri-hidayat',
     service: 'Terapi Pijat',
-    status: 'ditolak',
+    status: 'kedaluwarsa',
     mode: 'Penyedia datang ke lokasi Anda',
     date: '2026-09-21',
     start: 16,
@@ -199,18 +227,23 @@ export const SAMPLE_BOOKINGS = [
     unitPrice: 60000,
     unit: 'jam',
     quantity: 1,
+    price: { total: 60000 },
+    allowedActions: [],
     note: '',
-    rejectReason: 'Jadwal penyedia penuh pada tanggal tersebut.',
+    expiredReason: 'Batas waktu pembayaran sudah lewat.',
     unread: false,
     history: [
-      { status: 'menunggu', by: 'Anda', at: '2026-09-19T12:00' },
-      { status: 'ditolak', by: 'Penyedia', at: '2026-09-19T15:40' },
+      { status: 'menunggu_bayar', by: 'Anda', at: '2026-09-19T12:00' },
+      { status: 'kedaluwarsa', by: 'Sistem', at: '2026-09-19T12:30' },
     ],
   },
 ];
 
 export const bookingTotal = (booking) =>
-  booking.finalTotal ?? booking.estimatedTotal ?? booking.unitPrice * booking.quantity;
+  booking.price?.total ??
+  booking.finalTotal ??
+  booking.estimatedTotal ??
+  booking.unitPrice * booking.quantity;
 
 /** Pesanan selesai terakhir per penyedia (untuk "Pesan Lagi"). */
 export function lastCompletedPerProvider(bookings) {
@@ -223,7 +256,7 @@ export function lastCompletedPerProvider(bookings) {
 
 /** Pesanan yang sedang aktif untuk kartu "Pesanan Aktif" di Beranda. */
 export const findActiveBooking = (bookings) =>
-  bookings.find((b) => b.status === 'diterima' || b.status === 'berjalan');
+  bookings.find((b) => b.status === 'dibayar' || b.status === 'berjalan');
 
 export const findBooking = (bookings, code) =>
   bookings.find((b) => b.code.toLowerCase() === String(code).toLowerCase());
