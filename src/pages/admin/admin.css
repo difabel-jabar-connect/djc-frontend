@@ -1663,6 +1663,55 @@
   font-weight: 800;
 }
 
+.ad-cost-box {
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.ad-cost-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.ad-cost-list__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ad-cost-list__row dt {
+  color: var(--color-text-body);
+}
+
+.ad-cost-list__row dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ad-cost-list__row--total dt {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.ad-cost-list__row--total dd {
+  color: var(--color-primary);
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+
+.ad-cost-list__row--status {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+
 .ad-timeline {
   display: flex;
   flex-direction: column;

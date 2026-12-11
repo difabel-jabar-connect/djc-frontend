@@ -87,23 +87,26 @@ function searchServices(params) {
   const page = Number(params.get('page') ?? 1);
   const limit = Number(params.get('limit') ?? 12);
 
-  const matches = SERVICES.filter((service) => {
-    const haystack = [
-      service.title,
-      service.description,
-      service.provider.display_name,
-      service.category.name,
-    ].map(lower);
-    return (
-      words.every((word) => haystack.some((field) => field.includes(word))) &&
-      (!category || service.category.slug === category) &&
-      (!city || service.provider.city === city) &&
-      (minPrice === null || service.price_amount >= minPrice) &&
-      (maxPrice === null || service.price_amount <= maxPrice) &&
-      (minRating === null || service.provider.rating_avg >= minRating) &&
-      (day === null || service.workDays.includes(day))
-    );
-  }).sort(sort);
+  const source = fakeApi.services ?? SERVICES;
+  const matches = source
+    .filter((service) => {
+      const haystack = [
+        service.title,
+        service.description,
+        service.provider.display_name,
+        service.category.name,
+      ].map(lower);
+      return (
+        words.every((word) => haystack.some((field) => field.includes(word))) &&
+        (!category || service.category.slug === category) &&
+        (!city || service.provider.city === city) &&
+        (minPrice === null || service.price_amount >= minPrice) &&
+        (maxPrice === null || service.price_amount <= maxPrice) &&
+        (minRating === null || service.provider.rating_avg >= minRating) &&
+        (day === null || service.workDays?.includes(day))
+      );
+    })
+    .sort(sort);
 
   const items = matches.slice((page - 1) * limit, page * limit).map(withoutWorkDays);
   return {
@@ -239,6 +242,7 @@ const demoProviderState = () => ({
 const demoAdminState = () => ({
   bookings: [],
   audit: [],
+  refundError: null,
   providers: [
     {
       id: 'aaaa1111-1111-4111-8111-111111111111',
@@ -447,6 +451,497 @@ function pageOf(rows, params) {
   };
 }
 
+const EARNINGS_BANK_NAMES = {
+  BCA: 'BCA',
+  BNI: 'BNI',
+  BRI: 'BRI',
+  MANDIRI: 'Bank Mandiri',
+  BSI: 'Bank Syariah Indonesia',
+  CIMB: 'CIMB Niaga',
+  PERMATA: 'Bank Permata',
+  BJB: 'Bank BJB',
+};
+
+const demoEarningsState = () => ({
+  summary: {
+    held: 135000,
+    available: 270000,
+    processing: 0,
+    paid_out: 450000,
+    minimum: 50000,
+    fee: 2500,
+    next_scheduled_payout_at: '2026-12-14T01:00:00.000Z',
+    can_withdraw: true,
+    reason: null,
+    reason_message: null,
+    reason_detail: null,
+    last_failed_payout: null,
+  },
+  transactions: [
+    {
+      id: 'tx-1',
+      type: 'earning',
+      amount: 150000,
+      available_at: '2026-12-13T05:00:00.000Z',
+      note: null,
+      created_at: '2026-12-10T05:00:00.000Z',
+      booking_id: 'booking-earn-1',
+      booking_code: 'DJC-20261210-0001',
+      service_title: 'Servis Kipas Angin',
+      payout_id: null,
+      status: 'held',
+    },
+    {
+      id: 'tx-2',
+      type: 'commission',
+      amount: -15000,
+      available_at: '2026-12-13T05:00:00.000Z',
+      note: null,
+      created_at: '2026-12-10T05:00:00.000Z',
+      booking_id: 'booking-earn-1',
+      booking_code: 'DJC-20261210-0001',
+      service_title: 'Servis Kipas Angin',
+      payout_id: null,
+      status: 'held',
+    },
+  ],
+  bookingDetails: {},
+  payouts: [],
+  bank: {
+    active: {
+      id: 'bank-1',
+      bank_code: 'BCA',
+      bank_name: 'BCA',
+      masked: '****1234',
+      holder_name: 'Deni Setiawan',
+      usable_from: '2026-12-01T01:00:00.000Z',
+      usable_now: true,
+      status: 'active',
+    },
+    pending: null,
+  },
+  otpCode: '123456',
+  otpAttemptsLeft: 5,
+  payoutError: null,
+  otpError: null,
+  idempotencyMap: {},
+});
+
+let payoutSeq = 0;
+let bankSeq = 0;
+
+/** Endpoint pendapatan, pencairan, dan rekening bank penyedia. */
+function earningsRoute(method, path, params, body, idempotencyKey) {
+  const e = fakeApi.earnings;
+  if (method === 'GET' && path === '/provider/earnings/summary') {
+    return json({ data: { ...e.summary } });
+  }
+  if (method === 'GET' && path === '/provider/earnings/transactions') {
+    const type = params.get('type');
+    const status = params.get('status');
+    const rows = e.transactions.filter(
+      (tx) => (!type || tx.type === type) && (!status || tx.status === status),
+    );
+    return json(pageOf(rows, params));
+  }
+  const bookingEarn = /^\/provider\/earnings\/bookings\/([^/]+)$/.exec(path);
+  if (method === 'GET' && bookingEarn) {
+    const bookingId = decodeURIComponent(bookingEarn[1]);
+    if (e.bookingDetails?.[bookingId]) {
+      return json({ data: e.bookingDetails[bookingId] });
+    }
+    const related = e.transactions.filter((tx) => tx.booking_id === bookingId);
+    if (related.length === 0) return notFound('Rincian pendapatan pesanan tidak ditemukan.');
+    const earningTx = related.find((tx) => tx.type === 'earning') ?? related[0];
+    const commissionTx = related.find((tx) => tx.type === 'commission');
+    const clawbackTx = related.find((tx) => tx.type === 'refund_clawback');
+    const priceTotal = Math.abs(Number(earningTx?.amount ?? 0));
+    const commission = Math.abs(Number(commissionTx?.amount ?? Math.round(priceTotal * 0.1)));
+    const clawback = clawbackTx ? Math.abs(Number(clawbackTx.amount)) : 0;
+    return json({
+      data: {
+        booking_id: bookingId,
+        booking_code: earningTx.booking_code ?? bookingId,
+        service_title: earningTx.service_title ?? 'Layanan',
+        price_total: priceTotal,
+        commission,
+        net: priceTotal - commission,
+        available_at: earningTx.available_at ?? null,
+        status: earningTx.status ?? 'available',
+        clawback,
+      },
+    });
+  }
+  if (method === 'GET' && path === '/provider/payouts') {
+    return json(pageOf(e.payouts, params));
+  }
+  if (method === 'POST' && path === '/provider/payouts') {
+    if (e.payoutError) return json(...e.payoutError);
+    if (!idempotencyKey || !/^[A-Za-z0-9_-]{8,80}$/.test(idempotencyKey)) {
+      return json(
+        {
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Header Idempotency-Key tidak valid.',
+          },
+        },
+        400,
+      );
+    }
+    if (e.idempotencyMap[idempotencyKey]) {
+      return json({ data: e.idempotencyMap[idempotencyKey] }, 200);
+    }
+    const amount = body?.amount ?? e.summary.available;
+    if (!e.summary.can_withdraw) {
+      return json(
+        {
+          error: {
+            code: 'PAYOUT_REJECTED',
+            message: e.summary.reason_message || 'Pencairan belum dapat dilakukan.',
+            details: [{ reason: e.summary.reason || 'REJECTED' }],
+          },
+        },
+        422,
+      );
+    }
+    if (amount < e.summary.minimum) {
+      return json(
+        {
+          error: {
+            code: 'PAYOUT_REJECTED',
+            message: `Minimal pencairan Rp${e.summary.minimum}.`,
+            details: [{ reason: 'BELOW_MINIMUM' }],
+          },
+        },
+        422,
+      );
+    }
+    if (amount > e.summary.available) {
+      return json(
+        {
+          error: {
+            code: 'PAYOUT_REJECTED',
+            message: 'Jumlah melebihi dana siap dicairkan.',
+            details: [{ reason: 'EXCEEDS_AVAILABLE' }],
+          },
+        },
+        422,
+      );
+    }
+    payoutSeq += 1;
+    const fee = Number(e.summary.fee ?? 0);
+    const activeBank = e.bank.active;
+    const created = {
+      id: `payout-${payoutSeq}`,
+      status: 'requested',
+      amount,
+      fee,
+      net_amount: amount - fee,
+      bank: activeBank
+        ? {
+            bank_code: activeBank.bank_code,
+            bank_name: activeBank.bank_name,
+            masked: activeBank.masked,
+          }
+        : null,
+      failure_reason: null,
+      requested_at: '2026-12-10T06:30:00.000Z',
+      completed_at: null,
+      source: 'manual',
+    };
+    e.summary.available -= amount;
+    e.summary.processing += amount;
+    if (e.summary.available < e.summary.minimum) {
+      e.summary.can_withdraw = false;
+      e.summary.reason = 'BELOW_MINIMUM';
+      e.summary.reason_message = 'Minimal pencairan Rp50.000.';
+      e.summary.reason_detail = { minimum: e.summary.minimum };
+    }
+    e.payouts.unshift(created);
+    e.idempotencyMap[idempotencyKey] = created;
+    return json({ data: created }, 201);
+  }
+  if (method === 'GET' && path === '/provider/bank-account') {
+    return json({ data: { active: e.bank.active, pending: e.bank.pending } });
+  }
+  if (method === 'POST' && path === '/provider/bank-account') {
+    const bankName = EARNINGS_BANK_NAMES[body?.bank_code];
+    if (!bankName) return validationError('bank_code', 'Bank tidak didukung.');
+    const acc = String(body?.account_number ?? '');
+    if (!/^\d{6,20}$/.test(acc)) {
+      return validationError('account_number', 'Nomor rekening harus 6–20 digit angka.');
+    }
+    const holder = String(body?.holder_name ?? '').trim();
+    if (holder.length < 3 || holder.length > 100) {
+      return validationError('holder_name', 'Nama pemilik rekening harus 3–100 karakter.');
+    }
+    bankSeq += 1;
+    const pending = {
+      id: `bank-pending-${bankSeq}`,
+      bank_code: body.bank_code,
+      bank_name: bankName,
+      masked: `****${acc.slice(-4)}`,
+      holder_name: holder,
+      usable_from: null,
+      usable_now: false,
+      status: 'pending',
+    };
+    e.bank.pending = pending;
+    e.otpAttemptsLeft = 5;
+    return json({ data: { pending, otp_expires_at: '2026-12-10T06:45:00.000Z' } }, 202);
+  }
+  if (method === 'POST' && path === '/provider/bank-account/verify-otp') {
+    if (e.otpError) return json(...e.otpError);
+    if (!e.bank.pending) return notFound('Tidak ada permintaan verifikasi rekening.');
+    if (body?.code !== e.otpCode) {
+      e.otpAttemptsLeft = Math.max(0, (e.otpAttemptsLeft ?? 5) - 1);
+      if (e.otpAttemptsLeft === 0) {
+        return json(
+          {
+            error: {
+              code: 'OTP_LOCKED',
+              message: 'Terlalu banyak percobaan salah. Silakan kirim kode baru.',
+            },
+          },
+          429,
+        );
+      }
+      return json(
+        {
+          error: {
+            code: 'OTP_INVALID',
+            message: `Kode verifikasi salah. Sisa ${e.otpAttemptsLeft} percobaan.`,
+          },
+        },
+        400,
+      );
+    }
+    const activated = {
+      ...e.bank.pending,
+      status: 'active',
+      usable_now: false,
+      usable_from: '2026-12-11T06:30:00.000Z',
+    };
+    e.bank.active = activated;
+    e.bank.pending = null;
+    e.summary.can_withdraw = false;
+    e.summary.reason = 'BANK_ACCOUNT_COOLDOWN';
+    e.summary.reason_message =
+      'Rekening baru bisa dipakai mulai Jumat, 11 Desember 2026 13.30 WIB.';
+    e.summary.reason_detail = { usable_from: activated.usable_from };
+    return json({ data: { active: activated, pending: null } }, 200);
+  }
+  return null;
+}
+
+const demoDevSimState = () => ({
+  clock: {
+    now: '2026-12-10T06:00:00.000Z',
+    offset_ms: 0,
+    offset_hours: 0,
+  },
+  mock: {
+    next_transfer_outcome: null,
+  },
+  accounts: [
+    {
+      id: '99999999-9999-4999-8999-999999999999',
+      full_name: 'Pengelola UPTD PPSGHD',
+      email: 'admin@djc.test',
+      role: 'admin',
+      status: 'active',
+    },
+    {
+      id: 'bbbb2222-2222-4222-8222-222222222222',
+      full_name: 'Deni Setiawan',
+      email: 'deni@djc.test',
+      role: 'provider',
+      status: 'active',
+    },
+    {
+      id: 'bbbb3333-3333-4333-8333-333333333333',
+      full_name: 'Budi Santoso',
+      email: 'budi@djc.test',
+      role: 'customer',
+      status: 'active',
+    },
+  ],
+  pending_payments: [
+    {
+      booking_id: 'sim-bk-1',
+      code: 'DJC-SIM-0001',
+      customer_name: 'Budi Santoso',
+      provider_name: 'Deni Setiawan',
+      price_total: 150000,
+      payment_due_at: '2026-12-10T06:30:00.000Z',
+      invoice_id: 'inv-sim-1',
+    },
+  ],
+  recent_payouts: [
+    {
+      id: 'sim-payout-1',
+      provider_name: 'Deni Setiawan',
+      amount: 135000,
+      net_amount: 132500,
+      status: 'processing',
+      gateway_transfer_id: 'trf-sim-1',
+      failure_reason: null,
+      flagged_at: null,
+      requested_at: '2026-12-10T05:00:00.000Z',
+    },
+  ],
+  pending_bank_accounts: [
+    {
+      id: 'sim-bank-1',
+      provider_name: 'Deni Setiawan',
+      bank_code: 'BCA',
+      account_last4: '5678',
+      created_at: '2026-12-10T05:30:00.000Z',
+      otp: {
+        code: '654321',
+        expires_at: '2026-12-10T06:15:00.000Z',
+      },
+    },
+  ],
+  recent_completed: [
+    {
+      booking_id: 'sim-bk-done-1',
+      code: 'DJC-SIM-0002',
+      provider_name: 'Deni Setiawan',
+      price_total: 200000,
+      completed_at: '2026-12-09T09:00:00.000Z',
+    },
+  ],
+  jobs: ['expire-payments', 'auto-confirm', 'scheduled-payouts', 'flag-stuck-payouts'],
+  jobResults: {
+    'expire-payments': { processed: 2 },
+    'auto-confirm': { processed: 1 },
+    'scheduled-payouts': { processed: 0, skipped: 'outside_window' },
+    'flag-stuck-payouts': { processed: 0 },
+  },
+  deletedBookingsCount: 3,
+});
+
+/** Endpoint simulasi pengujian (/dev/sim/*, khusus development). */
+function devSimRoute(method, path, body) {
+  const s = fakeApi.devSim;
+  if (method === 'POST' && path === '/dev/sim/login-as') {
+    const account = s.accounts.find((acc) => acc.id === body?.user_id);
+    if (!account) return notFound('Akun tidak ditemukan.');
+    const user = {
+      id: account.id,
+      name: account.full_name,
+      email: account.email,
+      role: account.role,
+      status: account.status,
+    };
+    fakeApi.sessionUser = user;
+    return json({
+      data: {
+        user,
+        token: 'dev-sim-token',
+        expires_at: '2026-12-11T06:00:00.000Z',
+      },
+    });
+  }
+  if (method === 'GET' && path === '/dev/sim/state') {
+    return json({
+      data: {
+        clock: { ...s.clock },
+        mock: { ...s.mock },
+        accounts: s.accounts,
+        pending_payments: s.pending_payments,
+        recent_payouts: s.recent_payouts,
+        pending_bank_accounts: s.pending_bank_accounts,
+        recent_completed: s.recent_completed,
+        jobs: s.jobs,
+      },
+    });
+  }
+  if (method === 'POST' && path === '/dev/sim/clock/advance') {
+    const hours = Number(body?.hours);
+    const deltaMs = Math.round(hours * 3600 * 1000);
+    s.clock.offset_ms += deltaMs;
+    s.clock.offset_hours += hours;
+    s.clock.now = new Date(new Date(s.clock.now).getTime() + deltaMs).toISOString();
+    return json({ data: { now: s.clock.now, offset_ms: s.clock.offset_ms } });
+  }
+  if (method === 'POST' && path === '/dev/sim/clock/reset') {
+    s.clock = { now: '2026-12-10T06:00:00.000Z', offset_ms: 0, offset_hours: 0 };
+    return json({ data: { now: s.clock.now, offset_ms: 0 } });
+  }
+  const jobRun = /^\/dev\/sim\/jobs\/([^/]+)\/run$/.exec(path);
+  if (method === 'POST' && jobRun) {
+    const name = decodeURIComponent(jobRun[1]);
+    const result = s.jobResults?.[name] ?? { processed: 0 };
+    return json({ data: { name, result } });
+  }
+  const simPay = /^\/dev\/sim\/bookings\/([^/]+)\/pay$/.exec(path);
+  if (method === 'POST' && simPay) {
+    const bookingId = decodeURIComponent(simPay[1]);
+    const row = s.pending_payments.find((item) => item.booking_id === bookingId);
+    if (!row) return notFound('Pesanan tidak ditemukan.');
+    const outcome = body?.outcome;
+    const status =
+      outcome === 'success' ? 'paid' : outcome === 'expired' ? 'expired' : 'pending_payment';
+    if (outcome === 'success' || outcome === 'expired') {
+      s.pending_payments = s.pending_payments.filter((item) => item.booking_id !== bookingId);
+    }
+    return json({
+      data: {
+        booking: { id: bookingId, code: row.code, status },
+        event_id: 'evt-sim-1',
+      },
+    });
+  }
+  if (method === 'POST' && path === '/dev/sim/payouts/next-outcome') {
+    s.mock.next_transfer_outcome = body?.outcome ?? null;
+    return json({ data: { next_transfer_outcome: s.mock.next_transfer_outcome } });
+  }
+  const forcePayoutMatch = /^\/dev\/sim\/payouts\/([^/]+)\/force$/.exec(path);
+  if (method === 'POST' && forcePayoutMatch) {
+    const payoutId = decodeURIComponent(forcePayoutMatch[1]);
+    const row = s.recent_payouts.find((item) => item.id === payoutId);
+    if (!row) return notFound('Pencairan tidak ditemukan.');
+    if (!row.gateway_transfer_id) {
+      return json(
+        { error: { code: 'CONFLICT', message: 'Pencairan belum dikirim ke gateway.' } },
+        409,
+      );
+    }
+    row.status = body?.outcome === 'failed' ? 'failed' : 'succeeded';
+    if (row.status === 'failed') {
+      row.failure_reason = 'Dipaksa gagal di simulasi';
+    }
+    return json({
+      data: { event: { id: 'evt-payout-1', payout_id: row.id, outcome: row.status } },
+    });
+  }
+  const simRefund = /^\/dev\/sim\/bookings\/([^/]+)\/refund-after-payout$/.exec(path);
+  if (method === 'POST' && simRefund) {
+    const bookingId = decodeURIComponent(simRefund[1]);
+    const row = s.recent_completed.find((item) => item.booking_id === bookingId);
+    if (!row) return notFound('Pesanan tidak ditemukan.');
+    s.recent_completed = s.recent_completed.filter((item) => item.booking_id !== bookingId);
+    const clawback = Math.round(Number(row.price_total ?? 0) * 0.9);
+    return json({ data: { status: 'refunded', clawback } });
+  }
+  if (method === 'POST' && path === '/dev/sim/reset') {
+    if (body?.confirm !== 'RESET') {
+      return validationError('confirm', 'Ketik RESET untuk konfirmasi.');
+    }
+    const deleted = Number(s.deletedBookingsCount ?? 0);
+    s.pending_payments = [];
+    s.recent_payouts = [];
+    s.pending_bank_accounts = [];
+    s.recent_completed = [];
+    s.clock = { now: '2026-12-10T06:00:00.000Z', offset_ms: 0, offset_hours: 0 };
+    s.mock = { next_transfer_outcome: null };
+    return json({ data: { deleted_bookings: deleted } });
+  }
+  return null;
+}
+
 /** Status tiruan yang bisa diatur test. */
 export const fakeApi = {
   /** Semua permintaan yang diterima: { method, path, body }. */
@@ -457,35 +952,53 @@ export const fakeApi = {
   sessionUser: null,
   /** Respons kustom untuk POST /bookings (mis. error validasi), atau null. */
   bookingResponse: null,
+  /** Daftar layanan kustom untuk GET /services, atau null untuk memakai bawaan. */
+  services: null,
   /** Daftar booking mentah (format backend) untuk GET/PUT /bookings & POST /reviews. */
   bookings: [],
-  /** Respons error kustom untuk cancel/review, atau null. */
+  /** Respons error kustom untuk cancel/confirm/review/pay, atau null. */
   cancelError: null,
+  confirmError: null,
   reviewError: null,
+  payError: null,
   /** Akun di balik endpoint /me; test bisa mengubah isinya (mis. `addresses = []`). */
   account: demoAccount(),
   /** Ulasan publik per id penyedia untuk GET /providers/:id/reviews. */
   providerReviews: {},
+  /** Rentang jam terisi per tanggal (`YYYY-MM-DD`) untuk GET /providers/:id/booked-slots. */
+  bookedSlots: {},
   /** Data milik provider di balik endpoint /provider/*. */
   provider: demoProviderState(),
+  /** Data pendapatan, pencairan, dan rekening penyedia. */
+  earnings: demoEarningsState(),
   /** Data milik admin di balik endpoint /admin/*. */
   admin: demoAdminState(),
+  /** Data simulasi pengujian development di balik endpoint /dev/sim/*. */
+  devSim: demoDevSimState(),
   reset() {
     this.calls = [];
     this.offline = false;
     this.sessionUser = null;
     this.bookingResponse = null;
+    this.services = null;
     this.bookings = [];
     this.cancelError = null;
+    this.confirmError = null;
     this.reviewError = null;
+    this.payError = null;
     this.account = demoAccount();
     this.providerReviews = {};
+    this.bookedSlots = {};
     this.provider = demoProviderState();
+    this.earnings = demoEarningsState();
     this.admin = demoAdminState();
+    this.devSim = demoDevSimState();
     bookingSeq = 0;
     addressSeq = 0;
     providerServiceSeq = 0;
     adminCategorySeq = 0;
+    payoutSeq = 0;
+    bankSeq = 0;
   },
 };
 
@@ -498,7 +1011,18 @@ export async function fakeFetch(input, init = {}) {
   const method = (init.method ?? 'GET').toUpperCase();
   const path = url.href.startsWith(BASE) ? url.pathname.replace('/api/v1', '') : url.pathname;
   const body = init.body ? JSON.parse(init.body) : undefined;
-  fakeApi.calls.push({ method, path, search: url.search, body });
+  const rawHeaders = init.headers ?? {};
+  const idempotencyKey =
+    rawHeaders instanceof Headers
+      ? rawHeaders.get('Idempotency-Key')
+      : (rawHeaders['Idempotency-Key'] ?? rawHeaders['idempotency-key'] ?? null);
+  fakeApi.calls.push({
+    method,
+    path,
+    search: url.search,
+    body,
+    ...(idempotencyKey ? { idempotencyKey } : {}),
+  });
 
   if (fakeApi.offline) throw new TypeError('Failed to fetch');
 
@@ -538,6 +1062,12 @@ export async function fakeFetch(input, init = {}) {
     return profile ? json({ data: profile }) : notFound('Penyedia jasa tidak ditemukan.');
   }
 
+  const bookedSlots = /^\/providers\/([^/]+)\/booked-slots$/.exec(path);
+  if (method === 'GET' && bookedSlots) {
+    const date = url.searchParams.get('date') ?? '';
+    return json({ data: fakeApi.bookedSlots[date] ?? [] });
+  }
+
   const publicReviews = /^\/providers\/([^/]+)\/reviews$/.exec(path);
   if (method === 'GET' && publicReviews) {
     const id = decodeURIComponent(publicReviews[1]);
@@ -546,6 +1076,11 @@ export async function fakeFetch(input, init = {}) {
 
   if (path === '/me' || path.startsWith('/me/')) {
     const response = accountRoute(method, path, body ?? {});
+    if (response) return response;
+  }
+
+  if (path.startsWith('/dev/sim/')) {
+    const response = devSimRoute(method, path, body ?? {});
     if (response) return response;
   }
 
@@ -568,12 +1103,13 @@ export async function fakeFetch(input, init = {}) {
         providers,
         bookings: {
           total: 7,
-          requested: 1,
-          accepted: 1,
+          pending_payment: 1,
+          paid: 1,
           in_progress: 1,
-          completed: 2,
-          rejected: 1,
+          completed: 1,
+          expired: 1,
           cancelled: 1,
+          refunded: 1,
         },
         reviews: {
           total: a.reviews.length,
@@ -711,6 +1247,64 @@ export async function fakeFetch(input, init = {}) {
         (!params.get('date_to') || b.scheduled_date <= params.get('date_to')),
     );
     return json(pageOf(rows, params));
+  }
+  const adminRefund = /^\/admin\/bookings\/([^/]+)\/refund$/.exec(path);
+  if (adminRefund && method === 'POST') {
+    if (fakeApi.admin.refundError) return json(...fakeApi.admin.refundError);
+    const id = decodeURIComponent(adminRefund[1]);
+    const reason = String(body?.reason ?? '').trim();
+    if (reason.length < 10) {
+      return validationError('reason', 'Alasan minimal 10 karakter.');
+    }
+    if (reason.length > 500) {
+      return validationError('reason', 'Alasan maksimal 500 karakter.');
+    }
+    const row = fakeApi.admin.bookings.find((b) => b.id === id);
+    if (!row) return notFound('Pesanan tidak ditemukan.');
+    if (row.status !== 'completed') {
+      return json(
+        {
+          error: {
+            code: 'INVALID_TRANSITION',
+            message: 'Hanya pesanan selesai yang bisa direfund admin.',
+          },
+        },
+        409,
+      );
+    }
+    const refundedAt = '2026-11-25T09:00:00.000Z';
+    row.status = 'refunded';
+    row.status_reason = reason;
+    row.payment = { ...(row.payment ?? {}), refunded_at: refundedAt };
+    const detailRow = fakeApi.bookings.find((b) => b.id === id);
+    if (detailRow) {
+      detailRow.status = 'refunded';
+      detailRow.status_reason = reason;
+      detailRow.payment = { ...(detailRow.payment ?? {}), refunded_at: refundedAt };
+      detailRow.history = [
+        ...(detailRow.history ?? []),
+        {
+          from_status: 'completed',
+          to_status: 'refunded',
+          changed_by_role: 'admin',
+          reason,
+          created_at: refundedAt,
+        },
+      ];
+    }
+    const total = Number(row.price?.total ?? row.final_total ?? row.estimated_total ?? 0);
+    const commission =
+      row.price?.commission != null ? Number(row.price.commission) : Math.round(total * 0.1);
+    const net = row.price?.net != null ? Number(row.price.net) : total - commission;
+    return json({
+      data: {
+        id: row.id,
+        code: row.code,
+        status: 'refunded',
+        refunded_at: refundedAt,
+        clawback: net,
+      },
+    });
   }
   if (path === '/admin/audit' && method === 'GET') {
     const params = url.searchParams;
@@ -873,6 +1467,123 @@ export async function fakeFetch(input, init = {}) {
     return json({ data: { ...row } });
   }
 
+  if (
+    path.startsWith('/provider/earnings') ||
+    path === '/provider/payouts' ||
+    path.startsWith('/provider/bank-account')
+  ) {
+    const response = earningsRoute(method, path, url.searchParams, body, idempotencyKey);
+    if (response) return response;
+  }
+
+  const bookingPay = /^\/bookings\/([^/]+)\/pay$/.exec(path);
+  if (method === 'POST' && bookingPay) {
+    if (fakeApi.payError) return json(...fakeApi.payError);
+    const id = decodeURIComponent(bookingPay[1]);
+    const row = fakeApi.bookings.find((b) => b.id === id);
+    if (!row) return notFound('Pesanan tidak ditemukan.');
+    if (row.status !== 'pending_payment') {
+      return json(
+        {
+          error: {
+            code: 'INVALID_TRANSITION',
+            message: 'Pesanan tidak dalam status menunggu pembayaran.',
+          },
+        },
+        409,
+      );
+    }
+    const payUrl = `https://pay.test/inv_${row.id}`;
+    return json({
+      data: {
+        pay_url: payUrl,
+        expires_at: row.payment?.due_at ?? null,
+        booking: row,
+      },
+    });
+  }
+
+  const bookingFinish = /^\/bookings\/([^/]+)\/finish$/.exec(path);
+  if (method === 'POST' && bookingFinish) {
+    const id = decodeURIComponent(bookingFinish[1]);
+    const row = fakeApi.bookings.find((b) => b.id === id);
+    if (!row) return notFound('Pesanan tidak ditemukan.');
+    if (row.status !== 'in_progress' || row.provider_done_at) {
+      return json(
+        {
+          error: {
+            code: 'INVALID_TRANSITION',
+            message: 'Pesanan tidak dapat ditandai selesai saat ini.',
+          },
+        },
+        409,
+      );
+    }
+    row.provider_done_at = new Date().toISOString();
+    row.confirm_due_at = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+    row.allowed_actions = [];
+    return json({ data: { ...row } });
+  }
+
+  const bookingStart = /^\/bookings\/([^/]+)\/start$/.exec(path);
+  if ((method === 'POST' || method === 'PUT') && bookingStart) {
+    const id = decodeURIComponent(bookingStart[1]);
+    const row = fakeApi.bookings.find((b) => b.id === id);
+    if (!row) return notFound('Pesanan tidak ditemukan.');
+    if (row.status !== 'paid') {
+      return json(
+        {
+          error: {
+            code: 'INVALID_TRANSITION',
+            message: 'Hanya pesanan yang sudah dibayar yang dapat dimulai.',
+          },
+        },
+        409,
+      );
+    }
+    row.status = 'in_progress';
+    row.allowed_actions = ['finish', 'cancel'];
+    return json({ data: { ...row } });
+  }
+
+  const bookingConfirm = /^\/bookings\/([^/]+)\/confirm$/.exec(path);
+  if (method === 'POST' && bookingConfirm) {
+    if (fakeApi.confirmError) return json(...fakeApi.confirmError);
+    const id = decodeURIComponent(bookingConfirm[1]);
+    const row = fakeApi.bookings.find((b) => b.id === id);
+    if (!row) return notFound('Pesanan tidak ditemukan.');
+    if (row.status !== 'in_progress' || !row.provider_done_at) {
+      return json(
+        {
+          error: {
+            code: 'INVALID_TRANSITION',
+            message: 'Pesanan belum bisa dikonfirmasi selesai.',
+          },
+        },
+        409,
+      );
+    }
+    const now = new Date().toISOString();
+    row.status = 'completed';
+    row.completed_at = now;
+    row.can_review = true;
+    row.allowed_actions = ['review'];
+    if (row.provider) {
+      row.provider = { ...row.provider, phone: null, address_detail: null };
+    }
+    row.history = [
+      ...(row.history ?? []),
+      {
+        from_status: 'in_progress',
+        to_status: 'completed',
+        changed_by_role: 'customer',
+        reason: null,
+        created_at: now,
+      },
+    ];
+    return json({ data: { ...row } });
+  }
+
   const bookingAction = /^\/bookings\/([^/]+)\/(accept|reject|start|complete)$/.exec(path);
   if ((method === 'PUT' || method === 'POST') && bookingAction) {
     const id = decodeURIComponent(bookingAction[1]);
@@ -933,20 +1644,46 @@ export async function fakeFetch(input, init = {}) {
     const id = decodeURIComponent(bookingCancel[1]);
     const row = fakeApi.bookings.find((b) => b.id === id);
     if (!row) return notFound('Pesanan tidak ditemukan.');
-    row.status = 'cancelled';
-    row.cancelled_by = 'customer';
+    if (row.status === 'in_progress' && row.provider_done_at) {
+      return json(
+        {
+          error: {
+            code: 'INVALID_TRANSITION',
+            message: 'Pesanan yang sudah ditandai selesai tidak dapat dibatalkan.',
+          },
+        },
+        409,
+      );
+    }
+    const prevStatus = row.status;
+    const nextStatus =
+      prevStatus === 'paid' || prevStatus === 'in_progress' ? 'refunded' : 'cancelled';
+    const actor =
+      fakeApi.sessionUser?.role === 'provider' || prevStatus === 'in_progress'
+        ? 'provider'
+        : 'customer';
+    const now = '2026-11-25T07:30:00.000Z';
+    row.status = nextStatus;
+    row.cancelled_by = actor;
     row.status_reason = body?.reason ?? null;
+    row.allowed_actions = [];
+    if (nextStatus === 'refunded') {
+      row.payment = {
+        ...(row.payment ?? {}),
+        refunded_at: now,
+      };
+    }
     if (row.provider) {
       row.provider = { ...row.provider, phone: null, address_detail: null };
     }
     row.history = [
       ...(row.history ?? []),
       {
-        from_status: 'accepted',
-        to_status: 'cancelled',
-        changed_by_role: 'customer',
+        from_status: prevStatus,
+        to_status: nextStatus,
+        changed_by_role: actor,
         reason: body?.reason ?? null,
-        created_at: '2026-11-25T07:30:00.000Z',
+        created_at: now,
       },
     ];
     return json({ data: row });
@@ -977,29 +1714,35 @@ export async function fakeFetch(input, init = {}) {
     bookingSeq += 1;
     const service = SERVICES.find((item) => item.id === body.service_id);
     const quantity = body.quantity ?? 1;
-    return json(
-      {
-        data: {
-          id: `booking-${bookingSeq}`,
-          code: `DJC-TEST${String(bookingSeq).padStart(4, '0')}`,
-          status: 'requested',
-          service: { id: service?.id, title: service?.title },
-          scheduled_date: body.scheduled_date,
-          start_time: body.start_time,
-          service_mode: body.service_mode,
-          unit_price_snapshot: service?.price_amount ?? 0,
-          quantity,
-          estimated_total: (service?.price_amount ?? 0) * quantity,
-          payment: {
-            method: body.payment_method ?? 'cod',
-            status: 'unpaid',
-            paid_at: null,
-            accounts: null,
-          },
-        },
+    const total = (service?.price_amount ?? 0) * quantity;
+    const dueAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+    const row = {
+      id: `booking-${bookingSeq}`,
+      code: `DJC-TEST${String(bookingSeq).padStart(4, '0')}`,
+      status: 'pending_payment',
+      service: { id: service?.id, title: service?.title },
+      provider: service?.provider ?? null,
+      scheduled_date: body.scheduled_date,
+      start_time: body.start_time,
+      service_mode: body.service_mode,
+      unit_price_snapshot: service?.price_amount ?? 0,
+      quantity,
+      estimated_total: total,
+      price: { total, commission: null, net: null },
+      payment: {
+        due_at: dueAt,
+        paid_at: null,
+        refunded_at: null,
+        pay_url: null,
       },
-      201,
-    );
+      provider_done_at: null,
+      confirm_due_at: null,
+      completed_at: null,
+      allowed_actions: ['pay', 'cancel'],
+      created_at: new Date().toISOString(),
+    };
+    fakeApi.bookings.unshift(row);
+    return json({ data: row }, 201);
   }
 
   return notFound('Endpoint tidak tersedia di backend tiruan.');

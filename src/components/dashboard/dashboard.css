@@ -985,6 +985,25 @@ a.dash-side__item:hover {
     display: none;
   }
 
+  /* Petunjuk geser: gradasi di tepi yang masih menyembunyikan menu (data-* dari useScrollOverflow). */
+  .dash-side[data-overflow-end='true'] {
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  }
+
+  .dash-side[data-overflow-start='true'] {
+    mask-image: linear-gradient(to right, transparent, #000 32px);
+  }
+
+  .dash-side[data-overflow-start='true'][data-overflow-end='true'] {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 32px,
+      #000 calc(100% - 32px),
+      transparent
+    );
+  }
+
   .dash-side__list {
     flex-wrap: nowrap;
     gap: 6px;

@@ -14,10 +14,13 @@ const backendCustomer = {
   },
 };
 
+const FUTURE_DUE = '2028-12-10T07:30:00.000Z';
+const PAST_DUE = '2020-01-01T07:30:00.000Z';
+
 const apiBooking = (overrides = {}) => ({
   id: '22222222-2222-4222-8222-222222222202',
   code: 'DJC-0002',
-  status: 'accepted',
+  status: 'paid',
   service: { id: '33333333-3333-4333-8333-333333333301', title: 'Permak celana' },
   provider: {
     id: '44444444-4444-4444-8444-444444444401',
@@ -36,43 +39,62 @@ const apiBooking = (overrides = {}) => ({
   quantity: 1,
   estimated_total: 35000,
   final_total: null,
+  price: { total: 35000, commission: null, net: null },
+  payment: {
+    due_at: '2026-11-25T03:30:00.000Z',
+    paid_at: '2026-11-25T03:10:00.000Z',
+    refunded_at: null,
+    pay_url: null,
+  },
+  provider_done_at: null,
+  confirm_due_at: null,
+  completed_at: null,
+  allowed_actions: ['cancel'],
+  cancelled_by: null,
+  status_reason: null,
   can_review: false,
   created_at: '2026-11-25T03:00:00.000Z',
   history: [
     {
       from_status: null,
-      to_status: 'requested',
+      to_status: 'pending_payment',
       changed_by_role: 'customer',
       reason: null,
       created_at: '2026-11-25T03:00:00.000Z',
     },
     {
-      from_status: 'requested',
-      to_status: 'accepted',
-      changed_by_role: 'provider',
+      from_status: 'pending_payment',
+      to_status: 'paid',
+      changed_by_role: 'system',
       reason: null,
-      created_at: '2026-11-25T04:00:00.000Z',
+      created_at: '2026-11-25T03:10:00.000Z',
     },
   ],
   ...overrides,
 });
 
 describe('Halaman Detail Pesanan', () => {
-  it('pesanan diterima: banner status, rincian, riwayat, dan kontak terbuka', () => {
+  it('pesanan dibayar: banner status, rincian, pembayaran, riwayat, dan kontak terbuka', () => {
     renderAt('/bookings/BK-0011', customer);
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Detail pesanan BK-0011');
-    expect(screen.getByLabelText('Status pesanan')).toHaveTextContent(
-      'Penyedia menerima pesanan Anda',
-    );
+    expect(screen.getByLabelText('Status pesanan')).toHaveTextContent('Pembayaran diterima');
     expect(screen.getByText('Sabtu, 24 Oktober 2026 · 10.00 WIB')).toBeInTheDocument();
     expect(screen.getByText('Rp60.000 / jam')).toBeInTheDocument();
     expect(screen.getByText('Rp120.000')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Dibayar lewat platform. Dana diteruskan ke penyedia setelah layanan selesai.',
+      ),
+    ).toBeInTheDocument();
+
+    const payment = within(screen.getByRole('region', { name: 'Pembayaran' }));
+    expect(payment.getByText(/dibayar .* wib/i)).toBeInTheDocument();
 
     const history = within(screen.getByRole('region', { name: 'Riwayat Status' }));
     const items = history.getAllByRole('listitem');
-    expect(items[0]).toHaveTextContent(/diterima.*oleh penyedia.*terbaru/i);
-    expect(items[1]).toHaveTextContent(/pesanan dibuat · menunggu respons.*oleh anda/i);
+    expect(items[0]).toHaveTextContent(/dibayar, menunggu jadwal.*oleh sistem.*terbaru/i);
+    expect(items[1]).toHaveTextContent(/menunggu pembayaran.*oleh anda/i);
 
     const contact = within(screen.getByRole('region', { name: 'Kontak & Lokasi' }));
     expect(contact.queryByText(/whatsapp/i)).not.toBeInTheDocument();
@@ -82,13 +104,16 @@ describe('Halaman Detail Pesanan', () => {
     );
   });
 
-  it('membatalkan pesanan: alasan wajib, penghitung karakter, lalu status berubah', async () => {
+  it('membatalkan pesanan dibayar: info pengembalian dana, alasan wajib, lalu status dikembalikan', async () => {
     const user = userEvent.setup();
     renderAt('/bookings/BK-0011', customer);
 
-    await user.click(screen.getByRole('button', { name: 'Batalkan pesanan BK-0011' }));
+    const aside = within(screen.getByRole('complementary', { name: 'Penyedia dan tindakan' }));
+    expect(aside.getByText('Dana Rp120.000 akan dikembalikan penuh.')).toBeInTheDocument();
+    await user.click(aside.getByRole('button', { name: 'Batalkan pesanan BK-0011' }));
     const dialog = screen.getByRole('dialog', { name: 'Batalkan pesanan?' });
     expect(dialog).toHaveAccessibleDescription(/BK-0011 · Servis Elektronik/);
+    expect(dialog).toHaveAccessibleDescription(/Dana Rp120\.000 akan dikembalikan penuh\./);
 
     await user.click(within(dialog).getByRole('button', { name: 'Ya, Batalkan' }));
     const reason = within(dialog).getByLabelText(/alasan pembatalan/i);
@@ -103,21 +128,30 @@ describe('Halaman Detail Pesanan', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Pesanan BK-0011 berhasil dibatalkan');
     expect(screen.getByRole('status')).toHaveFocus();
+    expect(screen.getByLabelText('Status pesanan')).toHaveTextContent('Dana dikembalikan');
     expect(screen.getByLabelText('Status pesanan')).toHaveTextContent('Jadwal saya berubah.');
     expect(screen.queryByRole('button', { name: /batalkan pesanan/i })).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Kontak & Lokasi' })).toHaveTextContent(/terkunci/i);
   });
 
-  it('tombol Kembali menutup dialog tanpa membatalkan', async () => {
+  it('tombol Kembali menutup dialog tanpa membatalkan dan menampilkan info tanpa biaya', async () => {
     const user = userEvent.setup();
     renderAt('/bookings/BK-0012', customer);
-    const trigger = screen.getByRole('button', { name: 'Batalkan pesanan BK-0012' });
+    const aside = within(screen.getByRole('complementary', { name: 'Penyedia dan tindakan' }));
+    expect(aside.getByText('Pesanan dibatalkan tanpa biaya.')).toBeInTheDocument();
+    const trigger = aside.getByRole('button', { name: 'Batalkan pesanan BK-0012' });
 
     await user.click(trigger);
-    await user.click(screen.getByRole('button', { name: 'Kembali' }));
+    const dialog = screen.getByRole('dialog', { name: 'Batalkan pesanan?' });
+    expect(dialog).toHaveAccessibleDescription(/Pesanan dibatalkan tanpa biaya\./);
+    expect(dialog).toHaveAccessibleDescription(
+      /Penyedia belum menerima pesanan ini karena belum dibayar\./,
+    );
+    expect(dialog).not.toHaveAccessibleDescription(/penyedia diberi tahu/i);
+    await user.click(within(dialog).getByRole('button', { name: 'Kembali' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
-    expect(screen.getByLabelText('Status pesanan')).toHaveTextContent('Menunggu respons penyedia');
+    expect(screen.getByLabelText('Status pesanan')).toHaveTextContent('Menunggu pembayaran');
   });
 
   it('memberi ulasan: bintang wajib, bisa dengan panah, lalu terkirim', async () => {
@@ -126,8 +160,13 @@ describe('Halaman Detail Pesanan', () => {
     expect(screen.getByRole('region', { name: 'Kontak & Lokasi' })).toHaveTextContent(
       /ditutup kembali setelah layanan selesai/i,
     );
+    const aside = within(screen.getByRole('complementary', { name: 'Penyedia dan tindakan' }));
+    expect(
+      aside.getByText('Bagikan pengalamanmu agar pelanggan lain terbantu.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/7 hari/i)).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Beri ulasan untuk Siti Nurjanah' }));
+    await user.click(aside.getByRole('button', { name: 'Beri ulasan untuk Siti Nurjanah' }));
     const dialog = screen.getByRole('dialog', { name: 'Beri Ulasan' });
     const submit = within(dialog).getByRole('button', { name: 'Kirim Ulasan' });
     expect(submit).toBeDisabled();
@@ -148,7 +187,7 @@ describe('Halaman Detail Pesanan', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(/ulasan anda untuk siti nurjanah/i);
-    expect(screen.getByText('Ulasan Anda: 4 dari 5 bintang.')).toBeInTheDocument();
+    expect(aside.getByText('Ulasan Anda: 4 dari 5 bintang.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /beri ulasan/i })).not.toBeInTheDocument();
   });
 
@@ -169,7 +208,204 @@ describe('Halaman Detail Pesanan', () => {
     );
   });
 
-  it('FE-04 backend: memuat detail GET /bookings/:id, buka kontak saat accepted, dan batal via PUT /cancel', async () => {
+  it('banner dan kartu pembayaran sesuai untuk tiap status (menunggu_bayar, dibayar, berjalan+done, kedaluwarsa, dikembalikan)', async () => {
+    // 1. menunggu_bayar (masih bisa dibayar)
+    fakeApi.bookings = [
+      apiBooking({
+        status: 'pending_payment',
+        provider: { ...apiBooking().provider, phone: null, address_detail: null },
+        payment: { due_at: FUTURE_DUE, paid_at: null, refunded_at: null, pay_url: null },
+        allowed_actions: ['pay', 'cancel'],
+      }),
+    ];
+    let view = renderAt('/bookings/DJC-0002', backendCustomer);
+    expect(await screen.findByLabelText('Status pesanan')).toHaveTextContent(
+      /menunggu pembayaran.*selesaikan pembayaran sebelum .* wib\. jadwal ditahan untukmu sampai saat itu\./i,
+    );
+    expect(screen.getByRole('region', { name: 'Kontak & Lokasi' })).toHaveTextContent(
+      'Alamat penyedia terbuka setelah pembayaran diterima.',
+    );
+    const payCard = within(screen.getByRole('region', { name: 'Pembayaran' }));
+    expect(payCard.getByText(/belum dibayar · bayar sebelum .* wib/i)).toBeInTheDocument();
+    expect(payCard.getByRole('link', { name: /lanjutkan pembayaran/i })).toHaveAttribute(
+      'href',
+      '/bookings/DJC-0002/pembayaran',
+    );
+    view.unmount();
+
+    // 1b. menunggu_bayar (lewat batas)
+    fakeApi.bookings = [
+      apiBooking({
+        status: 'pending_payment',
+        provider: { ...apiBooking().provider, phone: null, address_detail: null },
+        payment: { due_at: PAST_DUE, paid_at: null, refunded_at: null, pay_url: null },
+        allowed_actions: ['pay'],
+      }),
+    ];
+    view = renderAt('/bookings/DJC-0002', backendCustomer);
+    expect(await screen.findByLabelText('Status pesanan')).toHaveTextContent(
+      /batas pembayaran lewat.*pesanan akan dibatalkan otomatis\./i,
+    );
+    expect(screen.queryByRole('link', { name: /lanjutkan pembayaran/i })).not.toBeInTheDocument();
+    view.unmount();
+
+    // 2. dibayar
+    fakeApi.bookings = [apiBooking()];
+    view = renderAt('/bookings/DJC-0002', backendCustomer);
+    expect(await screen.findByLabelText('Status pesanan')).toHaveTextContent(
+      /pembayaran diterima.*siti rahmawati siap melayani sesuai jadwal/i,
+    );
+    view.unmount();
+
+    // 3. berjalan + provider_done_at
+    fakeApi.bookings = [
+      apiBooking({
+        status: 'in_progress',
+        provider_done_at: '2026-11-28T05:00:00.000Z',
+        confirm_due_at: '2026-11-29T05:00:00.000Z',
+        allowed_actions: ['confirm'],
+      }),
+    ];
+    view = renderAt('/bookings/DJC-0002', backendCustomer);
+    expect(await screen.findByLabelText('Status pesanan')).toHaveTextContent(
+      /menunggu konfirmasimu.*siti rahmawati menandai layanan selesai\. konfirmasi bila sudah sesuai; otomatis selesai pada .* wib\./i,
+    );
+    view.unmount();
+
+    // 4. kedaluwarsa
+    fakeApi.bookings = [
+      apiBooking({
+        status: 'expired',
+        provider: { ...apiBooking().provider, phone: null, address_detail: null },
+        payment: { due_at: PAST_DUE, paid_at: null, refunded_at: null, pay_url: null },
+        status_reason: 'Batas waktu 30 menit habis.',
+        allowed_actions: [],
+      }),
+    ];
+    view = renderAt('/bookings/DJC-0002', backendCustomer);
+    expect(await screen.findByLabelText('Status pesanan')).toHaveTextContent(
+      /pembayaran kedaluwarsa.*batas waktu 30 menit habis\. kamu bisa memesan ulang jadwal lain\./i,
+    );
+    expect(
+      within(screen.getByRole('region', { name: 'Pembayaran' })).getByText('Tidak dibayar'),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('complementary', { name: 'Penyedia dan tindakan' })).getByRole(
+        'link',
+        { name: /pesan lagi/i },
+      ),
+    ).toBeInTheDocument();
+    view.unmount();
+
+    // 5. dikembalikan
+    fakeApi.bookings = [
+      apiBooking({
+        status: 'refunded',
+        provider: { ...apiBooking().provider, phone: null, address_detail: null },
+        payment: {
+          due_at: '2026-11-25T03:30:00.000Z',
+          paid_at: '2026-11-25T03:10:00.000Z',
+          refunded_at: '2026-11-26T02:00:00.000Z',
+          pay_url: null,
+        },
+        status_reason: 'Berubah jadwal',
+        allowed_actions: [],
+      }),
+    ];
+    view = renderAt('/bookings/DJC-0002', backendCustomer);
+    expect(await screen.findByLabelText('Status pesanan')).toHaveTextContent(
+      /dana dikembalikan.*dana rp35\.000 dikembalikan penuh pada .* wib\..*berubah jadwal/i,
+    );
+    expect(
+      within(screen.getByRole('region', { name: 'Pembayaran' })).getByText(/dikembalikan .* wib/i),
+    ).toBeInTheDocument();
+    view.unmount();
+  });
+
+  it('tombol aksi mengikuti allowed_actions dari backend (kosong → tidak ada tombol aksi)', async () => {
+    fakeApi.bookings = [
+      apiBooking({
+        status: 'in_progress',
+        provider_done_at: '2026-11-28T05:00:00.000Z',
+        confirm_due_at: '2026-11-29T05:00:00.000Z',
+        allowed_actions: [],
+      }),
+    ];
+
+    renderAt('/bookings/DJC-0002', backendCustomer);
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(
+      'Detail pesanan DJC-0002',
+    );
+    expect(screen.queryByRole('link', { name: /lanjutkan pembayaran/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /konfirmasi selesai/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /batalkan pesanan/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /beri ulasan/i })).not.toBeInTheDocument();
+    expect(document.querySelector('.detail-actions--mobile')).toBeNull();
+  });
+
+  it('blok aksi utama untuk HP dirender tepat di bawah banner status sebelum Rincian Layanan', () => {
+    renderAt('/bookings/BK-0011', customer);
+    const mobileActions = document.querySelector('.detail-actions--mobile');
+    expect(mobileActions).not.toBeNull();
+    expect(
+      within(mobileActions).getByRole('button', { name: 'Batalkan pesanan BK-0011' }),
+    ).toBeInTheDocument();
+    expect(mobileActions.previousElementSibling).toHaveAttribute('aria-label', 'Status pesanan');
+    expect(mobileActions.nextElementSibling).toHaveAttribute('aria-labelledby', 'detail-service');
+  });
+
+  it('konfirmasi selesai lewat dialog: gagal menampilkan alert, sukses memanggil POST /confirm dan muncul Beri Ulasan', async () => {
+    const user = userEvent.setup();
+    fakeApi.bookings = [
+      apiBooking({
+        status: 'in_progress',
+        provider_done_at: '2026-11-28T05:00:00.000Z',
+        confirm_due_at: '2026-11-29T05:00:00.000Z',
+        allowed_actions: ['confirm'],
+      }),
+    ];
+
+    renderAt('/bookings/DJC-0002', backendCustomer);
+    const aside = await screen.findByRole('complementary', { name: 'Penyedia dan tindakan' });
+    const confirmBtn = within(aside).getByRole('button', { name: /konfirmasi selesai/i });
+    expect(within(aside).getByText(/^otomatis selesai pada .* wib\.$/i)).toBeInTheDocument();
+
+    // Gagal terlebih dahulu → alert tampil di dialog dan dialog tetap terbuka.
+    fakeApi.confirmError = [
+      { error: { code: 'CONFLICT', message: 'Pesanan belum ditandai selesai oleh penyedia.' } },
+      409,
+    ];
+    await user.click(confirmBtn);
+    const dialog = screen.getByRole('dialog', { name: 'Konfirmasi layanan selesai?' });
+    expect(dialog).toHaveAccessibleDescription(/Siti Rahmawati/);
+    await user.click(within(dialog).getByRole('button', { name: 'Ya, Sudah Selesai' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Pesanan belum ditandai selesai oleh penyedia.',
+    );
+    expect(screen.getByRole('dialog', { name: 'Konfirmasi layanan selesai?' })).toBeInTheDocument();
+
+    // Sukses konfirmasi → POST /confirm, dialog tutup, flash tampil, tombol Beri Ulasan muncul.
+    fakeApi.confirmError = null;
+    await user.click(within(dialog).getByRole('button', { name: 'Ya, Sudah Selesai' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Pesanan dikonfirmasi selesai. Terima kasih!',
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      fakeApi.calls.some(
+        (c) =>
+          c.method === 'POST' &&
+          c.path === '/bookings/22222222-2222-4222-8222-222222222202/confirm',
+      ),
+    ).toBe(true);
+    expect(
+      within(aside).getByRole('button', { name: 'Beri ulasan untuk Siti Rahmawati' }),
+    ).toBeInTheDocument();
+  });
+
+  it('backend: buka kontak saat paid dan batal via POST /cancel menjadi Dana dikembalikan', async () => {
     const user = userEvent.setup();
     fakeApi.bookings = [apiBooking()];
 
@@ -178,7 +414,6 @@ describe('Halaman Detail Pesanan', () => {
       'Detail pesanan DJC-0002',
     );
 
-    // Kontak (telepon + alamat) terbuka saat status accepted.
     const contact = within(screen.getByRole('region', { name: 'Kontak & Lokasi' }));
     expect(await contact.findByRole('link', { name: '+6281234567891' })).toHaveAttribute(
       'href',
@@ -186,9 +421,12 @@ describe('Halaman Detail Pesanan', () => {
     );
     expect(contact.getByText('Jl. Dago No. 10, Coblong, Kota Bandung')).toBeInTheDocument();
 
-    // Batalkan via PUT /bookings/:id/cancel.
-    await user.click(screen.getByRole('button', { name: 'Batalkan pesanan DJC-0002' }));
+    // Batalkan via POST /bookings/:id/cancel.
+    const aside = within(screen.getByRole('complementary', { name: 'Penyedia dan tindakan' }));
+    expect(aside.getByText('Dana Rp35.000 akan dikembalikan penuh.')).toBeInTheDocument();
+    await user.click(aside.getByRole('button', { name: 'Batalkan pesanan DJC-0002' }));
     const dialog = screen.getByRole('dialog', { name: 'Batalkan pesanan?' });
+    expect(dialog).toHaveAccessibleDescription(/Dana Rp35\.000 akan dikembalikan penuh\./);
     await user.type(within(dialog).getByLabelText(/alasan pembatalan/i), 'Ada keperluan mendadak');
     await user.click(within(dialog).getByRole('button', { name: 'Ya, Batalkan' }));
 
@@ -198,101 +436,13 @@ describe('Halaman Detail Pesanan', () => {
     expect(
       fakeApi.calls.some(
         (c) =>
-          c.method === 'PUT' &&
+          c.method === 'POST' &&
           c.path === '/bookings/22222222-2222-4222-8222-222222222202/cancel' &&
           c.body?.reason === 'Ada keperluan mendadak',
       ),
     ).toBe(true);
-    // Kontak terkunci kembali setelah dibatalkan.
+    expect(screen.getByLabelText('Status pesanan')).toHaveTextContent('Dana dikembalikan');
     expect(screen.getByRole('region', { name: 'Kontak & Lokasi' })).toHaveTextContent(/terkunci/i);
-  });
-
-  it('pembayaran: rekening tampil saat diterima & belum lunas, lalu berganti status lunas', async () => {
-    fakeApi.bookings = [
-      apiBooking({
-        payment: {
-          method: 'transfer',
-          status: 'unpaid',
-          paid_at: null,
-          accounts: [
-            {
-              id: 'acc-1',
-              type: 'bank',
-              provider_name: 'BCA',
-              account_number: '1234567890',
-              account_holder: 'Siti Rahmawati',
-              qris_image_url: null,
-            },
-          ],
-        },
-      }),
-    ];
-    const { unmount } = renderAt('/bookings/DJC-0002', backendCustomer);
-    const card = within(await screen.findByRole('region', { name: 'Pembayaran' }));
-    expect(card.getByText('Transfer')).toBeInTheDocument();
-    expect(card.getByText('Belum dibayar')).toBeInTheDocument();
-    expect(await card.findByText('1234567890')).toBeInTheDocument();
-    expect(card.getByText('a.n. Siti Rahmawati')).toBeInTheDocument();
-    expect(card.getByRole('button', { name: 'Salin nomor BCA' })).toBeInTheDocument();
-    unmount();
-
-    fakeApi.bookings = [
-      apiBooking({
-        payment: {
-          method: 'transfer',
-          status: 'paid',
-          paid_at: '2026-11-26T03:00:00.000Z',
-          accounts: null,
-        },
-      }),
-    ];
-    renderAt('/bookings/DJC-0002', backendCustomer);
-    const paid = within(await screen.findByRole('region', { name: 'Pembayaran' }));
-    expect(paid.getByText('Lunas')).toBeInTheDocument();
-    expect(paid.getByText(/penyedia mengonfirmasi pembayaran/i)).toBeInTheDocument();
-    expect(paid.queryByText('1234567890')).not.toBeInTheDocument();
-  });
-
-  it('pembayaran QRIS menampilkan gambar; saat menunggu tujuan belum dibuka', async () => {
-    fakeApi.bookings = [
-      apiBooking({
-        status: 'requested',
-        payment: { method: 'qris', status: 'unpaid', paid_at: null, accounts: null },
-      }),
-    ];
-    const { unmount } = renderAt('/bookings/DJC-0002', backendCustomer);
-    const waiting = within(await screen.findByRole('region', { name: 'Pembayaran' }));
-    expect(
-      waiting.getByText(/qris penyedia tampil di sini setelah pesanan diterima/i),
-    ).toBeVisible();
-    expect(waiting.queryByRole('img')).not.toBeInTheDocument();
-    unmount();
-
-    fakeApi.bookings = [
-      apiBooking({
-        payment: {
-          method: 'qris',
-          status: 'unpaid',
-          paid_at: null,
-          accounts: [
-            {
-              id: 'acc-2',
-              type: 'qris',
-              provider_name: 'QRIS',
-              account_number: null,
-              account_holder: null,
-              qris_image_url: 'https://res.cloudinary.test/qris.webp',
-            },
-          ],
-        },
-      }),
-    ];
-    renderAt('/bookings/DJC-0002', backendCustomer);
-    const qrisCard = within(await screen.findByRole('region', { name: 'Pembayaran' }));
-    expect(
-      await qrisCard.findByRole('img', { name: 'Kode QRIS milik Siti Rahmawati' }),
-    ).toHaveAttribute('src', 'https://res.cloudinary.test/qris.webp');
-    expect(qrisCard.queryByText(/qris · qris/i)).not.toBeInTheDocument();
   });
 
   it('FE-05a backend: mengirim ulasan via POST /bookings/:id/reviews dan menampilkan error jika 409', async () => {
@@ -303,6 +453,7 @@ describe('Halaman Detail Pesanan', () => {
         code: 'DJC-0005',
         status: 'completed',
         can_review: true,
+        allowed_actions: ['review'],
         provider: {
           ...apiBooking().provider,
           display_name: 'Deni Setiawan',
@@ -328,7 +479,8 @@ describe('Halaman Detail Pesanan', () => {
       { error: { code: 'CONFLICT', message: 'Pesanan ini sudah diberi ulasan.' } },
       409,
     ];
-    await user.click(screen.getByRole('button', { name: 'Beri ulasan untuk Deni Setiawan' }));
+    const aside = within(screen.getByRole('complementary', { name: 'Penyedia dan tindakan' }));
+    await user.click(aside.getByRole('button', { name: 'Beri ulasan untuk Deni Setiawan' }));
     const dialog = screen.getByRole('dialog', { name: 'Beri Ulasan' });
     expect(within(dialog).getByRole('img', { name: 'Foto Deni Setiawan' })).toHaveAttribute(
       'src',
@@ -357,5 +509,95 @@ describe('Halaman Detail Pesanan', () => {
       ),
     ).toBe(true);
     expect(screen.queryByRole('button', { name: /beri ulasan/i })).not.toBeInTheDocument();
+  });
+
+  it('selesai otomatis oleh sistem menampilkan keterangan otomatis di banner dan alasan di riwayat', async () => {
+    fakeApi.bookings = [
+      apiBooking({
+        id: '22222222-2222-4222-8222-222222222206',
+        code: 'DJC-0006',
+        status: 'completed',
+        can_review: true,
+        allowed_actions: ['review'],
+        completed_at: '2026-11-29T05:00:00.000Z',
+        history: [
+          {
+            from_status: null,
+            to_status: 'pending_payment',
+            changed_by_role: 'customer',
+            reason: null,
+            created_at: '2026-11-25T03:00:00.000Z',
+          },
+          {
+            from_status: 'pending_payment',
+            to_status: 'paid',
+            changed_by_role: 'system',
+            reason: null,
+            created_at: '2026-11-25T03:10:00.000Z',
+          },
+          {
+            from_status: 'paid',
+            to_status: 'in_progress',
+            changed_by_role: 'provider',
+            reason: null,
+            created_at: '2026-11-28T03:00:00.000Z',
+          },
+          {
+            from_status: 'in_progress',
+            to_status: 'completed',
+            changed_by_role: null,
+            reason: 'Dikonfirmasi otomatis setelah batas konfirmasi.',
+            created_at: '2026-11-29T05:00:00.000Z',
+          },
+        ],
+      }),
+    ];
+
+    renderAt('/bookings/DJC-0006', backendCustomer);
+    expect(await screen.findByLabelText('Status pesanan')).toHaveTextContent(
+      /dikonfirmasi otomatis oleh sistem pada .* wib karena batas konfirmasi 24 jam terlewat\./i,
+    );
+    const history = within(screen.getByRole('region', { name: 'Riwayat Status' }));
+    expect(
+      history.getByText('Dikonfirmasi otomatis setelah batas konfirmasi.'),
+    ).toBeInTheDocument();
+  });
+
+  it('kedaluwarsa karena pembayaran gagal berlabel dan berjudul Pembayaran gagal', async () => {
+    fakeApi.bookings = [
+      apiBooking({
+        id: '22222222-2222-4222-8222-222222222207',
+        code: 'DJC-0007',
+        status: 'expired',
+        provider: { ...apiBooking().provider, phone: null, address_detail: null },
+        payment: { due_at: PAST_DUE, paid_at: null, refunded_at: null, pay_url: null },
+        status_reason: 'Pembayaran gagal.',
+        allowed_actions: [],
+        history: [
+          {
+            from_status: null,
+            to_status: 'pending_payment',
+            changed_by_role: 'customer',
+            reason: null,
+            created_at: '2026-11-25T03:00:00.000Z',
+          },
+          {
+            from_status: 'pending_payment',
+            to_status: 'expired',
+            changed_by_role: 'system',
+            reason: 'Pembayaran gagal.',
+            created_at: '2026-11-25T03:05:00.000Z',
+          },
+        ],
+      }),
+    ];
+
+    renderAt('/bookings/DJC-0007', backendCustomer);
+    const banner = await screen.findByLabelText('Status pesanan');
+    expect(banner).toHaveTextContent('Pembayaran gagal');
+    expect(banner).toHaveTextContent(
+      'Pembayaran tidak berhasil. Jadwal sudah dilepas; kamu bisa memesan ulang.',
+    );
+    expect(screen.queryByText('Pembayaran kedaluwarsa')).not.toBeInTheDocument();
   });
 });

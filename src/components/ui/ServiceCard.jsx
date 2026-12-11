@@ -41,9 +41,15 @@ export default function ServiceCard({ provider, headingLevel = 3 }) {
       <div className="service-card__info">
         <Heading className="service-card__name">{provider.name}</Heading>
         <p className="service-card__meta">
-          <StarFilledIcon size={16} className="service-card__star" />
-          <span className="visually-hidden">Rating</span>
-          <strong>{formatRating(provider.rating)}</strong>({provider.reviewCount} ulasan)
+          {provider.reviewCount > 0 ? (
+            <>
+              <StarFilledIcon size={16} className="service-card__star" />
+              <span className="visually-hidden">Rating</span>
+              <strong>{formatRating(provider.rating)}</strong>({provider.reviewCount} ulasan)
+            </>
+          ) : (
+            'Belum ada ulasan'
+          )}
         </p>
         <p className="service-card__meta">
           <MapPinIcon size={16} />

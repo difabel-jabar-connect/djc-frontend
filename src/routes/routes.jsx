@@ -1,3 +1,5 @@
+import { lazy, Suspense } from 'react';
+import { SHOW_DEV_SIMULATION } from '@/config/devFlags';
 import RootLayout from '@/layouts/RootLayout';
 import StandaloneLayout from '@/layouts/StandaloneLayout';
 import HomePage from '@/pages/home/HomePage';
@@ -18,10 +20,12 @@ import ChangeInitialPasswordPage from '@/pages/auth/ChangeInitialPasswordPage';
 import RegisterSuccessPage from '@/pages/auth/RegisterSuccessPage';
 import CustomerBookingsPage from '@/pages/customer/CustomerBookingsPage';
 import BookingDetailPage from '@/pages/customer/BookingDetailPage';
+import PaymentStatusPage from '@/pages/customer/PaymentStatusPage';
 import BookingChatPage from '@/pages/customer/BookingChatPage';
 import ProfilePage from '@/pages/account/ProfilePage';
 import ProviderDashboardPage from '@/pages/provider/ProviderDashboardPage';
 import ProviderChatPage from '@/pages/provider/ProviderChatPage';
+import ProviderEarningsPage from '@/pages/provider/earnings/ProviderEarningsPage';
 import AdminLayout from '@/pages/admin/AdminLayout';
 import AdminDashboardPage from '@/pages/admin/AdminDashboardPage';
 import VerificationPage from '@/pages/admin/VerificationPage';
@@ -49,6 +53,10 @@ import { ServiceTabs } from '@/pages/pengelola/PengelolaParts';
 import RequireAuth from './RequireAuth';
 import RequirePasswordChange from './RequirePasswordChange';
 import { PATHS } from './paths';
+
+const DevSimulationPage = SHOW_DEV_SIMULATION
+  ? lazy(() => import('@/pages/dev/DevSimulationPage'))
+  : null;
 
 const CHAT_ERROR_COPY = {
   title: 'Chat belum bisa ditampilkan',
@@ -88,6 +96,27 @@ export const routes = [
       { path: PATHS.forgotPasswordSent, element: <CheckEmailPage /> },
       { path: PATHS.resetPassword, element: <ResetPasswordPage /> },
       { path: PATHS.resetPasswordSuccess, element: <ResetPasswordSuccessPage /> },
+      ...(SHOW_DEV_SIMULATION && DevSimulationPage
+        ? [
+            {
+              path: PATHS.devSimulation,
+              element: (
+                <Suspense
+                  fallback={
+                    <main id="main-content" tabIndex={-1} aria-busy="true">
+                      <h1 className="visually-hidden">Memuat simulasi</h1>
+                      <p className="route-checking" role="status">
+                        Memuat halaman simulasi…
+                      </p>
+                    </main>
+                  }
+                >
+                  <DevSimulationPage />
+                </Suspense>
+              ),
+            },
+          ]
+        : []),
       {
         element: <RequireAuth standalone />,
         children: [{ path: PATHS.changePassword, element: <ChangeInitialPasswordPage /> }],
@@ -109,6 +138,7 @@ export const routes = [
                 element: <ProviderChatPage />,
                 errorElement: PROVIDER_CHAT_ERROR,
               },
+              { path: PATHS.providerEarnings, element: <ProviderEarningsPage /> },
             ],
           },
         ],
@@ -217,6 +247,7 @@ export const routes = [
             children: [
               { path: PATHS.customerBookings, element: <CustomerBookingsPage /> },
               { path: PATHS.bookingDetail, element: <BookingDetailPage /> },
+              { path: PATHS.bookingPayment, element: <PaymentStatusPage /> },
               {
                 path: PATHS.bookingChat,
                 element: <BookingChatPage />,

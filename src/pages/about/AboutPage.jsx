@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { PATHS, buildProviderPath } from '@/routes/paths';
 import { formatRating } from '@/lib/format';
-import { getSampleProvider } from '@/features/providers/sampleProviders';
+import { usePublicProviders } from '@/features/search/useProviderSearch';
 import SectionHeader from '@/pages/home/SectionHeader';
 import { StatusBadge } from '@/pages/customer/BookingParts';
 import {
@@ -91,10 +91,14 @@ const FLOW = [
     icon: PersonIcon,
   },
   { title: 'Lihat Lokasi', text: 'Cek posisi penyedia di peta interaktif.', icon: MapFoldIcon },
-  { title: 'Pesan', text: 'Pilih layanan, tanggal, waktu, dan alamat.', icon: CalendarIcon },
+  {
+    title: 'Pesan',
+    text: 'Pilih layanan, tanggal, waktu, dan alamat, lalu bayar.',
+    icon: CalendarIcon,
+  },
   {
     title: 'Layanan Berjalan',
-    text: 'Penyedia menerima dan mengerjakan pesanan.',
+    text: 'Penyedia mengerjakan pesanan sesuai jadwal hingga selesai.',
     icon: RotateCwIcon,
   },
   {
@@ -104,7 +108,7 @@ const FLOW = [
   },
 ];
 
-const STATUS_FLOW = ['menunggu', 'diterima', 'berjalan', 'selesai'];
+const STATUS_FLOW = ['menunggu_bayar', 'dibayar', 'berjalan', 'selesai'];
 
 const MAP_FEATURES = [
   {
@@ -164,9 +168,6 @@ const PARTNERS = [
   },
 ];
 
-/** Contoh popup pin di peta (penyedia dari data contoh). */
-const MAP_SAMPLE = getSampleProvider('deni-setiawan');
-
 /** Gulir ke #anchor saat datang dari halaman lain (mis. tautan "Kontak" di footer). */
 function useHashScroll() {
   const { hash } = useLocation();
@@ -183,6 +184,8 @@ function useHashScroll() {
 export default function AboutPage() {
   useDocumentTitle('Tentang');
   useHashScroll();
+  const { status: providerStatus, providers } = usePublicProviders();
+  const sampleProvider = providerStatus === 'success' ? (providers[0] ?? null) : null;
 
   return (
     <>
@@ -327,7 +330,8 @@ export default function AboutPage() {
               </ol>
               <p className="about-note">
                 <InfoIcon size={18} />
-                Pesanan dapat dibatalkan sebelum selesai.
+                Pesanan bisa dibatalkan sebelum dikerjakan. Bila sudah dibayar, dana dikembalikan
+                penuh.
               </p>
             </div>
             <div className="about-card about-card--row">
@@ -335,7 +339,8 @@ export default function AboutPage() {
                 <WalletIcon size={24} />
               </span>
               <p className="about-card__strong">
-                Pembayaran dilakukan langsung kepada penyedia, di luar platform.
+                Pembayaran lewat platform yang aman. Dana diteruskan ke penyedia setelah layanan
+                selesai.
               </p>
             </div>
           </div>
@@ -348,31 +353,37 @@ export default function AboutPage() {
           <figure className="about-map__figure">
             <div className="about-map__canvas">
               <AboutServiceMap />
-              <div className="about-map__popup">
-                <div className="about-map__popup-head">
-                  <span
-                    className="booking-avatar"
-                    style={{ backgroundColor: MAP_SAMPLE.avatarColor, '--avatar-size': '40px' }}
-                    aria-hidden="true"
-                  >
-                    {MAP_SAMPLE.initials}
-                  </span>
-                  <span>
-                    <strong>{MAP_SAMPLE.name}</strong>
-                    <span className="about-map__popup-meta">
-                      {MAP_SAMPLE.category} · <StarFilledIcon size={14} className="text-star" />
-                      <span className="visually-hidden">rating</span>
-                      <strong>{formatRating(MAP_SAMPLE.rating)}</strong>
+              {sampleProvider && (
+                <div className="about-map__popup">
+                  <div className="about-map__popup-head">
+                    <span
+                      className="booking-avatar"
+                      style={{
+                        backgroundColor: sampleProvider.avatarColor,
+                        '--avatar-size': '40px',
+                      }}
+                      aria-hidden="true"
+                    >
+                      {sampleProvider.initials}
                     </span>
-                  </span>
+                    <span>
+                      <strong>{sampleProvider.name}</strong>
+                      <span className="about-map__popup-meta">
+                        {sampleProvider.category} ·{' '}
+                        <StarFilledIcon size={14} className="text-star" />
+                        <span className="visually-hidden">rating</span>
+                        <strong>{formatRating(sampleProvider.rating)}</strong>
+                      </span>
+                    </span>
+                  </div>
+                  <Link
+                    to={buildProviderPath(sampleProvider.id)}
+                    aria-label={`Lihat detail ${sampleProvider.name}`}
+                  >
+                    Lihat detail →
+                  </Link>
                 </div>
-                <Link
-                  to={buildProviderPath(MAP_SAMPLE.id)}
-                  aria-label={`Lihat detail ${MAP_SAMPLE.name}`}
-                >
-                  Lihat detail →
-                </Link>
-              </div>
+              )}
             </div>
             <figcaption className="visually-hidden">
               Contoh peta layanan: titik penyedia di Bekasi, Bogor, Cimahi, Bandung, Cirebon, dan

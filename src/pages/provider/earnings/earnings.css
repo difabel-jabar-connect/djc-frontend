@@ -1,0 +1,633 @@
+/* ===== Halaman Pendapatan Penyedia ===== */
+
+.earnings-page {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.earnings-head {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.earnings-head h1 {
+  margin: 0;
+  color: var(--color-primary);
+  font-size: clamp(1.5rem, 1.2rem + 0.8vw, 1.875rem);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.earnings-head p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* Tablist responsif (dapat digeser mendatar di HP) */
+.earnings-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--color-border-strong);
+}
+
+.earnings-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.earnings-tabs[data-overflow-end='true'] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+}
+
+.earnings-tabs[data-overflow-start='true'] {
+  mask-image: linear-gradient(to right, transparent, #000 32px);
+}
+
+.earnings-tabs[data-overflow-start='true'][data-overflow-end='true'] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 32px,
+    #000 calc(100% - 32px),
+    transparent
+  );
+}
+
+.earnings-tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--color-text-body);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color var(--t-hover) ease,
+    border-color var(--t-hover) ease,
+    background-color var(--t-hover) ease;
+}
+
+.earnings-tab:hover {
+  background: var(--color-paper);
+  color: var(--color-primary);
+}
+
+.earnings-tab[aria-selected='true'] {
+  border-bottom-color: var(--color-primary);
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.earnings-panel {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.earnings-panel:focus {
+  outline: none;
+}
+
+/* Banner informasi, peringatan, dan error */
+.earnings-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-paper);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+
+.earnings-banner p {
+  margin: 0;
+  flex: 1 1 220px;
+  overflow-wrap: anywhere;
+}
+
+.earnings-banner--danger {
+  border-color: var(--color-danger);
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+
+.earnings-banner--warning {
+  border-color: var(--color-star);
+  background: #fdf6e7;
+  color: #7c4a03;
+}
+
+.earnings-banner--success {
+  border-color: var(--color-success);
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+.earnings-banner--info {
+  border-color: var(--color-accent-line);
+  background: var(--color-accent-soft);
+  color: var(--color-primary);
+}
+
+.earnings-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.earnings-banner__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Grid 4 kartu ringkasan: 4 kolom desktop, 2 kolom tablet, 1 kolom HP */
+.earnings-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.earnings-card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+}
+
+.earnings-card--highlight {
+  border-color: var(--color-primary);
+}
+
+.earnings-card__label {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.earnings-card__value {
+  margin: 0;
+  color: var(--color-primary);
+  font-size: clamp(1.375rem, 1.15rem + 0.6vw, 1.75rem);
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.earnings-card__value--negative {
+  color: var(--color-danger);
+}
+
+.earnings-card__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: 1.45;
+}
+
+.earnings-card__action {
+  margin-top: var(--space-2);
+}
+
+.earnings-card__reason {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-body);
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+}
+
+.earnings-schedule {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-paper);
+  color: var(--color-text-body);
+  font-size: var(--font-size-sm);
+}
+
+.earnings-onboarding {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-paper);
+}
+
+.earnings-onboarding__text {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.earnings-onboarding__text h2 {
+  margin: 0;
+  font-size: var(--font-size-md);
+  color: var(--color-primary);
+}
+
+.earnings-onboarding__text p {
+  margin: 0;
+  color: var(--color-text-body);
+  font-size: var(--font-size-sm);
+}
+
+/* Filter riwayat */
+.earnings-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-end;
+}
+
+.earnings-filter {
+  display: grid;
+  gap: var(--space-1);
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.earnings-filter label {
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+
+.earnings-select,
+.earnings-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--color-input-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-base);
+}
+
+.earnings-select:disabled,
+.earnings-input:disabled {
+  background: var(--color-paper);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+/* Nominal bertanda */
+.earnings-amount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.earnings-amount--pos {
+  color: var(--color-success);
+}
+
+.earnings-amount--neg {
+  color: var(--color-danger);
+}
+
+.earnings-tx-note {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+/* Tabel responsif (tabel di desktop, kartu data-label di <= 640px) */
+.earnings-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.earnings-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+}
+
+.earnings-table th {
+  padding: 12px 10px;
+  background: var(--color-paper);
+  color: var(--color-text-body);
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.earnings-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--color-surface);
+  vertical-align: top;
+}
+
+.earnings-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.earnings-status-cell {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.earnings-failure-note {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-xs);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.earnings-more {
+  display: flex;
+  justify-content: center;
+  padding-top: var(--space-2);
+}
+
+/* State kosong, memuat, demo */
+.earnings-state {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-paper);
+  color: var(--color-text-body);
+}
+
+.earnings-state p {
+  margin: 0;
+}
+
+/* Panel rekening bank */
+.earnings-bank-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+}
+
+.earnings-bank-card__info {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.earnings-bank-card__title {
+  margin: 0;
+  color: var(--color-primary);
+  font-size: var(--font-size-md);
+  font-weight: 700;
+}
+
+.earnings-bank-card__meta {
+  margin: 0;
+  color: var(--color-text-body);
+  font-size: var(--font-size-sm);
+}
+
+.earnings-bank-card__cooldown {
+  margin: var(--space-1) 0 0;
+  color: #7c4a03;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.earnings-form {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 32rem;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+}
+
+.earnings-form h2 {
+  margin: 0;
+  font-size: var(--font-size-md);
+  color: var(--color-primary);
+}
+
+.earnings-form__note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
+.earnings-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.earnings-field {
+  display: grid;
+  gap: 6px;
+}
+
+.earnings-field label {
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+
+.earnings-field__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.earnings-field__error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+/* Dialog rincian & pencairan */
+.earnings-detail-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.earnings-detail-list > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-surface);
+}
+
+.earnings-detail-list > div:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.earnings-detail-list dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.earnings-detail-list dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.earnings-dialog__summary {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-paper);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  line-height: 1.55;
+}
+
+/* Breakpoint tablet: 2 kolom */
+@media (max-width: 1024px) {
+  .earnings-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Breakpoint HP: 1 kolom + tabel menjadi kartu */
+@media (max-width: 640px) {
+  .earnings-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .earnings-table-wrap {
+    overflow-x: visible;
+  }
+
+  .earnings-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    border: 0;
+    white-space: nowrap;
+  }
+
+  .earnings-table tbody {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .earnings-table tbody tr {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius);
+    background: var(--color-bg);
+  }
+
+  .earnings-table tbody td {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .earnings-table tbody td::before {
+    content: attr(data-label);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+  }
+
+  .earnings-table--history tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+  }
+
+  .earnings-table--history tbody td[data-label='Keterangan'] {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+
+  .earnings-table--history tbody td[data-label='Keterangan']::before,
+  .earnings-table--history tbody td[data-label='Aksi']::before {
+    content: none;
+  }
+
+  .earnings-table--history tbody td[data-label='Nominal'] {
+    justify-items: end;
+    text-align: right;
+  }
+
+  .earnings-table--history tbody td[data-label='Status'] {
+    grid-column: 1 / -1;
+  }
+
+  .earnings-table--history tbody td[data-label='Aksi'] {
+    grid-column: 1 / -1;
+    justify-items: end;
+  }
+
+  .earnings-table--history tbody td[data-label='Aksi'] .dash-btn {
+    width: auto;
+  }
+
+  .earnings-banner__actions,
+  .earnings-form__actions {
+    width: 100%;
+  }
+
+  .earnings-form__actions > .btn,
+  .earnings-card__action > .btn {
+    width: 100%;
+  }
+}

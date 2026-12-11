@@ -19,11 +19,9 @@ import { useAuth } from '@/context/useAuth';
 import { remoteThreads, threadsForProvider, unreadCount } from '@/features/chat/chatStore';
 import { isBackendId, useChatInbox } from '@/features/chat/chatSync';
 import { useChatStore } from '@/features/chat/useChat';
+import { cancelBooking, finishBooking, startBooking } from '@/features/booking/bookingApi';
+import { formatWib } from '@/features/booking/payment';
 import {
-  acceptBooking,
-  cancelProviderBooking,
-  completeBooking,
-  confirmBookingPayment,
   createOwnPortfolioItem,
   createOwnService,
   deleteOwnPortfolioItem,
@@ -33,22 +31,22 @@ import {
   listOwnPortfolio,
   listOwnServices,
   listProviderBookings,
-  rejectBooking,
   replaceOwnAvailability,
+  resubmitVerification,
   setAllServicesActive,
-  startBooking,
   updateOwnNik,
   updateOwnProviderPhoto,
   updateOwnProviderProfile,
   updateOwnService,
 } from '@/features/dashboard/providerApi';
+import RejectedVerificationBanner from './RejectedVerificationBanner';
 import {
   PROVIDER_ORDER_STATUS,
-  canConfirmPayment,
   computeProviderMetrics,
   fromApiProviderBooking,
   fromSampleProviderOrder,
   initialsOf,
+  providerOrderLabel,
 } from '@/features/dashboard/providerDashboardAdapters';
 import {
   LAST_7_DAYS,
@@ -59,7 +57,6 @@ import {
   profileCompleteness,
   sampleOrders,
 } from '@/features/dashboard/providerDashboardData';
-import { PAYMENT_STATUS, paymentMethodLabel } from '@/features/booking/payment';
 import { getProviderProfile } from '@/features/providers/providerProfiles';
 import { CATEGORIES } from '@/features/search/catalog';
 import { addDays, startOfDay, toISODate } from '@/features/booking/schedule';
@@ -68,12 +65,7 @@ import { formatRating, formatRupiah } from '@/lib/format';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { buildProviderPath } from '@/routes/paths';
 import CustomerLocationMap from './CustomerLocationMap';
-import {
-  ProviderCompleteModal,
-  ProviderConfirmModal,
-  ProviderReasonModal,
-} from './ProviderOrderModals';
-import ProviderPaymentAccountsPanel from './ProviderPaymentAccountsPanel';
+import { ProviderConfirmModal, ProviderReasonModal } from './ProviderOrderModals';
 import ProviderPortfolioPanel from './ProviderPortfolioPanel';
 import ProviderReviewsPanel from './ProviderReviewsPanel';
 import ProviderProfileSchedulePanel from './ProviderProfileSchedulePanel';
@@ -103,6 +95,45 @@ const dateLabel = (date, today) =>
   toISODate(date) === toISODate(today)
     ? 'Hari ini'
     : `${date.getDate()} ${MONTH[date.getMonth()]} ${date.getFullYear()}`;
+
+/** "10:00" → "10.00 WIB" (format tampilan jam pesanan). */
+const formatOrderTime = (time) => (time ? `${String(time).replace(':', '.')} WIB` : '');
+
+const NEVER_PAID_STATUSES = new Set(['pending_payment', 'expired']);
+const DEMO_PAID_STATUSES = new Set(['paid', 'in_progress', 'completed', 'refunded']);
+
+/** Pesanan yang pernah dibayar (live: punya `paidAt`; demo: status pasca-bayar). */
+function isPaidOrder(order, live) {
+  if (NEVER_PAID_STATUSES.has(order.status)) return false;
+  if (live) return Boolean(order.paidAt);
+  return Boolean(order.paidAt) || DEMO_PAID_STATUSES.has(order.status);
+}
+
+function orderPriority(order) {
+  if (order.status === 'paid') return 0;
+  if (order.status === 'in_progress') return order.providerDoneAt ? 2 : 1;
+  return 3;
+}
+
+function scheduleStamp(order) {
+  return `${order.scheduledDate || toISODate(order.date)}T${order.startTime || '00:00'}`;
+}
+
+function createdTime(order) {
+  const parsed = order.createdAt ? Date.parse(order.createdAt) : Number.NaN;
+  return Number.isFinite(parsed) ? parsed : (order.date?.getTime?.() ?? 0);
+}
+
+/** Urutan Pesanan Masuk: paid (jadwal terdekat), in_progress aktif, menunggu konfirmasi, lalu terbaru. */
+function compareIncomingOrders(a, b) {
+  const pa = orderPriority(a);
+  const pb = orderPriority(b);
+  if (pa !== pb) return pa - pb;
+  if (pa < 3) {
+    return scheduleStamp(a).localeCompare(scheduleStamp(b)) || createdTime(b) - createdTime(a);
+  }
+  return createdTime(b) - createdTime(a) || scheduleStamp(b).localeCompare(scheduleStamp(a));
+}
 
 /** Status agenda berdasar waktu sekarang. */
 function agendaState(order, now) {
@@ -270,9 +301,8 @@ export default function ProviderDashboardPage() {
 
   const [expanded, setExpanded] = useState('');
   const [busyOrderId, setBusyOrderId] = useState('');
-  const [reasonModal, setReasonModal] = useState(null); // { order, mode: 'reject' | 'cancel' }
-  const [completeModal, setCompleteModal] = useState(null); // order
-  const [paymentModal, setPaymentModal] = useState(null); // order
+  const [cancelModal, setCancelModal] = useState(null); // order
+  const [finishModal, setFinishModal] = useState(null); // order
   const [feedback, setFeedback] = useState(null); // { tone: 'success' | 'error', text }
   const [weekStart, setWeekStart] = useState(() => mondayOf(today));
   const [selectedDay, setSelectedDay] = useState(() => toISODate(today));
@@ -350,33 +380,32 @@ export default function ProviderDashboardPage() {
     };
   }, [live, apiProfile, user?.name, demoProfile]);
 
+  const paidOrders = useMemo(() => orders.filter((o) => isPaidOrder(o, live)), [orders, live]);
+
   const liveMetrics = useMemo(
     () =>
       computeProviderMetrics({
-        orders,
+        orders: paidOrders,
         services,
         profile: apiProfile,
         portfolio,
         today,
       }),
-    [orders, services, apiProfile, portfolio, today],
+    [paidOrders, services, apiProfile, portfolio, today],
   );
 
-  const newCount = orders.filter((o) => o.status === 'requested').length;
-  const needsAction = orders.filter(
-    (o) => o.status === 'requested' || o.status === 'accepted',
+  const incomingOrders = useMemo(() => [...paidOrders].sort(compareIncomingOrders), [paidOrders]);
+  const newCount = paidOrders.filter((o) => o.status === 'paid').length;
+  const needsAction = paidOrders.filter(
+    (o) => o.status === 'paid' || (o.status === 'in_progress' && !o.providerDoneAt),
   ).length;
   const completeness = live ? liveMetrics.completeness : profileCompleteness();
   const checklistItems = live ? liveMetrics.checklist : PROFILE_CHECKLIST;
 
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const ordersOn = (iso) =>
-    orders.filter(
-      (o) =>
-        toISODate(o.date) === iso &&
-        o.status !== 'completed' &&
-        o.status !== 'rejected' &&
-        o.status !== 'cancelled',
+    paidOrders.filter(
+      (o) => toISODate(o.date) === iso && (o.status === 'paid' || o.status === 'in_progress'),
     );
   const agenda = ordersOn(selectedDay);
   const selectedDate = days.find((d) => toISODate(d) === selectedDay) ?? new Date(selectedDay);
@@ -395,30 +424,12 @@ export default function ProviderDashboardPage() {
     setOrders((list) => list.map((o) => (o.id === updated.id ? updated : o)));
   };
 
-  /** Tombol Terima/Mulai hilang setelah status berubah → fokus ke "Lihat" di baris yang sama. */
+  /** Tombol Mulai hilang setelah status berubah → fokus ke "Lihat" di baris yang sama. */
   const focusOrderRow = (id) =>
     requestAnimationFrame(() => {
       if (document.activeElement && document.activeElement !== document.body) return;
       document.querySelector(`[aria-controls="pesanan-${id}"]`)?.focus();
     });
-
-  const handleAccept = async (order) => {
-    setBusyOrderId(order.id);
-    try {
-      if (live) {
-        const updated = await acceptBooking(order.id);
-        applyOrderUpdate(fromApiProviderBooking(updated));
-      } else {
-        applyOrderUpdate({ ...order, status: 'accepted' });
-      }
-      announce(`Pesanan ${order.customer} kini berstatus diterima.`);
-    } catch (err) {
-      announce(apiErrorMessage(err, 'Gagal menerima pesanan.'), 'error');
-    } finally {
-      setBusyOrderId('');
-      focusOrderRow(order.id);
-    }
-  };
 
   const handleStart = async (order) => {
     setBusyOrderId(order.id);
@@ -427,9 +438,13 @@ export default function ProviderDashboardPage() {
         const updated = await startBooking(order.id);
         applyOrderUpdate(fromApiProviderBooking(updated));
       } else {
-        applyOrderUpdate({ ...order, status: 'in_progress' });
+        applyOrderUpdate({
+          ...order,
+          status: 'in_progress',
+          allowedActions: ['finish', 'cancel'],
+        });
       }
-      announce(`Pesanan ${order.customer} kini berstatus diproses.`);
+      announce(`Pesanan ${order.customer} kini berstatus dikerjakan.`);
     } catch (err) {
       announce(apiErrorMessage(err, 'Gagal memulai pesanan.'), 'error');
     } finally {
@@ -438,60 +453,41 @@ export default function ProviderDashboardPage() {
     }
   };
 
-  const handleReasonConfirm = async (reason) => {
-    const { order, mode } = reasonModal;
+  const handleFinishConfirm = async () => {
+    const order = finishModal;
     if (live) {
-      const updated =
-        mode === 'reject'
-          ? await rejectBooking(order.id, reason)
-          : await cancelProviderBooking(order.id, reason);
+      const updated = await finishBooking(order.id);
+      applyOrderUpdate(fromApiProviderBooking(updated));
+    } else {
+      const nowIso = new Date().toISOString();
+      const dueIso = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+      applyOrderUpdate({
+        ...order,
+        providerDoneAt: nowIso,
+        confirmDueAt: dueIso,
+        allowedActions: [],
+      });
+    }
+    setFinishModal(null);
+    announce(`Pesanan ${order.customer} ditandai selesai, menunggu konfirmasi pelanggan.`);
+  };
+
+  const handleCancelConfirm = async (reason) => {
+    const order = cancelModal;
+    if (live) {
+      const updated = await cancelBooking(order.id, reason);
       applyOrderUpdate(fromApiProviderBooking(updated));
     } else {
       applyOrderUpdate({
         ...order,
-        status: mode === 'reject' ? 'rejected' : 'cancelled',
+        status: 'refunded',
+        refundedAt: new Date().toISOString(),
         statusReason: reason,
+        allowedActions: [],
       });
     }
-    setReasonModal(null);
-    announce(
-      mode === 'reject'
-        ? `Pesanan ${order.customer} telah ditolak.`
-        : `Pesanan ${order.customer} telah dibatalkan.`,
-    );
-  };
-
-  const handleCompleteConfirm = async (payload) => {
-    const order = completeModal;
-    if (live) {
-      const updated = await completeBooking(order.id, payload);
-      applyOrderUpdate(fromApiProviderBooking(updated));
-    } else {
-      const finalTotal =
-        payload.final_total ??
-        (payload.actual_quantity
-          ? Math.round(order.unitPrice * payload.actual_quantity)
-          : order.estimatedTotal);
-      applyOrderUpdate({
-        ...order,
-        status: 'completed',
-        actualQuantity: payload.actual_quantity ?? order.actualQuantity,
-        finalTotal,
-      });
-    }
-    setCompleteModal(null);
-    announce(`Pesanan ${order.customer} kini berstatus selesai.`);
-  };
-
-  const handleConfirmPayment = async () => {
-    const order = paymentModal;
-    if (live) {
-      applyOrderUpdate(fromApiProviderBooking(await confirmBookingPayment(order.id)));
-    } else {
-      applyOrderUpdate({ ...order, payment: { ...order.payment, status: 'paid' } });
-    }
-    setPaymentModal(null);
-    announce(`Pembayaran pesanan ${order.customer} (${order.code}) ditandai lunas.`);
+    setCancelModal(null);
+    announce(`Pesanan ${order.customer} telah dibatalkan.`);
   };
 
   const handleToggleAllServices = async (isActive) => {
@@ -547,6 +543,7 @@ export default function ProviderDashboardPage() {
   };
 
   const handleSaveProfile = async (payload) => {
+    setFeedback(null);
     if (live) {
       const updated = await updateOwnProviderProfile(payload);
       setApiProfile(updated);
@@ -556,7 +553,12 @@ export default function ProviderDashboardPage() {
     } else {
       setApiProfile((prev) => ({ ...(prev ?? activeProfile.raw), ...payload }));
     }
-    announce('Profil penyedia berhasil disimpan.');
+  };
+
+  const handleResubmitVerification = async () => {
+    const updated = await resubmitVerification();
+    setApiProfile(updated);
+    announce('Verifikasi ulang diajukan. Profil Anda kembali menunggu tinjauan admin.');
   };
 
   const handleSaveNik = async (nik) => {
@@ -625,13 +627,13 @@ export default function ProviderDashboardPage() {
   };
 
   const handleSaveAvailability = async (slots) => {
+    setFeedback(null);
     if (live) {
       const saved = await replaceOwnAvailability(slots);
       setAvailability(saved);
     } else {
       setAvailability(slots);
     }
-    announce('Jadwal operasional mingguan berhasil disimpan.');
   };
 
   const shiftWeek = (delta) => {
@@ -713,12 +715,10 @@ export default function ProviderDashboardPage() {
       )}
 
       {live && apiProfile?.verification_status === 'rejected' && (
-        <div className="provider-feedback provider-feedback--error" role="alert">
-          <span>
-            Verifikasi profil penyedia Anda belum disetujui. Perbarui data profil Anda di bagian
-            Pengaturan atau hubungi admin UPTD PPSGHD.
-          </span>
-        </div>
+        <RejectedVerificationBanner
+          note={apiProfile.rejection_note}
+          onResubmit={handleResubmitVerification}
+        />
       )}
 
       {loadState === 'error' && (
@@ -779,12 +779,20 @@ export default function ProviderDashboardPage() {
             tone="amber"
             value={
               <span className="dash-stat__rating">
-                {formatRating(activeProfile.rating)}
-                <RatingStars value={activeProfile.rating} size={16} />
+                {activeProfile.reviewCount > 0 ? (
+                  <>
+                    {formatRating(activeProfile.rating)}
+                    <RatingStars value={activeProfile.rating} size={16} />
+                  </>
+                ) : (
+                  'Belum ada ulasan'
+                )}
               </span>
             }
           >
-            <span className="dash-muted">Dari {activeProfile.reviewCount} ulasan</span>
+            {activeProfile.reviewCount > 0 && (
+              <span className="dash-muted">Dari {activeProfile.reviewCount} ulasan</span>
+            )}
           </StatCard>
           <StatCard
             label="Pendapatan Bulan Ini"
@@ -810,9 +818,9 @@ export default function ProviderDashboardPage() {
               <>Pesanan Masuk {newCount > 0 && <span className="dash-new">{newCount} baru</span>}</>
             }
           />
-          {orders.length ? (
+          {incomingOrders.length ? (
             <div className="dash-table-wrap">
-              <table className="dash-table orders-table">
+              <table className="dash-table orders-table orders-table--cards">
                 <thead>
                   <tr>
                     <th scope="col">Pelanggan</th>
@@ -823,7 +831,7 @@ export default function ProviderDashboardPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {orders.map((order) => {
+                  {incomingOrders.map((order) => {
                     const status = PROVIDER_ORDER_STATUS[order.status] ?? {
                       label: order.status,
                       tone: 'neutral',
@@ -831,10 +839,18 @@ export default function ProviderDashboardPage() {
                     const detailId = `pesanan-${order.id}`;
                     const open = expanded === order.id;
                     const busy = busyOrderId === order.id;
+                    const actions = Array.isArray(order.allowedActions) ? order.allowedActions : [];
+                    const totalAmount = Math.round(order.price?.total ?? order.estimatedTotal ?? 0);
+                    const commissionAmount = Math.round(
+                      order.price?.commission ?? Math.round(totalAmount * 0.1),
+                    );
+                    const netAmount = Math.round(
+                      order.price?.net ?? totalAmount - commissionAmount,
+                    );
                     return (
                       <Fragment key={order.id}>
                         <tr>
-                          <td>
+                          <td data-label="Pelanggan">
                             <span className="dash-person">
                               <span
                                 className="dash-avatar dash-avatar--md"
@@ -849,30 +865,32 @@ export default function ProviderDashboardPage() {
                               </span>
                             </span>
                           </td>
-                          <td>
+                          <td data-label="Layanan">
                             <span className="dash-person">
                               <img src={activeProfile.categoryIcon} alt="" width="18" height="18" />
-                              <span>
+                              <span className="orders-table__service">
                                 <strong>{order.service}</strong>
-                                <span className="dash-muted">
-                                  {formatRupiah(order.finalTotal ?? order.estimatedTotal)}
-                                </span>
+                                <span className="dash-muted">{formatRupiah(totalAmount)}</span>
                               </span>
                             </span>
                           </td>
-                          <td>
+                          <td data-label="Tanggal">
                             <strong className="dash-block">{dateLabel(order.date, today)}</strong>
-                            <span className="dash-muted">{order.startTime}</span>
+                            <span className="dash-muted">{formatOrderTime(order.startTime)}</span>
                           </td>
-                          <td>
-                            <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
-                            {order.payment && !['rejected', 'cancelled'].includes(order.status) && (
-                              <span className="dash-muted orders-table__payment">
-                                {PAYMENT_STATUS[order.payment.status]}
-                              </span>
-                            )}
+                          <td data-label="Status">
+                            <StatusBadge tone={status.tone}>
+                              {providerOrderLabel(order)}
+                            </StatusBadge>
+                            {order.status === 'in_progress' &&
+                              order.providerDoneAt &&
+                              order.confirmDueAt && (
+                                <span className="dash-muted orders-table__substatus">
+                                  Otomatis selesai {formatWib(order.confirmDueAt)}
+                                </span>
+                              )}
                           </td>
-                          <td>
+                          <td data-label="Aksi">
                             <div className="orders-table__actions">
                               <button
                                 type="button"
@@ -884,59 +902,38 @@ export default function ProviderDashboardPage() {
                               >
                                 Lihat
                               </button>
-                              {order.status === 'requested' && (
-                                <>
-                                  <button
-                                    type="button"
-                                    className="dash-btn dash-btn--primary"
-                                    aria-label={`Terima pesanan ${order.customer}, ${order.code}`}
-                                    disabled={busy}
-                                    onClick={() => handleAccept(order)}
-                                  >
-                                    Terima
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="dash-btn dash-btn--danger"
-                                    aria-label={`Tolak pesanan ${order.customer}, ${order.code}`}
-                                    disabled={busy}
-                                    onClick={() => setReasonModal({ order, mode: 'reject' })}
-                                  >
-                                    Tolak
-                                  </button>
-                                </>
+                              {actions.includes('start') && (
+                                <button
+                                  type="button"
+                                  className="dash-btn dash-btn--primary"
+                                  aria-label={`Mulai pesanan ${order.customer}, ${order.code}`}
+                                  disabled={busy}
+                                  aria-busy={busy}
+                                  onClick={() => handleStart(order)}
+                                >
+                                  Mulai
+                                </button>
                               )}
-                              {order.status === 'accepted' && (
-                                <>
-                                  <button
-                                    type="button"
-                                    className="dash-btn dash-btn--primary"
-                                    aria-label={`Mulai pesanan ${order.customer}, ${order.code}`}
-                                    disabled={busy}
-                                    onClick={() => handleStart(order)}
-                                  >
-                                    Mulai
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="dash-btn dash-btn--danger"
-                                    aria-label={`Batalkan pesanan ${order.customer}, ${order.code}`}
-                                    disabled={busy}
-                                    onClick={() => setReasonModal({ order, mode: 'cancel' })}
-                                  >
-                                    Batalkan
-                                  </button>
-                                </>
-                              )}
-                              {order.status === 'in_progress' && (
+                              {actions.includes('finish') && (
                                 <button
                                   type="button"
                                   className="dash-btn dash-btn--primary"
                                   aria-label={`Selesai pesanan ${order.customer}, ${order.code}`}
                                   disabled={busy}
-                                  onClick={() => setCompleteModal(order)}
+                                  onClick={() => setFinishModal(order)}
                                 >
                                   Selesai
+                                </button>
+                              )}
+                              {actions.includes('cancel') && (
+                                <button
+                                  type="button"
+                                  className="dash-btn dash-btn--danger"
+                                  aria-label={`Batalkan pesanan ${order.customer}, ${order.code}`}
+                                  disabled={busy}
+                                  onClick={() => setCancelModal(order)}
+                                >
+                                  Batalkan
                                 </button>
                               )}
                             </div>
@@ -949,7 +946,8 @@ export default function ProviderDashboardPage() {
                                 <dt>Jadwal & Kode</dt>
                                 <dd>
                                   {order.code} · {WEEKDAY_LONG[order.date.getDay()]},{' '}
-                                  {dateLabel(order.date, today)} · {order.startTime}
+                                  {dateLabel(order.date, today)} ·{' '}
+                                  {formatOrderTime(order.startTime)}
                                 </dd>
                               </div>
                               <div>
@@ -966,28 +964,28 @@ export default function ProviderDashboardPage() {
                                   {order.statusReason ? ` (Alasan: ${order.statusReason})` : ''}
                                 </dd>
                               </div>
-                              {order.payment && (
-                                <div>
-                                  <dt>Pembayaran</dt>
-                                  <dd>
-                                    {paymentMethodLabel(order.payment.method)} ·{' '}
-                                    {PAYMENT_STATUS[order.payment.status]}
-                                  </dd>
-                                </div>
-                              )}
                             </dl>
-                            {canConfirmPayment(order) && (
-                              <div className="orders-table__actions">
-                                <button
-                                  type="button"
-                                  className="dash-btn dash-btn--primary"
-                                  aria-label={`Konfirmasi Lunas pesanan ${order.customer}, ${order.code}`}
-                                  onClick={() => setPaymentModal(order)}
-                                >
-                                  Konfirmasi Lunas
-                                </button>
-                              </div>
-                            )}
+                            <div className="orders-table__cost">
+                              <dl className="orders-table__cost-list">
+                                <div>
+                                  <dt>Harga layanan</dt>
+                                  <dd>{formatRupiah(totalAmount)}</dd>
+                                </div>
+                                <div>
+                                  <dt>Komisi platform (10%)</dt>
+                                  <dd>−{formatRupiah(commissionAmount)}</dd>
+                                </div>
+                                <div className="orders-table__cost-net">
+                                  <dt>Perkiraan pendapatan bersih</dt>
+                                  <dd>{formatRupiah(netAmount)}</dd>
+                                </div>
+                              </dl>
+                              {order.paidAt && (
+                                <p className="dash-muted orders-table__paid-at">
+                                  Dibayar {formatWib(order.paidAt)}
+                                </p>
+                              )}
+                            </div>
                             {open &&
                               order.serviceMode === 'at_customer' &&
                               order.lat != null &&
@@ -1111,12 +1109,6 @@ export default function ProviderDashboardPage() {
         onToggleAll={handleToggleAllServices}
       />
 
-      <ProviderPaymentAccountsPanel
-        key={`pembayaran-${live ? user.id : 'demo'}`}
-        live={live}
-        onNotice={announce}
-      />
-
       <div className="provider-grid provider-grid--stretch">
         <section className="dash-card dash-panel" aria-labelledby="tren-title">
           <PanelHead id="tren-title" title="Tren Pesanan">
@@ -1234,31 +1226,24 @@ export default function ProviderDashboardPage() {
       />
 
       <ProviderConfirmModal
-        open={Boolean(paymentModal)}
-        title="Konfirmasi pembayaran diterima?"
-        description={
-          paymentModal
-            ? `Pesanan ${paymentModal.code} dari ${paymentModal.customer} (${paymentMethodLabel(paymentModal.payment.method)}, ${formatRupiah(paymentModal.finalTotal ?? paymentModal.estimatedTotal)}) akan ditandai lunas dan tidak bisa diurungkan.`
-            : ''
-        }
-        confirmLabel="Ya, Sudah Lunas"
-        onClose={() => setPaymentModal(null)}
-        onConfirm={handleConfirmPayment}
+        open={Boolean(finishModal)}
+        title="Tandai pesanan selesai?"
+        description="Pelanggan diminta mengonfirmasi dalam 24 jam. Bila tidak ada konfirmasi, pesanan otomatis selesai dan pendapatan dicatat."
+        confirmLabel="Ya, Tandai Selesai"
+        onClose={() => setFinishModal(null)}
+        onConfirm={handleFinishConfirm}
       />
 
       <ProviderReasonModal
-        key={reasonModal ? `${reasonModal.mode}-${reasonModal.order.id}` : 'reason-closed'}
-        order={reasonModal?.order ?? null}
-        mode={reasonModal?.mode ?? 'reject'}
-        onClose={() => setReasonModal(null)}
-        onConfirm={handleReasonConfirm}
-      />
-
-      <ProviderCompleteModal
-        key={completeModal ? `complete-${completeModal.id}` : 'complete-closed'}
-        order={completeModal}
-        onClose={() => setCompleteModal(null)}
-        onConfirm={handleCompleteConfirm}
+        key={cancelModal ? `cancel-${cancelModal.id}` : 'cancel-closed'}
+        order={cancelModal}
+        note={
+          cancelModal
+            ? `Dana ${formatRupiah(Math.round(cancelModal.price?.total ?? cancelModal.estimatedTotal ?? 0))} dikembalikan penuh ke pelanggan.`
+            : undefined
+        }
+        onClose={() => setCancelModal(null)}
+        onConfirm={handleCancelConfirm}
       />
     </DashboardShell>
   );

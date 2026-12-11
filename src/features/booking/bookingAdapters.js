@@ -1,21 +1,31 @@
-import { fromApiPayment } from './payment';
 import { getCategory } from '@/features/search/catalog';
 import { isBackendId } from '@/features/chat/chatSync';
 
 /**
  * Adapter respons booking backend (`djc-backend` src/routes/bookings.js `toBooking`)
  * ke bentuk objek booking yang dipakai UI Pelanggan (`CustomerBookingsPage`,
- * `BookingDetailPage`, `CustomerHome`, `BookingChatPage`).
+ * `BookingDetailPage`, `PaymentStatusPage`, `CustomerHome`, `BookingChatPage`).
  */
 
 export const STATUS_FROM_API = {
-  requested: 'menunggu',
-  accepted: 'diterima',
+  pending_payment: 'menunggu_bayar',
+  paid: 'dibayar',
   in_progress: 'berjalan',
   completed: 'selesai',
+  expired: 'kedaluwarsa',
   cancelled: 'dibatalkan',
-  rejected: 'ditolak',
+  refunded: 'dikembalikan',
 };
+
+/** Status lama yang masih mungkin muncul di riwayat pesanan terdahulu. */
+const LEGACY_STATUS_FROM_API = {
+  requested: 'menunggu_bayar',
+  accepted: 'dibayar',
+  rejected: 'dibatalkan',
+};
+
+const mapStatus = (raw, fallback = 'menunggu_bayar') =>
+  STATUS_FROM_API[raw] ?? LEGACY_STATUS_FROM_API[raw] ?? fallback;
 
 const MODE_LABEL = {
   at_customer: 'Penyedia datang ke lokasi Anda',
@@ -76,22 +86,30 @@ export function toWibStamp(iso) {
   return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
 }
 
-function remainingAutoCancelHours(createdAt, nowMs = Date.now()) {
-  if (!createdAt) return 24;
-  const createdMs = new Date(createdAt).getTime();
-  if (Number.isNaN(createdMs)) return 24;
-  const remaining = Math.ceil((createdMs + 24 * 3600 * 1000 - nowMs) / (3600 * 1000));
-  return Math.max(1, Math.min(24, remaining));
+export const isBackendBooking = (booking) => isBackendId(booking?.id);
+
+/** Perkiraan waktu server saat ini (ms) berdasarkan selisih jam perangkat dan `server_now`. */
+export function serverNowMs(booking, nowMs = Date.now()) {
+  const offset = Number(booking?.clockOffsetMs);
+  return nowMs + (Number.isFinite(offset) ? offset : 0);
 }
 
-export const isBackendBooking = (booking) => isBackendId(booking?.id);
+/** Apakah pesanan masih bisa dibayar oleh pelanggan saat `nowMs`? */
+export function isPayable(booking, nowMs = Date.now()) {
+  if (!booking?.allowedActions?.includes('pay') || !booking.payDueAt) return false;
+  const dueMs = new Date(booking.payDueAt).getTime();
+  return !Number.isNaN(dueMs) && dueMs > serverNowMs(booking, nowMs);
+}
 
 /**
  * Mengubah satu objek booking dari `GET /bookings`, `GET /bookings/:id`, atau
- * `PUT /bookings/:id/cancel` menjadi model tampilan pelanggan.
+ * aksi status menjadi model tampilan pelanggan.
  */
-export function fromApiBooking(row, { nowMs = Date.now() } = {}) {
-  const status = STATUS_FROM_API[row.status] ?? 'menunggu';
+export function fromApiBooking(row, nowMs = Date.now()) {
+  const serverNow = row.server_now ?? null;
+  const parsedServerNow = serverNow ? Date.parse(serverNow) : Number.NaN;
+  const clockOffsetMs = Number.isFinite(parsedServerNow) ? parsedServerNow - nowMs : 0;
+  const status = mapStatus(row.status, 'menunggu_bayar');
   const hourly = row.pricing_type_snapshot === 'hourly';
   const startTime = String(row.start_time ?? '09:00').slice(0, 5);
   const start = Number(startTime.slice(0, 2)) || 9;
@@ -107,7 +125,7 @@ export function fromApiBooking(row, { nowMs = Date.now() } = {}) {
   const categoryLabel = category?.name ?? getCategory(categorySlug)?.label ?? 'Layanan';
 
   // Privasi kontak (BE-07 / NFR-SEC-03): backend hanya mengirim phone / address_detail
-  // saat status `accepted` atau `in_progress`. Selain itu keduanya bernilai null.
+  // saat status `paid` atau `in_progress`. Selain itu keduanya bernilai null.
   const phone = row.provider?.phone ?? null;
   const address = row.provider?.address_detail ?? null;
   const contact = phone || address ? { phone, address } : null;
@@ -116,7 +134,7 @@ export function fromApiBooking(row, { nowMs = Date.now() } = {}) {
   const history =
     Array.isArray(row.history) && row.history.length
       ? row.history.map((entry) => ({
-          status: STATUS_FROM_API[entry.to_status] ?? status,
+          status: mapStatus(entry.to_status, status),
           by: ACTOR_LABEL[entry.changed_by_role] ?? 'Sistem',
           at: toWibStamp(entry.created_at),
           reason: entry.reason ?? null,
@@ -161,15 +179,26 @@ export function fromApiBooking(row, { nowMs = Date.now() } = {}) {
     quantity,
     estimatedTotal,
     finalTotal,
-    payment: fromApiPayment(row.payment),
+    price: { total: Number(row.price?.total ?? row.estimated_total ?? 0) },
+    payDueAt: row.payment?.due_at ?? null,
+    payUrl: row.payment?.pay_url ?? null,
+    paidAt: row.payment?.paid_at ?? null,
+    refundedAt: row.payment?.refunded_at ?? null,
+    serverNow,
+    clockOffsetMs,
+    providerDoneAt: row.provider_done_at ?? null,
+    confirmDueAt: row.confirm_due_at ?? null,
+    completedAt: row.completed_at ?? null,
+    allowedActions: Array.isArray(row.allowed_actions) ? row.allowed_actions : [],
     note: row.customer_note ?? '',
     contact,
-    autoCancelHours:
-      status === 'menunggu' ? remainingAutoCancelHours(row.created_at, nowMs) : undefined,
     reviewed: status === 'selesai' ? !row.can_review : false,
     canReview: Boolean(row.can_review),
-    cancelReason: status === 'dibatalkan' ? (row.status_reason ?? undefined) : undefined,
-    rejectReason: status === 'ditolak' ? (row.status_reason ?? undefined) : undefined,
+    cancelReason:
+      status === 'dibatalkan' || status === 'dikembalikan'
+        ? (row.status_reason ?? undefined)
+        : undefined,
+    expiredReason: status === 'kedaluwarsa' ? (row.status_reason ?? undefined) : undefined,
     cancelledBy: row.cancelled_by ?? null,
     unread: false,
     hasFullHistory: Array.isArray(row.history) && row.history.length > 0,

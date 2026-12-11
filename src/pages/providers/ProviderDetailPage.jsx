@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { useScrollOverflow } from '@/hooks/useScrollOverflow';
 import { useProviderProfile } from '@/features/providers/useProviderProfile';
 import { startOfDay, upcomingDays } from '@/features/booking/schedule';
 import { buildServicesPath, PATHS } from '@/routes/paths';
@@ -54,6 +55,8 @@ export default function ProviderDetailPage() {
 function ProviderProfileView({ profile }) {
   const [selectedDate, setSelectedDate] = useState('');
   const [activeSection, setActiveSection] = useState('tentang');
+  const sectionTabsRef = useRef(null);
+  useScrollOverflow(sectionTabsRef, activeSection);
   const days = upcomingDays(startOfDay(new Date()), profile.workDays);
 
   return (
@@ -87,7 +90,7 @@ function ProviderProfileView({ profile }) {
       <ProfileHeader profile={profile} selectedDate={selectedDate} />
 
       <div className="container">
-        <nav aria-label="Bagian profil" className="section-tabs">
+        <nav ref={sectionTabsRef} aria-label="Bagian profil" className="section-tabs">
           {SECTION_LINKS.filter(
             (link) => link.id !== 'portofolio' || (profile.portfolio?.length ?? 0) > 0,
           ).map((link) => (

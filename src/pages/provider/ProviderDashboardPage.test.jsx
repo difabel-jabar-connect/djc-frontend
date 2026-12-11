@@ -13,6 +13,36 @@ const LIVE_PROVIDER = {
   city: 'Kota Bekasi',
 };
 
+const baseBooking = (overrides = {}) => ({
+  id: '22222222-2222-4222-8222-222222222222',
+  code: 'DJC-20261019-0001',
+  status: 'paid',
+  service: { id: 'svc-1', title: 'Servis Kipas Angin' },
+  provider: { id: 'prov-1', display_name: 'Deni Setiawan', city: 'Kota Bekasi' },
+  customer: { name: 'Budi S.', phone: '+6281200000001' },
+  scheduled_date: '2026-10-19',
+  start_time: '10:00',
+  service_mode: 'at_customer',
+  location: { area: 'Bekasi Selatan', address: 'Jl. Melati No. 5, Bekasi' },
+  customer_note: 'Kipas tidak menyala',
+  pricing_type_snapshot: 'fixed',
+  unit_price_snapshot: 100000,
+  quantity: 1,
+  estimated_total: 100000,
+  price: { total: 100000, commission: 10000, net: 90000 },
+  payment: {
+    due_at: '2026-10-19T01:30:00.000Z',
+    paid_at: '2026-10-19T01:10:00.000Z',
+    refunded_at: null,
+  },
+  provider_done_at: null,
+  confirm_due_at: null,
+  completed_at: null,
+  allowed_actions: ['start', 'cancel'],
+  created_at: '2026-10-19T01:00:00.000Z',
+  ...overrides,
+});
+
 beforeEach(() => {
   fakeApi.reset();
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -43,10 +73,11 @@ describe('Dashboard Penyedia', () => {
     ).toBeVisible();
     expect(screen.queryByRole('navigation', { name: /navigasi utama/i })).not.toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: /menu penyedia/i });
-    expect(within(nav).getByRole('link', { name: 'Pesanan Masuk, 2 baru' })).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: 'Pesanan Masuk, 4 baru' })).toHaveAttribute(
       'href',
       '#pesanan',
     );
+    expect(within(nav).queryByRole('link', { name: /pembayaran/i })).not.toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: /profil saya/i })).toHaveAttribute(
       'href',
       '#profil',
@@ -56,95 +87,325 @@ describe('Dashboard Penyedia', () => {
       'href',
       '#layanan',
     );
-    expect(screen.getByRole('link', { name: 'Notifikasi, 4 belum dibaca' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Notifikasi, 5 belum dibaca' })).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: /kelengkapan profil/i })).toHaveAttribute(
       'aria-valuenow',
       '85',
     );
   });
 
-  it('memproses alur pesanan penuh dari requested → accepted → in_progress → completed ke API backend', async () => {
-    fakeApi.bookings = [
-      {
-        id: '22222222-2222-4222-8222-222222222222',
-        code: 'DJC-20261019-0001',
-        status: 'requested',
-        service: { id: 'svc-1', title: 'Servis Kipas Angin' },
-        provider: { id: 'prov-1', display_name: 'Deni Setiawan', city: 'Kota Bekasi' },
-        customer: { name: 'Budi S.', phone: null },
-        scheduled_date: '2026-10-19',
-        start_time: '10:00',
-        service_mode: 'at_customer',
-        location: { area: 'Bekasi Selatan', address: null },
-        customer_note: 'Kipas tidak menyala',
-        pricing_type_snapshot: 'starting_from',
-        unit_price_snapshot: 50000,
-        quantity: 1,
-        estimated_total: 50000,
-        actual_quantity: null,
-        final_total: null,
-        created_at: '2026-10-19T01:00:00.000Z',
-      },
-    ];
+  it('pesanan paid: Mulai memanggil /start lalu tombol Selesai muncul', async () => {
+    fakeApi.bookings = [baseBooking()];
     vi.stubGlobal('fetch', vi.fn(fakeFetch));
 
     const user = userEvent.setup();
     renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
 
     expect(await ordersTable().findByText('Budi S.')).toBeVisible();
+    expect(ordersTable().getByText('10.00 WIB')).toBeVisible();
+    expect(ordersTable().getByText('Baru dibayar')).toBeVisible();
 
-    // 1. Terima (requested → accepted)
     await user.click(
-      ordersTable().getByRole('button', { name: 'Terima pesanan Budi S., DJC-20261019-0001' }),
+      ordersTable().getByRole('button', { name: 'Mulai pesanan Budi S., DJC-20261019-0001' }),
     );
-    expect(await screen.findByText(/kini berstatus diterima/i)).toBeInTheDocument();
 
-    // 2. Mulai (accepted → in_progress)
-    await user.click(ordersTable().getByRole('button', { name: /mulai pesanan budi/i }));
-    expect(await screen.findByText(/kini berstatus diproses/i)).toBeInTheDocument();
-
-    // 3. Selesai (in_progress → completed dengan final_total)
-    await user.click(ordersTable().getByRole('button', { name: /selesai pesanan budi/i }));
-    const dialog = within(screen.getByRole('dialog', { name: /selesaikan pesanan/i }));
-    const totalInput = dialog.getByLabelText(/total biaya akhir/i);
-    await user.clear(totalInput);
-    await user.type(totalInput, '85000');
-    await user.click(dialog.getByRole('button', { name: 'Konfirmasi Selesai' }));
-
-    expect(await screen.findByText(/kini berstatus selesai/i)).toBeInTheDocument();
-    expect(fakeApi.calls.map((c) => `${c.method} ${c.path}`)).toEqual(
-      expect.arrayContaining([
-        'PUT /bookings/22222222-2222-4222-8222-222222222222/accept',
-        'PUT /bookings/22222222-2222-4222-8222-222222222222/start',
-        'PUT /bookings/22222222-2222-4222-8222-222222222222/complete',
-      ]),
-    );
-    const completeCall = fakeApi.calls.find((c) => c.path.endsWith('/complete'));
-    expect(completeCall.body).toEqual({ final_total: 85000 });
+    expect(await screen.findByText(/kini berstatus dikerjakan/i)).toBeInTheDocument();
+    expect(ordersTable().getByText('Dikerjakan')).toBeVisible();
+    expect(
+      ordersTable().getByRole('button', { name: 'Selesai pesanan Budi S., DJC-20261019-0001' }),
+    ).toBeVisible();
+    expect(
+      ordersTable().queryByRole('button', { name: /mulai pesanan budi/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      fakeApi.calls.some(
+        (c) =>
+          c.method === 'POST' && c.path === '/bookings/22222222-2222-4222-8222-222222222222/start',
+      ),
+    ).toBe(true);
   });
 
-  it('menampilkan peta & tautan rute ke titik pelanggan hanya untuk pesanan yang sudah diterima', async () => {
-    const base = {
-      service: { id: 'svc-1', title: 'Servis Kipas Angin' },
-      provider: { id: 'prov-1', display_name: 'Deni Setiawan', city: 'Kota Bekasi' },
-      scheduled_date: '2026-10-19',
-      start_time: '10:00',
-      service_mode: 'at_customer',
-      customer_note: '',
-      pricing_type_snapshot: 'fixed',
-      unit_price_snapshot: 50000,
-      quantity: 1,
-      estimated_total: 50000,
-      actual_quantity: null,
-      final_total: null,
-      created_at: '2026-10-19T01:00:00.000Z',
-    };
+  it('Selesai lewat dialog → menunggu konfirmasi pelanggan dengan waktu otomatis selesai', async () => {
     fakeApi.bookings = [
-      {
-        ...base,
+      baseBooking({
+        status: 'in_progress',
+        allowed_actions: ['finish', 'cancel'],
+      }),
+    ];
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+
+    const user = userEvent.setup();
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+
+    await ordersTable().findByText('Budi S.');
+    await user.click(
+      ordersTable().getByRole('button', { name: 'Selesai pesanan Budi S., DJC-20261019-0001' }),
+    );
+
+    const dialog = within(screen.getByRole('alertdialog', { name: 'Tandai pesanan selesai?' }));
+    expect(dialog.getByText(/mengonfirmasi dalam 24 jam/i)).toBeVisible();
+    await user.click(dialog.getByRole('button', { name: 'Ya, Tandai Selesai' }));
+
+    expect(await ordersTable().findByText('Menunggu konfirmasi pelanggan')).toBeVisible();
+    expect(ordersTable().getByText(/otomatis selesai .*WIB/i)).toBeVisible();
+    expect(
+      ordersTable().queryByRole('button', { name: /selesai pesanan budi/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      ordersTable().queryByRole('button', { name: /batalkan pesanan budi/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      fakeApi.calls.some(
+        (c) =>
+          c.method === 'POST' && c.path === '/bookings/22222222-2222-4222-8222-222222222222/finish',
+      ),
+    ).toBe(true);
+  });
+
+  it('Batalkan wajib alasan ≥ 10 karakter dan menyebut dana dikembalikan', async () => {
+    fakeApi.bookings = [
+      baseBooking({
         id: '33333333-3333-4333-8333-333333333333',
         code: 'DJC-20261019-0002',
-        status: 'accepted',
+        service: { id: 'svc-1', title: 'Servis TV' },
+        customer: { name: 'Ani W.', phone: '+6281200000011' },
+        price: { total: 100000, commission: 10000, net: 90000 },
+        allowed_actions: ['start', 'cancel'],
+      }),
+    ];
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+
+    const user = userEvent.setup();
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+    await ordersTable().findByText('Ani W.');
+
+    await user.click(
+      ordersTable().getByRole('button', { name: /^batalkan pesanan ani w\., djc-/i }),
+    );
+    const dialog = within(screen.getByRole('dialog', { name: 'Batalkan pesanan?' }));
+    expect(dialog.getByText('Dana Rp100.000 dikembalikan penuh ke pelanggan.')).toBeVisible();
+
+    const reasonField = dialog.getByRole('textbox', { name: /alasan pembatalan/i });
+    expect(reasonField).toHaveAttribute('aria-invalid', 'false');
+    await user.type(reasonField, 'Singkat');
+    await user.click(dialog.getByRole('button', { name: 'Ya, Batalkan Pesanan' }));
+    expect(dialog.getByText(/minimal 10 karakter/i)).toBeInTheDocument();
+
+    await user.clear(reasonField);
+    await user.type(reasonField, 'Jadwal penuh pada jam tersebut.');
+    await user.click(dialog.getByRole('button', { name: 'Ya, Batalkan Pesanan' }));
+
+    expect(await screen.findByText(/pesanan ani w\. telah dibatalkan/i)).toBeInTheDocument();
+    expect(ordersTable().getByText('Dana dikembalikan')).toBeVisible();
+    await waitFor(() =>
+      expect(ordersTable().getByRole('button', { name: /^lihat pesanan ani w\./i })).toHaveFocus(),
+    );
+    const cancelCall = fakeApi.calls.find((c) => c.method === 'POST' && c.path.endsWith('/cancel'));
+    expect(cancelCall.body).toEqual({ reason: 'Jadwal penuh pada jam tersebut.' });
+  });
+
+  it('pesanan yang tidak pernah dibayar tidak tampil di Pesanan Masuk', async () => {
+    fakeApi.bookings = [
+      baseBooking({
+        id: '44444444-4444-4444-8444-444444444401',
+        code: 'DJC-PENDING',
+        status: 'pending_payment',
+        payment: { due_at: '2026-10-19T01:30:00.000Z', paid_at: null, refunded_at: null },
+        customer: { name: 'Belum Bayar', phone: null },
+        allowed_actions: [],
+      }),
+      baseBooking({
+        id: '44444444-4444-4444-8444-444444444403',
+        code: 'DJC-EXPIRED',
+        status: 'expired',
+        payment: { due_at: '2026-10-19T01:30:00.000Z', paid_at: null, refunded_at: null },
+        customer: { name: 'Kedaluwarsa Bayar', phone: null },
+        allowed_actions: [],
+      }),
+      baseBooking({
+        id: '44444444-4444-4444-8444-444444444404',
+        code: 'DJC-CANCEL-UNPAID',
+        status: 'cancelled',
+        payment: { due_at: '2026-10-19T01:30:00.000Z', paid_at: null, refunded_at: null },
+        customer: { name: 'Batal Sebelum Bayar', phone: null },
+        allowed_actions: [],
+      }),
+      baseBooking({
+        id: '44444444-4444-4444-8444-444444444402',
+        code: 'DJC-PAID',
+        status: 'paid',
+        customer: { name: 'Sudah Bayar', phone: '+6281200000012' },
+        allowed_actions: ['start', 'cancel'],
+      }),
+    ];
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+    expect(await ordersTable().findByText('Sudah Bayar')).toBeVisible();
+    expect(ordersTable().queryByText('Belum Bayar')).not.toBeInTheDocument();
+    expect(ordersTable().queryByText('Kedaluwarsa Bayar')).not.toBeInTheDocument();
+    expect(ordersTable().queryByText('Batal Sebelum Bayar')).not.toBeInTheDocument();
+  });
+
+  it('Pesanan Masuk mengurutkan paid (jadwal terdekat) paling atas lalu in_progress lalu sisanya terbaru', async () => {
+    fakeApi.bookings = [
+      baseBooking({
+        id: '55555555-5555-4555-8555-555555555501',
+        code: 'DJC-DONE-OLD',
+        status: 'completed',
+        customer: { name: 'Selesai Lama', phone: null },
+        scheduled_date: '2026-10-18',
+        start_time: '09:00',
+        created_at: '2026-10-17T01:00:00.000Z',
+        allowed_actions: [],
+      }),
+      baseBooking({
+        id: '55555555-5555-4555-8555-555555555502',
+        code: 'DJC-DONE-NEW',
+        status: 'completed',
+        customer: { name: 'Selesai Baru', phone: null },
+        scheduled_date: '2026-10-19',
+        start_time: '08:00',
+        created_at: '2026-10-19T02:00:00.000Z',
+        allowed_actions: [],
+      }),
+      baseBooking({
+        id: '55555555-5555-4555-8555-555555555503',
+        code: 'DJC-WAIT-CONF',
+        status: 'in_progress',
+        provider_done_at: '2026-10-19T04:00:00.000Z',
+        confirm_due_at: '2026-10-20T04:00:00.000Z',
+        customer: { name: 'Tunggu Konfirmasi', phone: '+6281200000013' },
+        scheduled_date: '2026-10-19',
+        start_time: '09:00',
+        allowed_actions: [],
+      }),
+      baseBooking({
+        id: '55555555-5555-4555-8555-555555555504',
+        code: 'DJC-WORKING',
+        status: 'in_progress',
+        customer: { name: 'Sedang Dikerjakan', phone: '+6281200000014' },
+        scheduled_date: '2026-10-19',
+        start_time: '11:00',
+        allowed_actions: ['finish', 'cancel'],
+      }),
+      baseBooking({
+        id: '55555555-5555-4555-8555-555555555505',
+        code: 'DJC-PAID-LATER',
+        status: 'paid',
+        customer: { name: 'Paid Besok', phone: '+6281200000015' },
+        scheduled_date: '2026-10-20',
+        start_time: '10:00',
+        allowed_actions: ['start', 'cancel'],
+      }),
+      baseBooking({
+        id: '55555555-5555-4555-8555-555555555506',
+        code: 'DJC-PAID-SOON',
+        status: 'paid',
+        customer: { name: 'Paid Hari Ini', phone: '+6281200000016' },
+        scheduled_date: '2026-10-19',
+        start_time: '10:00',
+        allowed_actions: ['start', 'cancel'],
+      }),
+    ];
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+    await ordersTable().findByText('Paid Hari Ini');
+
+    const rows = [
+      ...ordersTable().getByRole('table').querySelectorAll('tbody tr:not(.orders-table__detail)'),
+    ].map((tr) => tr.querySelector('td strong')?.textContent);
+
+    expect(rows).toEqual([
+      'Paid Hari Ini',
+      'Paid Besok',
+      'Sedang Dikerjakan',
+      'Tunggu Konfirmasi',
+      'Selesai Baru',
+      'Selesai Lama',
+    ]);
+  });
+
+  it('rincian menampilkan komisi 10% dan perkiraan pendapatan bersih', async () => {
+    fakeApi.bookings = [
+      baseBooking({
+        price: { total: 150000, commission: 15000, net: 135000 },
+        payment: {
+          due_at: '2026-10-19T01:30:00.000Z',
+          paid_at: '2026-10-19T01:10:00.000Z',
+          refunded_at: null,
+        },
+      }),
+    ];
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+
+    const user = userEvent.setup();
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+
+    await user.click(
+      await ordersTable().findByRole('button', { name: /^lihat pesanan budi s\., djc-/i }),
+    );
+    const detail = within(document.getElementById('pesanan-22222222-2222-4222-8222-222222222222'));
+    expect(detail.getByText(/10\.00 WIB/)).toBeVisible();
+    expect(detail.getByText('Harga layanan')).toBeVisible();
+    expect(detail.getByText('Rp150.000')).toBeVisible();
+    expect(detail.getByText('Komisi platform (10%)')).toBeVisible();
+    expect(detail.getByText('−Rp15.000')).toBeVisible();
+    expect(detail.getByText('Perkiraan pendapatan bersih')).toBeVisible();
+    expect(detail.getByText('Rp135.000')).toBeVisible();
+    expect(detail.getByText(/dibayar .*WIB/i)).toBeVisible();
+  });
+
+  it('tombol mengikuti allowed_actions (tanpa aksi → tanpa tombol)', async () => {
+    fakeApi.bookings = [
+      baseBooking({
+        id: '66666666-6666-4666-8666-666666666601',
+        code: 'DJC-NO-ACT',
+        status: 'paid',
+        customer: { name: 'Tanpa Aksi', phone: null },
+        allowed_actions: [],
+      }),
+      baseBooking({
+        id: '66666666-6666-4666-8666-666666666602',
+        code: 'DJC-CANCEL-ONLY',
+        status: 'paid',
+        customer: { name: 'Hanya Batal', phone: null },
+        allowed_actions: ['cancel'],
+      }),
+    ];
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+    await ordersTable().findByText('Tanpa Aksi');
+
+    expect(
+      ordersTable().getByRole('button', { name: 'Lihat pesanan Tanpa Aksi, DJC-NO-ACT' }),
+    ).toBeVisible();
+    expect(
+      ordersTable().queryByRole('button', { name: /mulai pesanan tanpa aksi/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      ordersTable().queryByRole('button', { name: /selesai pesanan tanpa aksi/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      ordersTable().queryByRole('button', { name: /batalkan pesanan tanpa aksi/i }),
+    ).not.toBeInTheDocument();
+
+    expect(
+      ordersTable().getByRole('button', { name: 'Batalkan pesanan Hanya Batal, DJC-CANCEL-ONLY' }),
+    ).toBeVisible();
+    expect(
+      ordersTable().queryByRole('button', { name: /mulai pesanan hanya batal/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('menampilkan peta & tautan rute ke titik pelanggan untuk pesanan paid dan in_progress', async () => {
+    fakeApi.bookings = [
+      baseBooking({
+        id: '33333333-3333-4333-8333-333333333333',
+        code: 'DJC-20261019-0002',
+        status: 'paid',
         customer: { name: 'Ani Wijaya', phone: '+6281200000011' },
         location: {
           area: 'Bekasi Selatan',
@@ -152,13 +413,13 @@ describe('Dashboard Penyedia', () => {
           lat: -6.238321,
           lng: 106.975612,
         },
-      },
-      {
-        ...base,
+      }),
+      baseBooking({
         id: '33333333-3333-4333-8333-333333333334',
         code: 'DJC-20261019-0004',
         status: 'in_progress',
         customer: { name: 'Bambang H.', phone: '+6281200000022' },
+        allowed_actions: ['finish', 'cancel'],
         location: {
           area: 'Bekasi Utara',
           address: 'Jl. Kenanga No. 8, Bekasi',
@@ -166,15 +427,15 @@ describe('Dashboard Penyedia', () => {
           lng: 106.99,
           navigation_url: 'https://www.google.com/maps/dir/?api=1&destination=-6.21,106.99',
         },
-      },
-      {
-        ...base,
+      }),
+      baseBooking({
         id: '44444444-4444-4444-8444-444444444444',
         code: 'DJC-20261019-0003',
-        status: 'requested',
+        status: 'completed',
         customer: { name: 'Citra P.', phone: null },
+        allowed_actions: [],
         location: { area: 'Bekasi Timur', address: null, lat: null, lng: null },
-      },
+      }),
     ];
     vi.stubGlobal('fetch', vi.fn(fakeFetch));
 
@@ -201,59 +462,11 @@ describe('Dashboard Penyedia', () => {
       'https://www.google.com/maps/dir/?api=1&destination=-6.21,106.99',
     );
 
-    // Pesanan yang belum diterima: titik pelanggan masih privat, jadi tidak ada peta/rute.
+    // Pesanan yang sudah selesai: titik pelanggan tidak lagi dikirim, jadi tidak ada peta/rute.
     await user.click(
       ordersTable().getByRole('button', { name: /^lihat pesanan citra p\., djc-/i }),
     );
     expect(screen.queryByRole('link', { name: /buka rute di google maps/i })).toBeNull();
-  });
-
-  it('menolak pesanan dengan alasan minimal 10 karakter ke API backend', async () => {
-    fakeApi.bookings = [
-      {
-        id: '33333333-3333-4333-8333-333333333333',
-        code: 'DJC-20261019-0002',
-        status: 'requested',
-        service: { id: 'svc-1', title: 'Servis TV' },
-        provider: { id: 'prov-1', display_name: 'Deni Setiawan', city: 'Kota Bekasi' },
-        customer: { name: 'Ani W.', phone: null },
-        scheduled_date: '2026-10-19',
-        start_time: '13:00',
-        service_mode: 'at_customer',
-        location: { area: 'Bekasi Timur', address: null },
-        customer_note: '',
-        pricing_type_snapshot: 'fixed',
-        unit_price_snapshot: 100000,
-        quantity: 1,
-        estimated_total: 100000,
-        created_at: '2026-10-19T01:00:00.000Z',
-      },
-    ];
-    vi.stubGlobal('fetch', vi.fn(fakeFetch));
-
-    const user = userEvent.setup();
-    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
-    await ordersTable().findByText('Ani W.');
-
-    await user.click(ordersTable().getByRole('button', { name: /^tolak pesanan ani w\., djc-/i }));
-    const dialog = within(screen.getByRole('dialog', { name: /tolak pesanan/i }));
-    const reasonField = dialog.getByRole('textbox', { name: /alasan penolakan/i });
-    expect(reasonField).toHaveAttribute('aria-invalid', 'false');
-    await user.type(dialog.getByLabelText(/alasan penolakan/i), 'Singkat');
-    await user.click(dialog.getByRole('button', { name: 'Ya, Tolak Pesanan' }));
-    expect(dialog.getByText(/minimal 10 karakter/i)).toBeInTheDocument();
-
-    await user.clear(dialog.getByLabelText(/alasan penolakan/i));
-    await user.type(dialog.getByLabelText(/alasan penolakan/i), 'Jadwal penuh pada jam tersebut.');
-    await user.click(dialog.getByRole('button', { name: 'Ya, Tolak Pesanan' }));
-
-    expect(await screen.findByText(/pesanan ani w\. telah ditolak/i)).toBeInTheDocument();
-    // KB-07: tombol Tolak sudah hilang, jadi fokus kembali ke kontrol di baris yang sama.
-    await waitFor(() =>
-      expect(ordersTable().getByRole('button', { name: /^lihat pesanan ani w\./i })).toHaveFocus(),
-    );
-    const rejectCall = fakeApi.calls.find((c) => c.path.endsWith('/reject'));
-    expect(rejectCall.body).toEqual({ reason: 'Jadwal penuh pada jam tersebut.' });
   });
 
   it('menambah dan menonaktifkan layanan lewat /provider/services', async () => {
@@ -303,7 +516,7 @@ describe('Dashboard Penyedia', () => {
     expect(scheduleSection.getByLabelText('Jam mulai Senin sesi 2')).toHaveValue('13:00');
 
     await user.click(scheduleSection.getByRole('button', { name: 'Simpan Jadwal' }));
-    expect(await screen.findByText(/jadwal operasional mingguan berhasil disimpan/i)).toBeVisible();
+    expect(await scheduleSection.findByText('Jadwal tersimpan.')).toBeVisible();
 
     const putAvail = fakeApi.calls.find(
       (c) => c.method === 'PUT' && c.path === '/provider/availability',
@@ -441,17 +654,52 @@ describe('Dashboard Penyedia', () => {
     await waitFor(() => expect(portfolioSection.queryByText('Servis Kipas')).toBeNull());
   });
 
-  it('dialog tolak: error terhubung ke kolom, dan Escape mengembalikan fokus ke tombol pembuka', async () => {
+  it('catatan aksesibilitas menampilkan penghitung 0/50 dan Simpan Profil menampilkan Profil tersimpan. serta menghapus pesan foto lama', async () => {
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+    const user = userEvent.setup();
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+    await screen.findByText('Servis Kipas Angin');
+
+    const profileSection = within(screen.getByRole('region', { name: /profil penyedia/i }));
+    const a11yInput = profileSection.getByLabelText('Catatan aksesibilitas (opsional)');
+    expect(a11yInput).toHaveAccessibleDescription(
+      'Tampil di profil publik dan chat, mis. cara berkomunikasi yang nyaman. 0/50 karakter.',
+    );
+    await user.type(a11yInput, 'Tunarungu');
+    expect(a11yInput).toHaveAccessibleDescription(
+      'Tampil di profil publik dan chat, mis. cara berkomunikasi yang nyaman. 9/50 karakter.',
+    );
+
+    // Unggah foto dulu agar pesan foto tampil, lalu Simpan Profil harus menggantinya.
+    const photoScope = within(document.getElementById('foto-profil'));
+    await user.upload(
+      photoScope.getByLabelText(/foto\/avatar profil/i),
+      new File(['png'], 'foto.png', { type: 'image/png' }),
+    );
+    await user.type(photoScope.getByLabelText(/teks alternatif foto/i), 'Foto Deni');
+    await user.click(photoScope.getByRole('button', { name: /simpan foto/i }));
+    expect(await profileSection.findByText('Foto profil berhasil diperbarui.')).toBeVisible();
+
+    await user.click(profileSection.getByRole('button', { name: 'Simpan Profil' }));
+    expect(await profileSection.findByText('Profil tersimpan.')).toBeVisible();
+    expect(profileSection.queryByText('Foto profil berhasil diperbarui.')).not.toBeInTheDocument();
+
+    // Mengubah kolom profil menghapus pesan sukses sebelumnya.
+    await user.type(a11yInput, ' via chat');
+    expect(profileSection.queryByText('Profil tersimpan.')).not.toBeInTheDocument();
+  });
+
+  it('dialog batalkan: error terhubung ke kolom, dan Escape mengembalikan fokus ke tombol pembuka', async () => {
     const user = userEvent.setup();
     renderAt('/dashboard/provider', { user: DEMO_ACCOUNTS.provider });
-    const opener = ordersTable().getAllByRole('button', { name: /^tolak pesanan/i })[0];
+    const opener = ordersTable().getAllByRole('button', { name: /^batalkan pesanan/i })[0];
     opener.focus();
     await user.click(opener);
 
-    const dialogEl = screen.getByRole('dialog', { name: /tolak pesanan/i });
+    const dialogEl = screen.getByRole('dialog', { name: /batalkan pesanan/i });
     const dialog = within(dialogEl);
-    await user.click(dialog.getByRole('button', { name: 'Ya, Tolak Pesanan' }));
-    const field = dialog.getByRole('textbox', { name: /alasan penolakan/i });
+    await user.click(dialog.getByRole('button', { name: 'Ya, Batalkan Pesanan' }));
+    const field = dialog.getByRole('textbox', { name: /alasan pembatalan/i });
     expect(field).toBeInvalid();
     expect(field).toHaveAccessibleDescription('Alasan wajib diisi minimal 10 karakter.');
     expect(field).toHaveFocus();
@@ -468,123 +716,6 @@ describe('Dashboard Penyedia', () => {
       .getAllByRole('button')
       .map((button) => button.getAttribute('aria-label'));
     expect(new Set(names).size).toBe(names.length);
-  });
-
-  it('konfirmasi lunas lewat POST /bookings/:id/confirm-payment', async () => {
-    fakeApi.bookings = [
-      {
-        id: '55555555-5555-4555-8555-555555555501',
-        code: 'DJC-PAY-1',
-        status: 'in_progress',
-        service: { id: 'svc-1', title: 'Servis Kipas Angin' },
-        provider: { id: 'prov-1', display_name: 'Deni Setiawan', city: 'Kota Bekasi' },
-        customer: { name: 'Ani Wijaya', phone: null },
-        scheduled_date: '2026-10-19',
-        start_time: '10:00',
-        service_mode: 'at_customer',
-        location: { area: 'Bekasi Selatan', address: null },
-        pricing_type_snapshot: 'fixed',
-        unit_price_snapshot: 50000,
-        quantity: 1,
-        estimated_total: 50000,
-        payment: { method: 'transfer', status: 'unpaid', paid_at: null, accounts: null },
-        created_at: '2026-10-19T01:00:00.000Z',
-      },
-      {
-        id: '55555555-5555-4555-8555-555555555502',
-        code: 'DJC-PAY-2',
-        status: 'requested',
-        service: { id: 'svc-1', title: 'Servis Kipas Angin' },
-        customer: { name: 'Budi S.', phone: null },
-        scheduled_date: '2026-10-19',
-        start_time: '13:00',
-        payment: { method: 'cod', status: 'unpaid', paid_at: null, accounts: null },
-      },
-    ];
-    vi.stubGlobal('fetch', vi.fn(fakeFetch));
-    const user = userEvent.setup();
-    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
-
-    await user.click(await ordersTable().findByRole('button', { name: /^lihat pesanan ani/i }));
-    expect(ordersTable().getByText('Transfer · Belum dibayar')).toBeVisible();
-    await user.click(ordersTable().getByRole('button', { name: /^konfirmasi lunas pesanan ani/i }));
-    const dialog = within(
-      screen.getByRole('alertdialog', { name: 'Konfirmasi pembayaran diterima?' }),
-    );
-    await user.click(dialog.getByRole('button', { name: 'Ya, Sudah Lunas' }));
-
-    expect(await screen.findByText(/pembayaran pesanan ani wijaya.*ditandai lunas/i)).toBeVisible();
-    expect(ordersTable().getByText('Transfer · Lunas')).toBeVisible();
-    expect(
-      ordersTable().queryByRole('button', { name: /^konfirmasi lunas/i }),
-    ).not.toBeInTheDocument();
-    expect(
-      fakeApi.calls.some(
-        (c) =>
-          c.method === 'POST' &&
-          c.path === '/bookings/55555555-5555-4555-8555-555555555501/confirm-payment',
-      ),
-    ).toBe(true);
-
-    // Pesanan yang belum diterima tidak bisa ditandai lunas.
-    await user.click(ordersTable().getByRole('button', { name: /^lihat pesanan budi/i }));
-    expect(
-      ordersTable().queryByRole('button', { name: /^konfirmasi lunas/i }),
-    ).not.toBeInTheDocument();
-  });
-
-  it('dialog konfirmasi lunas menghapus error lama saat ditutup lalu dibuka ulang', async () => {
-    fakeApi.bookings = [
-      {
-        id: '55555555-5555-4555-8555-555555555501',
-        code: 'DJC-PAY-ERR',
-        status: 'in_progress',
-        service: { id: 'svc-1', title: 'Servis Kipas Angin' },
-        provider: { id: 'prov-1', display_name: 'Deni Setiawan', city: 'Kota Bekasi' },
-        customer: { name: 'Ani Wijaya', phone: null },
-        scheduled_date: '2026-10-19',
-        start_time: '10:00',
-        service_mode: 'at_customer',
-        location: { area: 'Bekasi Selatan', address: null },
-        pricing_type_snapshot: 'fixed',
-        unit_price_snapshot: 50000,
-        quantity: 1,
-        estimated_total: 50000,
-        payment: { method: 'transfer', status: 'unpaid', paid_at: null, accounts: null },
-        created_at: '2026-10-19T01:00:00.000Z',
-      },
-    ];
-    let failOnce = true;
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input, init) => {
-        if (failOnce && String(input).includes('/confirm-payment')) {
-          failOnce = false;
-          return Promise.resolve(
-            new Response(
-              JSON.stringify({
-                error: { code: 'CONFLICT', message: 'Koneksi ke server sedang sibuk.' },
-              }),
-              { status: 409, headers: { 'Content-Type': 'application/json' } },
-            ),
-          );
-        }
-        return fakeFetch(input, init);
-      }),
-    );
-    const user = userEvent.setup();
-    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
-
-    await user.click(await ordersTable().findByRole('button', { name: /^lihat pesanan ani/i }));
-    await user.click(ordersTable().getByRole('button', { name: /^konfirmasi lunas pesanan ani/i }));
-    const dialog = () =>
-      within(screen.getByRole('alertdialog', { name: 'Konfirmasi pembayaran diterima?' }));
-    await user.click(dialog().getByRole('button', { name: 'Ya, Sudah Lunas' }));
-    expect(await dialog().findByRole('alert')).toHaveTextContent('Koneksi ke server sedang sibuk.');
-
-    await user.click(dialog().getByRole('button', { name: 'Batal' }));
-    await user.click(ordersTable().getByRole('button', { name: /^konfirmasi lunas pesanan ani/i }));
-    expect(dialog().queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('menonaktifkan dan mengaktifkan semua layanan sekaligus', async () => {
@@ -612,79 +743,6 @@ describe('Dashboard Penyedia', () => {
     expect(
       fakeApi.calls.filter((c) => c.path === '/provider/services/active').map((c) => c.body),
     ).toEqual([{ is_active: false }, { is_active: true }]);
-  });
-
-  it('mengelola tujuan pembayaran: validasi, tambah rekening & QRIS, dan hapus', async () => {
-    vi.stubGlobal('fetch', vi.fn(fakeFetch));
-    const user = userEvent.setup();
-    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
-    const panel = within(screen.getByRole('region', { name: 'Tujuan Pembayaran' }));
-    expect(await panel.findByText(/belum ada tujuan pembayaran/i)).toBeVisible();
-
-    await user.click(panel.getByRole('button', { name: 'Tambah Tujuan' }));
-    await user.type(panel.getByLabelText('Nama bank *'), 'BCA');
-    await user.type(panel.getByLabelText('Nomor rekening *'), '12ab');
-    await user.click(panel.getByRole('button', { name: 'Simpan Tujuan' }));
-    expect(panel.getByLabelText('Nomor rekening *')).toBeInvalid();
-    expect(panel.getByLabelText('Nomor rekening *')).toHaveAccessibleDescription(/6–30 angka/);
-    expect(panel.getByLabelText('Nama pemilik *')).toBeInvalid();
-
-    await user.clear(panel.getByLabelText('Nomor rekening *'));
-    await user.type(panel.getByLabelText('Nomor rekening *'), '1234 5678-90');
-    await user.type(panel.getByLabelText('Nama pemilik *'), 'Deni Setiawan');
-    await user.click(panel.getByRole('button', { name: 'Simpan Tujuan' }));
-    expect(await panel.findByText('BCA · 1234567890')).toBeVisible();
-
-    await user.click(panel.getByRole('button', { name: 'Tambah Tujuan' }));
-    await user.selectOptions(panel.getByLabelText('Jenis tujuan *'), 'qris');
-    await user.type(panel.getByLabelText(/nama qris/i), 'A');
-    await user.upload(
-      panel.getByLabelText(/gambar qris/i),
-      new File(['x'], 'qris.png', { type: 'image/png' }),
-    );
-    await user.click(panel.getByRole('button', { name: 'Simpan Tujuan' }));
-    expect(panel.getByLabelText(/nama qris/i)).toBeInvalid();
-    await user.clear(panel.getByLabelText(/nama qris/i));
-    await user.click(panel.getByRole('button', { name: 'Simpan Tujuan' }));
-    expect(await panel.findByRole('img', { name: 'Kode QRIS' })).toBeVisible();
-    const posts = fakeApi.calls.filter(
-      (c) => c.method === 'POST' && c.path === '/provider/payment-accounts',
-    );
-    expect(posts[0].body).toEqual({
-      type: 'bank',
-      provider_name: 'BCA',
-      account_number: '1234567890',
-      account_holder: 'Deni Setiawan',
-    });
-    expect(posts[1].body).toEqual({
-      type: 'qris',
-      image: expect.stringMatching(/^data:image\/png;base64,/),
-    });
-
-    await user.click(panel.getByRole('button', { name: 'Hapus BCA 1234567890' }));
-    await user.click(
-      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Ya, Hapus' }),
-    );
-    await waitFor(() => expect(panel.queryByText('BCA · 1234567890')).not.toBeInTheDocument());
-    expect(fakeApi.calls.some((c) => c.method === 'DELETE' && c.path.endsWith('/acc-1'))).toBe(
-      true,
-    );
-  });
-
-  it('tujuan pembayaran dibatasi 5', async () => {
-    fakeApi.provider.paymentAccounts = Array.from({ length: 5 }, (_, i) => ({
-      id: `acc-${i}`,
-      type: 'bank',
-      provider_name: `Bank ${i}`,
-      account_number: `12345678${i}`,
-      account_holder: 'Deni',
-      qris_image_url: null,
-    }));
-    vi.stubGlobal('fetch', vi.fn(fakeFetch));
-    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
-    const panel = within(screen.getByRole('region', { name: 'Tujuan Pembayaran' }));
-    expect(await panel.findByText('Bank 4 · 123456784')).toBeVisible();
-    expect(panel.getByRole('button', { name: 'Tambah Tujuan' })).toBeDisabled();
   });
 
   it('riwayat ulasan dari GET /provider/reviews, termasuk yang disembunyikan beserta alasannya', async () => {

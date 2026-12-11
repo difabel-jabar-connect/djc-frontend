@@ -143,6 +143,13 @@
   font-size: var(--font-size-sm);
 }
 
+.provider-modal__note {
+  margin: 0;
+  color: var(--color-text-body);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
 .provider-modal__hint {
   margin: 4px 0 0;
   color: var(--color-text-muted);
@@ -224,6 +231,13 @@
   font-weight: 600;
 }
 
+.dash-success {
+  margin: 0;
+  color: var(--color-success);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
 .provider-reviews-summary {
   display: flex;
   flex-wrap: wrap;
@@ -254,9 +268,16 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-height: 44px;
   font-size: var(--font-size-sm);
   font-weight: 600;
   cursor: pointer;
+}
+
+.provider-checkbox input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  flex: none;
 }
 
 .provider-prefs {
@@ -328,7 +349,7 @@
   background: var(--color-paper);
 }
 
-.orders-table__detail dl {
+.orders-table__detail > td > dl {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-3);
@@ -345,6 +366,53 @@
 .orders-table__detail dd {
   margin: 2px 0 0;
   font-weight: 600;
+}
+
+.orders-table__substatus {
+  margin-top: 4px;
+  font-size: var(--font-size-xs);
+}
+
+.orders-table__cost {
+  margin-top: var(--space-2);
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+}
+
+.orders-table__cost-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.orders-table__cost-list > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.orders-table__cost-list dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.orders-table__cost-net {
+  padding-top: 6px;
+  border-top: 1px solid var(--color-surface);
+}
+
+.orders-table__cost-net dt,
+.orders-table__cost-net dd {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.orders-table__paid-at {
+  margin: 8px 0 0;
+  font-size: var(--font-size-xs);
 }
 
 /* Jadwal */
@@ -754,50 +822,148 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .orders-table__detail dl,
+  .orders-table__detail > td > dl,
   .provider-form-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-}
 
-/* Tujuan pembayaran (rekening, e-wallet, QRIS) */
-.provider-accounts {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
+  .orders-table--cards {
+    width: 100%;
+    min-width: 0;
+  }
 
-.provider-accounts__item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 16px;
-  padding: 12px;
-  border-radius: var(--radius-sm);
-  background: var(--color-paper);
-}
+  .orders-table--cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    border: 0;
+    white-space: nowrap;
+  }
 
-.provider-accounts__qris {
-  width: 72px;
-  height: 72px;
-  border-radius: var(--radius-sm);
-  background: #ffffff;
-  object-fit: contain;
-}
+  .orders-table--cards tbody {
+    display: grid;
+    gap: var(--space-3);
+  }
 
-.provider-accounts__text {
-  display: grid;
-  flex: 1 1 200px;
-  gap: 2px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
+  .orders-table--cards tbody tr:not(.orders-table__detail) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    padding: 12px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius);
+    background: var(--color-bg);
+  }
 
-.orders-table__payment {
-  display: block;
-  margin-top: 4px;
+  .orders-table--cards tbody tr:hover td {
+    background: transparent;
+  }
+
+  .orders-table--cards tbody tr:not(.orders-table__detail) td {
+    display: grid;
+    align-content: start;
+    gap: 2px;
+    min-width: 0;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .orders-table--cards tbody tr:not(.orders-table__detail) td[data-label='Pelanggan'],
+  .orders-table--cards tbody tr:not(.orders-table__detail) td[data-label='Layanan'],
+  .orders-table--cards tbody tr:not(.orders-table__detail) td[data-label='Aksi'] {
+    grid-column: 1 / -1;
+  }
+
+  .orders-table--cards tbody tr:not(.orders-table__detail) td::before {
+    content: attr(data-label);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+  }
+
+  .orders-table--cards tbody tr:not(.orders-table__detail) td[data-label='Pelanggan']::before,
+  .orders-table--cards tbody tr:not(.orders-table__detail) td[data-label='Layanan']::before,
+  .orders-table--cards tbody tr:not(.orders-table__detail) td[data-label='Aksi']::before {
+    content: none;
+  }
+
+  .orders-table--cards .dash-person {
+    min-width: 0;
+  }
+
+  .orders-table--cards td[data-label='Pelanggan'] .dash-avatar--md {
+    width: 32px;
+    height: 32px;
+    font-size: 0.75rem;
+  }
+
+  .orders-table--cards td[data-label='Pelanggan'] .dash-person > span:last-child,
+  .orders-table--cards .orders-table__service {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+
+  .orders-table--cards td[data-label='Layanan'] .dash-muted {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .orders-table--cards .orders-table__service .dash-muted {
+    margin-left: auto;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .orders-table--cards td[data-label='Tanggal'] {
+    font-size: var(--font-size-sm);
+    line-height: 1.3;
+  }
+
+  .orders-table--cards td[data-label='Status'] .dash-status {
+    justify-self: start;
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .orders-table--cards .orders-table__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .orders-table--cards .orders-table__actions .dash-btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+
+  .orders-table--cards .orders-table__detail {
+    display: block;
+    margin-top: calc(var(--space-2) * -1);
+  }
+
+  .orders-table--cards .orders-table__detail[hidden] {
+    display: none;
+  }
+
+  .orders-table--cards .orders-table__detail td {
+    display: block;
+    padding: var(--space-2);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius);
+  }
 }
 
 /* Riwayat ulasan penyedia */
@@ -842,4 +1008,28 @@
   background: var(--color-danger-bg);
   color: var(--color-danger);
   font-size: var(--font-size-sm);
+}
+
+.provider-reject {
+  display: grid;
+  flex: 1 1 260px;
+  gap: 4px;
+}
+
+.provider-reject p {
+  margin: 0;
+  font-weight: 500;
+}
+
+.provider-reject a {
+  color: inherit;
+  font-weight: 700;
+}
+
+.provider-reject__note {
+  white-space: pre-line;
+}
+
+.provider-reject__error {
+  font-weight: 700;
 }

@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import logo from '@/assets/icons/logo.svg';
 import { useRouteFocus } from '@/hooks/useRouteFocus';
+import { useScrollOverflow } from '@/hooks/useScrollOverflow';
 import { useAuth } from '@/context/useAuth';
 import { PATHS } from '@/routes/paths';
 import UserMenu from '@/components/ui/UserMenu';
@@ -53,6 +54,10 @@ export default function DashboardShell({
   children,
 }) {
   const mainRef = useRef(null);
+  const sideRef = useRef(null);
+  const { pathname, hash } = useLocation();
+  // Di HP menu samping jadi satu baris geser: item aktif digeser ke tengah + petunjuk gradasi.
+  useScrollOverflow(sideRef, `${pathname}${hash}`);
   const navigate = useNavigate();
   const { signOut } = useAuth();
   const [loggingOut, setLoggingOut] = useState(false);
@@ -105,7 +110,7 @@ export default function DashboardShell({
       </header>
 
       <div className="dash-body">
-        <nav className="dash-side" aria-label={navLabel}>
+        <nav ref={sideRef} className="dash-side" aria-label={navLabel}>
           <ul className="dash-side__list">
             {navItems.map(
               ({ label, icon: Icon, href, to, end, current, badge, badgeTone, badgeLabel }) => {

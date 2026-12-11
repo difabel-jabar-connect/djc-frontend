@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import logo from '@/assets/icons/logo.svg';
 import loginIcon from '@/assets/icons/login.svg';
@@ -7,6 +8,7 @@ import { bookingProvider } from '@/features/booking/bookingProvider';
 import { PATHS, buildBookingDetailPath } from '@/routes/paths';
 import UserMenu, { Disclosure } from '@/components/ui/UserMenu';
 import { BellIcon, ChevronDownIcon } from '@/components/ui/icons';
+import { useScrollOverflow } from '@/hooks/useScrollOverflow';
 
 const NAV_ITEMS = [
   { to: PATHS.home, label: 'Beranda', end: true },
@@ -123,6 +125,8 @@ export default function Header() {
   const { pathname } = useLocation();
   const { user, status } = useAuth();
   const navItems = user?.role === 'customer' ? CUSTOMER_NAV_ITEMS : NAV_ITEMS;
+  const navListRef = useRef(null);
+  useScrollOverflow(navListRef, pathname);
 
   return (
     <header className={`app-header${user ? ' app-header--signed-in' : ''}`}>
@@ -136,7 +140,7 @@ export default function Header() {
           <span className="visually-hidden">, ke beranda</span>
         </Link>
         <nav className="app-header__nav" aria-label="Navigasi utama">
-          <ul className="nav-list">
+          <ul ref={navListRef} className="nav-list">
             {navItems.map((item) => (
               <li key={item.to}>
                 {item.sections?.some((prefix) => pathname.startsWith(prefix)) ? (

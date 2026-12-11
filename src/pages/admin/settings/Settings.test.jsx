@@ -22,7 +22,7 @@ describe('Pengaturan Admin', () => {
     await user.click(subnav().getByRole('link', { name: 'Aturan Sistem' }));
     expect(screen.getByRole('heading', { level: 2, name: 'Aturan Sistem' })).toBeVisible();
     expect(screen.getByText('Hanya baca')).toBeInTheDocument();
-    expect(screen.getByText('Batas respons pesanan')).toBeInTheDocument();
+    expect(screen.getByText('Batas pembayaran')).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
@@ -134,7 +134,7 @@ describe('Pengaturan Admin', () => {
     const user = userEvent.setup();
     renderAt('/admin/pengaturan/notifikasi');
     const toggle = screen.getByRole('switch', {
-      name: 'Email: Pesanan Menunggu lebih dari 20 jam',
+      name: 'Email: Pencairan dana gagal atau macet',
     });
     expect(toggle).toHaveAttribute('aria-checked', 'false');
     await user.click(toggle);

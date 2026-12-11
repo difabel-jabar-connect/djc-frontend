@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { ClipboardListIcon, MapIcon } from '@/components/ui/icons';
 import { inArea } from '@/features/map/jabarGeo';
@@ -38,6 +38,17 @@ export default function ServicesPage() {
   const [selectedId, setSelectedId] = useState(null);
   const [expanded, setExpanded] = useState(false);
   const [mobileView, setMobileView] = useState('daftar');
+  const splitRef = useRef(null);
+
+  /** Ganti tampilan daftar/peta di HP, lalu bawa pengguna ke awal area hasil. */
+  const toggleMobileView = () => {
+    setMobileView((view) => (view === 'peta' ? 'daftar' : 'peta'));
+    requestAnimationFrame(() => {
+      const top = splitRef.current?.getBoundingClientRect().top ?? 0;
+      if (top < 0 || top > window.innerHeight / 2)
+        splitRef.current?.scrollIntoView({ block: 'start' });
+    });
+  };
 
   const apiCriteria = toApiCriteria(criteria);
   const search = useProviderSearch(apiCriteria);
@@ -101,6 +112,7 @@ export default function ServicesPage() {
         onChange={(kategori) => updateParams({ kategori })}
       />
       <div
+        ref={splitRef}
         className={`search-split${expanded ? ' is-expanded' : ''}${mobileView === 'peta' ? ' is-map-view' : ''}`}
       >
         <div className="search-split__list">
@@ -136,11 +148,7 @@ export default function ServicesPage() {
             />
           </Suspense>
         </div>
-        <button
-          type="button"
-          className="search-split__toggle"
-          onClick={() => setMobileView((view) => (view === 'peta' ? 'daftar' : 'peta'))}
-        >
+        <button type="button" className="search-split__toggle" onClick={toggleMobileView}>
           {mobileView === 'peta' ? (
             <>
               <ClipboardListIcon size={18} />

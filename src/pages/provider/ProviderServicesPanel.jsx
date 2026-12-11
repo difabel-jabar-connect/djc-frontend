@@ -397,7 +397,7 @@ export default function ProviderServicesPanel({
 
       {services.length ? (
         <div className="dash-table-wrap">
-          <table className="dash-table orders-table">
+          <table className="dash-table orders-table orders-table--cards">
             <caption className="visually-hidden">Daftar layanan milik penyedia</caption>
             <thead>
               <tr>
@@ -412,14 +412,14 @@ export default function ProviderServicesPanel({
             <tbody>
               {services.map((service) => (
                 <tr key={service.id}>
-                  <td>
+                  <td data-label="Layanan">
                     <strong className="dash-block">{service.title}</strong>
                     {service.description && (
                       <span className="dash-muted">{service.description}</span>
                     )}
                   </td>
-                  <td>{service.category?.name ?? '–'}</td>
-                  <td>
+                  <td data-label="Kategori">{service.category?.name ?? '–'}</td>
+                  <td data-label="Tarif">
                     <strong className="dash-block">{formatRupiah(service.price_amount)}</strong>
                     <span className="dash-muted">
                       {PRICING_TYPE_LABELS[service.pricing_type] ?? service.pricing_type}
@@ -428,13 +428,15 @@ export default function ProviderServicesPanel({
                         : ''}
                     </span>
                   </td>
-                  <td>{SERVICE_MODE_LABELS[service.service_mode] ?? service.service_mode}</td>
-                  <td>
+                  <td data-label="Moda">
+                    {SERVICE_MODE_LABELS[service.service_mode] ?? service.service_mode}
+                  </td>
+                  <td data-label="Status">
                     <StatusBadge tone={service.is_active ? 'success' : 'neutral'}>
                       {service.is_active ? 'Aktif' : 'Nonaktif'}
                     </StatusBadge>
                   </td>
-                  <td>
+                  <td data-label="Aksi">
                     <div className="orders-table__actions">
                       <button
                         type="button"

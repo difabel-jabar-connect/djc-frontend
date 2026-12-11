@@ -45,7 +45,17 @@ describe('Chat pesanan (pelanggan)', () => {
 
   it('pesanan yang sudah selesai hanya menampilkan riwayat chat', () => {
     renderAt('/bookings/BK-0009/chat', customer);
-    expect(screen.getByText(/pesanan ini sudah ditutup/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Percakapan ditutup karena pesanan sudah selesai. Riwayat tetap bisa dibaca.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('pesanan menunggu pembayaran menutup chat dengan pesan bayar terlebih dahulu', () => {
+    renderAt('/bookings/BK-0012/chat', customer);
+    expect(screen.getByText('Chat terbuka setelah pembayaran diterima.')).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
@@ -129,13 +139,26 @@ describe('Chat pesanan dari API (issue #41)', () => {
             }),
           );
         if (url.includes('/messages/read')) return reply({ data: { updated: 1 } });
+        if (url.includes('/messages') && init?.method === 'POST') {
+          const parsed = init.body ? JSON.parse(init.body) : {};
+          return reply({
+            data: {
+              id: 'm-sent-1',
+              booking_id: BOOKING_ID,
+              sender_role: 'customer',
+              message_text: parsed.message_text ?? parsed.text ?? '',
+              is_read: false,
+              created_at: '2026-11-25T04:05:00.000Z',
+            },
+          });
+        }
         if (url.includes('/messages')) {
           return reply({
             data: {
               booking: {
                 id: BOOKING_ID,
                 status,
-                can_send: ['requested', 'accepted', 'in_progress'].includes(status),
+                can_send: ['paid', 'in_progress'].includes(status),
               },
               provider_disability_type: null,
               messages: [
@@ -161,32 +184,62 @@ describe('Chat pesanan dari API (issue #41)', () => {
   afterEach(() => resetChatSync());
 
   it.each([
-    ['requested', true],
-    ['accepted', true],
-    ['in_progress', true],
-    ['completed', false],
-    ['cancelled', false],
-    ['rejected', false],
-  ])('status %s terbuka tanpa error dan memuat thread dari API', async (status, canReply) => {
-    serveChat(status);
+    ['pending_payment', false, 'Chat terbuka setelah pembayaran diterima.'],
+    ['paid', true, null],
+    ['in_progress', true, null],
+    [
+      'completed',
+      false,
+      'Percakapan ditutup karena pesanan sudah selesai. Riwayat tetap bisa dibaca.',
+    ],
+    [
+      'expired',
+      false,
+      'Percakapan ditutup karena pesanan sudah pembayaran kedaluwarsa. Riwayat tetap bisa dibaca.',
+    ],
+    [
+      'cancelled',
+      false,
+      'Percakapan ditutup karena pesanan sudah dibatalkan. Riwayat tetap bisa dibaca.',
+    ],
+    [
+      'refunded',
+      false,
+      'Percakapan ditutup karena pesanan sudah dana dikembalikan. Riwayat tetap bisa dibaca.',
+    ],
+  ])(
+    'status %s terbuka tanpa error dan memuat thread dari API',
+    async (status, canReply, closedText) => {
+      serveChat(status);
+      renderAt('/bookings/DJC-0002/chat', backendCustomer);
+
+      expect(
+        await screen.findByRole('heading', { level: 2, name: 'Siti Rahmawati' }),
+      ).toBeInTheDocument();
+      expect(await screen.findByText('Celananya bisa diantar besok pagi.')).toBeInTheDocument();
+      expect(getThread('DJC-0002')).toMatchObject({ bookingId: BOOKING_ID, loaded: true });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      if (canReply) {
+        expect(screen.getByLabelText('Tulis pesan untuk Siti Rahmawati')).toBeInTheDocument();
+      } else {
+        expect(screen.getByText(closedText)).toBeInTheDocument();
+        expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+      }
+    },
+  );
+
+  it('status paid dapat mengirim pesan ke backend', async () => {
+    const user = userEvent.setup();
+    serveChat('paid');
     renderAt('/bookings/DJC-0002/chat', backendCustomer);
 
-    expect(
-      await screen.findByRole('heading', { level: 2, name: 'Siti Rahmawati' }),
-    ).toBeInTheDocument();
-    expect(await screen.findByText('Celananya bisa diantar besok pagi.')).toBeInTheDocument();
-    expect(getThread('DJC-0002')).toMatchObject({ bookingId: BOOKING_ID, loaded: true });
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    if (canReply) {
-      expect(screen.getByLabelText('Tulis pesan untuk Siti Rahmawati')).toBeInTheDocument();
-    } else {
-      expect(screen.getByText(/pesanan ini sudah ditutup/i)).toBeInTheDocument();
-      expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    }
+    const input = await screen.findByLabelText('Tulis pesan untuk Siti Rahmawati');
+    await user.type(input, 'Baik Bu, saya antar jam 10.{Enter}');
+    expect(await screen.findByText('Baik Bu, saya antar jam 10.')).toBeInTheDocument();
   });
 
   it('menampilkan status memuat, bukan "tidak ditemukan", selama daftar pesanan diambil', async () => {
-    serveChat('accepted');
+    serveChat('paid');
     renderAt('/bookings/DJC-0002/chat', backendCustomer);
     expect(screen.getByText('Memuat chat…')).toBeInTheDocument();
     expect(screen.queryByText('Chat tidak ditemukan')).not.toBeInTheDocument();

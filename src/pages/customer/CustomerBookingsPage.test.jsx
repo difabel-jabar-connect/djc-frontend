@@ -39,26 +39,31 @@ describe('Halaman Pesanan Saya', () => {
     const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent);
     expect(tabs).toEqual([
       'Semua, 8 pesanan',
-      'Menunggu, 1 pesanan',
-      'Diterima, 1 pesanan',
+      'Menunggu pembayaran, 1 pesanan',
+      'Dibayar, 1 pesanan',
       'Berjalan, 1 pesanan',
       'Selesai, 3 pesanan',
-      'Dibatalkan/Ditolak, 2 pesanan',
+      'Dibatalkan/Kedaluwarsa, 2 pesanan',
     ]);
     expect(screen.getByRole('tab', { name: /^semua/i })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tabpanel')).toHaveAccessibleName(/^semua/i);
 
     expect(bookingList()).toHaveAccessibleName('Daftar pesanan, 5 dari 8 ditampilkan');
     expect(cardLinks().map((link) => link.textContent)).toEqual([
-      'Layanan Kebersihan Rumah, BK-0012, status Menunggu',
-      'Servis Elektronik, BK-0011, status Diterima',
-      'Desain Grafis, BK-0010, status Berjalan',
+      'Layanan Kebersihan Rumah, BK-0012, status Menunggu pembayaran',
+      'Servis Elektronik, BK-0011, status Dibayar, menunggu jadwal',
+      'Desain Grafis, BK-0010, status Sedang dikerjakan',
       'Jahit & Permak Pakaian, BK-0009, status Selesai',
       'Kue & Kuliner Rumahan, BK-0008, status Dibatalkan',
     ]);
-    expect(screen.getByText(/batal otomatis dalam/i)).toHaveTextContent('18 jam');
+    expect(screen.queryByText(/batal otomatis dalam/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/bayar sebelum .* wib/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /bayar sekarang.*BK-0012/i })).toHaveAttribute(
+      'href',
+      '/bookings/BK-0012/pembayaran',
+    );
     expect(screen.getByText('Sel, 27 Okt 2026 · 09.00 WIB')).toBeInTheDocument();
-    expect(screen.getByText('Estimasi Rp105.000')).toBeInTheDocument();
+    expect(screen.getByText('Total Rp105.000')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Beri ulasan untuk Siti Nurjanah' })).toHaveAttribute(
       'href',
       '/bookings/BK-0009',
@@ -82,28 +87,45 @@ describe('Halaman Pesanan Saya', () => {
 
     screen.getByRole('tab', { name: /^semua/i }).focus();
     await user.keyboard('{ArrowLeft}');
-    const batal = screen.getByRole('tab', { name: /^dibatalkan\/ditolak/i });
+    const batal = screen.getByRole('tab', { name: /^dibatalkan\/kedaluwarsa/i });
     expect(batal).toHaveFocus();
     expect(batal).toHaveAttribute('aria-selected', 'true');
     expect(batal).toHaveAttribute('tabindex', '0');
     expect(router.state.location.search).toBe('?status=batal');
     expect(cardLinks().map((link) => link.textContent)).toEqual([
       'Kue & Kuliner Rumahan, BK-0008, status Dibatalkan',
-      'Terapi Pijat, BK-0005, status Ditolak',
+      'Terapi Pijat, BK-0005, status Pembayaran kedaluwarsa',
     ]);
 
     await user.keyboard('{Home}{ArrowRight}');
-    expect(screen.getByRole('tab', { name: /^menunggu/i })).toHaveFocus();
-    expect(router.state.location.search).toBe('?status=menunggu');
+    expect(screen.getByRole('tab', { name: /^menunggu pembayaran/i })).toHaveFocus();
+    expect(router.state.location.search).toBe('?status=menunggu_bayar');
     expect(cardLinks()).toHaveLength(1);
   });
 
-  it('membaca filter dari URL', () => {
-    renderAt('/bookings?status=selesai', customer);
+  it('membaca filter dari URL (?status=menunggu_bayar, ?status=selesai, dan nilai lama ke Semua)', () => {
+    const { unmount } = renderAt('/bookings?status=menunggu_bayar', customer);
+    expect(screen.getByRole('tab', { name: /^menunggu pembayaran/i })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(cardLinks()).toHaveLength(1);
+    expect(screen.getByRole('link', { name: /bayar sekarang.*BK-0012/i })).toHaveAttribute(
+      'href',
+      '/bookings/BK-0012/pembayaran',
+    );
+    unmount();
+
+    const second = renderAt('/bookings?status=selesai', customer);
     expect(screen.getByRole('tab', { name: /^selesai/i })).toHaveAttribute('aria-selected', 'true');
     expect(cardLinks()).toHaveLength(3);
     expect(screen.getAllByRole('link', { name: /^beri ulasan/i })).toHaveLength(1);
+    second.unmount();
+
+    renderAt('/bookings?status=tidak_dikenal', customer);
+    expect(screen.getByRole('tab', { name: /^semua/i })).toHaveAttribute('aria-selected', 'true');
   });
+
   it('pesanan ke penyedia dari backend (bukan data contoh) tetap tampil tanpa error', () => {
     const base = SAMPLE_BOOKINGS[0];
     const bookings = [
@@ -117,11 +139,53 @@ describe('Halaman Pesanan Saya', () => {
     ];
     renderAt('/bookings', { ...customer, bookings });
     expect(cardLinks().map((link) => link.textContent)).toEqual([
-      'Layanan Kebersihan Rumah, BK-0021, status Menunggu',
-      'Layanan Kebersihan Rumah, BK-0020, status Menunggu',
+      'Layanan Kebersihan Rumah, BK-0021, status Menunggu pembayaran',
+      'Layanan Kebersihan Rumah, BK-0020, status Menunggu pembayaran',
     ]);
     expect(within(bookingList()).getByText('Asep Gunawan · Penyedia')).toBeInTheDocument();
     expect(within(bookingList()).getByText('Penyedia layanan · Penyedia')).toBeInTheDocument();
+  });
+
+  it('kartu berjalan dengan provider_done_at menampilkan teks dan tautan Konfirmasi', async () => {
+    fakeApi.bookings = [
+      {
+        id: '22222222-2222-4222-8222-222222222209',
+        code: 'DJC-0009',
+        status: 'in_progress',
+        service: { id: '33333333-3333-4333-8333-333333333301', title: 'Permak celana' },
+        provider: {
+          id: '44444444-4444-4444-8444-444444444401',
+          display_name: 'Siti Rahmawati',
+          city: 'Kota Bandung',
+        },
+        scheduled_date: '2026-12-10',
+        start_time: '10:00',
+        service_mode: 'at_provider',
+        pricing_type_snapshot: 'fixed',
+        unit_price_snapshot: 35000,
+        quantity: 1,
+        estimated_total: 35000,
+        price: { total: 35000 },
+        provider_done_at: '2026-12-10T05:00:00.000Z',
+        confirm_due_at: '2026-12-11T05:00:00.000Z',
+        allowed_actions: ['confirm'],
+        can_review: false,
+        created_at: '2026-12-09T03:00:00.000Z',
+      },
+    ];
+
+    renderAt('/bookings', backendCustomer);
+    expect(await screen.findByText('DJC-0009')).toBeInTheDocument();
+    expect(cardLinks().map((link) => link.textContent)).toEqual([
+      'Permak celana, DJC-0009, status Menunggu konfirmasimu',
+    ]);
+    expect(
+      screen.getByText(/penyedia menandai selesai\. konfirmasi sebelum .* wib\./i),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Konfirmasi pesanan DJC-0009' })).toHaveAttribute(
+      'href',
+      '/bookings/DJC-0009',
+    );
   });
 
   it('akun backend (UUID) memuat riwayat dari GET /bookings dan menangani error + coba lagi', async () => {
@@ -130,7 +194,7 @@ describe('Halaman Pesanan Saya', () => {
       {
         id: '22222222-2222-4222-8222-222222222202',
         code: 'DJC-0002',
-        status: 'accepted',
+        status: 'paid',
         service: { id: '33333333-3333-4333-8333-333333333301', title: 'Permak celana' },
         provider: {
           id: '44444444-4444-4444-8444-444444444401',
@@ -146,6 +210,14 @@ describe('Halaman Pesanan Saya', () => {
         unit_price_snapshot: 35000,
         quantity: 1,
         estimated_total: 35000,
+        price: { total: 35000 },
+        payment: {
+          due_at: '2026-11-25T03:30:00.000Z',
+          paid_at: '2026-11-25T03:10:00.000Z',
+          refunded_at: null,
+          pay_url: null,
+        },
+        allowed_actions: ['cancel'],
         can_review: false,
         created_at: '2026-11-25T03:00:00.000Z',
       },
@@ -159,8 +231,42 @@ describe('Halaman Pesanan Saya', () => {
     await user.click(screen.getByRole('button', { name: /coba lagi/i }));
     expect(await screen.findByText('DJC-0002')).toBeInTheDocument();
     expect(cardLinks().map((link) => link.textContent)).toEqual([
-      'Permak celana, DJC-0002, status Diterima',
+      'Permak celana, DJC-0002, status Dibayar, menunggu jadwal',
     ]);
     expect(fakeApi.calls.some((c) => c.method === 'GET' && c.path === '/bookings')).toBe(true);
+  });
+
+  it('pesanan expired dengan alasan Pembayaran gagal. berlabel Pembayaran gagal di daftar', async () => {
+    fakeApi.bookings = [
+      {
+        id: '22222222-2222-4222-8222-222222222210',
+        code: 'DJC-0010',
+        status: 'expired',
+        status_reason: 'Pembayaran gagal.',
+        service: { id: '33333333-3333-4333-8333-333333333301', title: 'Permak celana' },
+        provider: {
+          id: '44444444-4444-4444-8444-444444444401',
+          display_name: 'Siti Rahmawati',
+          city: 'Kota Bandung',
+        },
+        scheduled_date: '2026-12-10',
+        start_time: '10:00',
+        service_mode: 'at_provider',
+        pricing_type_snapshot: 'fixed',
+        unit_price_snapshot: 35000,
+        quantity: 1,
+        estimated_total: 35000,
+        price: { total: 35000 },
+        allowed_actions: [],
+        can_review: false,
+        created_at: '2026-12-09T03:00:00.000Z',
+      },
+    ];
+
+    renderAt('/bookings', backendCustomer);
+    expect(await screen.findByText('DJC-0010')).toBeInTheDocument();
+    expect(cardLinks().map((link) => link.textContent)).toEqual([
+      'Permak celana, DJC-0010, status Pembayaran gagal',
+    ]);
   });
 });

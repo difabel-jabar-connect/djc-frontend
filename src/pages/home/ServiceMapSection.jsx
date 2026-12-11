@@ -104,8 +104,8 @@ export default function ServiceMapSection() {
             ) : (
               <>
                 Di {region.name} ada <strong>{inRegion.length} alumni</strong> di {cities} kota dan
-                kabupaten. Klik pin harga untuk melihat penyedia, atau perbesar peta dengan tombol +
-                dan −.
+                kabupaten. Ketuk pin untuk melihat penyedia, atau perbesar peta dengan tombol + dan
+                −.
               </>
             )}
           </p>

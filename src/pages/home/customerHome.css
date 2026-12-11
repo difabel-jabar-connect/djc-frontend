@@ -332,6 +332,29 @@
   font-weight: 700;
 }
 
+/* ----- Penyedia terdekat: status muat / kosong ----- */
+.nearby-status {
+  margin: var(--space-4) 0 0;
+  color: var(--color-text-muted);
+}
+
+.nearby-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+}
+
+.nearby-empty p {
+  margin: 0;
+  color: var(--color-text-body);
+}
+
 /* ----- Aktivitas Anda ----- */
 .activity {
   display: grid;

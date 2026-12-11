@@ -1,5 +1,4 @@
 import { STATUS_FROM_API } from '@/features/booking/bookingAdapters';
-import { fromApiPayment } from '@/features/booking/payment';
 import { avatarColor, initialsOf } from './adminFormat';
 
 const PROVIDER_STATUS_MAP = {
@@ -180,13 +179,28 @@ const MODE_LABEL = {
   at_provider: 'Pengguna datang ke lokasi penyedia',
 };
 
+const LEGACY_BOOKING_STATUS = {
+  requested: 'menunggu_bayar',
+  accepted: 'dibayar',
+  rejected: 'dibatalkan',
+};
+
+const mapBookingStatus = (raw) =>
+  STATUS_FROM_API[raw] ?? LEGACY_BOOKING_STATUS[raw] ?? 'menunggu_bayar';
+
 /** Mengubah baris `GET /admin/bookings` (AD10) ke bentuk tabel Monitoring Pesanan. */
 export function fromApiAdminBooking(row) {
   const startTime = String(row.start_time ?? '00:00').slice(0, 5);
+  const status = mapBookingStatus(row.status);
+  const fallbackTotal = Number(row.final_total ?? row.estimated_total ?? 0);
+  const total = row.price?.total != null ? Number(row.price.total) : fallbackTotal;
+  const commission =
+    row.price?.commission != null ? Number(row.price.commission) : Math.round(total * 0.1);
+  const net = row.price?.net != null ? Number(row.price.net) : total - commission;
   return {
     id: row.id,
     code: row.code,
-    status: STATUS_FROM_API[row.status] ?? 'menunggu',
+    status,
     customer: row.customer?.name ?? 'Pengguna',
     provider: row.provider?.display_name ?? 'Penyedia',
     service: row.service?.title ?? '–',
@@ -195,9 +209,16 @@ export function fromApiAdminBooking(row) {
     start: `${String(row.scheduled_date ?? '').slice(0, 10)}T${startTime}:00+07:00`,
     area: row.location_area ?? '–',
     mode: MODE_LABEL[row.service_mode] ?? '–',
-    total: Number(row.final_total ?? row.estimated_total ?? 0),
+    total,
+    price: { total, commission, net },
     isFinal: row.final_total != null,
-    payment: fromApiPayment(row.payment),
+    paidAt: row.payment?.paid_at ?? null,
+    refundedAt: row.payment?.refunded_at ?? null,
+    payDueAt: row.payment?.due_at ?? null,
+    providerDoneAt: row.provider_done_at ?? null,
+    completedAt: row.completed_at ?? null,
+    cancelledBy: row.cancelled_by ?? null,
+    canRefund: status === 'selesai',
     statusReason: row.status_reason ?? '',
     createdAt: row.created_at,
   };
@@ -207,7 +228,7 @@ export function fromApiAdminBooking(row) {
 export function fromApiAdminHistory(history = []) {
   return history
     .map((entry) => ({
-      status: STATUS_FROM_API[entry.to_status] ?? 'menunggu',
+      status: mapBookingStatus(entry.to_status),
       by: ACTOR_LABEL[entry.changed_by_role] ?? 'Sistem',
       reason: entry.reason ?? '',
       at: entry.created_at,
@@ -227,6 +248,7 @@ export const AUDIT_ACTION_FROM_API = {
   create_category: 'tambah_kategori',
   update_category: 'ubah_kategori',
   create_provider: 'buat_akun',
+  refund_booking: 'refund_pesanan',
 };
 
 const TARGET_LABEL = {
@@ -234,6 +256,7 @@ const TARGET_LABEL = {
   provider_profile: 'Penyedia',
   review: 'Ulasan',
   category: 'Kategori',
+  booking: 'Pesanan',
 };
 
 /**
@@ -250,8 +273,11 @@ export function fromApiAudit(row, names = new Map()) {
     targetType: row.target_type,
     target: {
       kind,
-      label: names.get(row.target_id) ?? `${kind} ${String(row.target_id ?? '').slice(0, 8)}`,
-      known: names.has(row.target_id),
+      label:
+        names.get(row.target_id) ??
+        row.target_code ??
+        `${kind} ${String(row.target_id ?? '').slice(0, 8)}`,
+      known: names.has(row.target_id) || Boolean(row.target_code),
     },
     reason: row.note ?? '',
     actor: { id: row.admin?.id, name, initials: initialsOf(name), color: avatarColor(name) },

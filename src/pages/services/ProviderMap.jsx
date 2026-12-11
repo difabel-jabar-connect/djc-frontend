@@ -12,6 +12,7 @@ import {
   StarFilledIcon,
   XIcon,
 } from '@/components/ui/icons';
+import locationIcon from '@/assets/icons/location.svg';
 import { JABAR_BOUNDS, JABAR_MAX_BOUNDS, JABAR_RING, WORLD_RING } from '@/features/map/jabarGeo';
 import { getCategory } from '@/features/search/catalog';
 import { formatRating, formatRupiah } from '@/lib/format';
@@ -22,16 +23,20 @@ const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const TILE_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
+/** Ukuran pin tetes [lebar, tinggi] dalam px; ujung bawah pin = titik lokasi. Lebar ≥ 44 px untuk target sentuh. */
+const PIN_SIZE = [44, 52];
+const CLUSTER_SIZE = 44;
+
 const shortPrice = (value) => formatRupiah(value);
 
-/** Pin harga: lebar diperkirakan dari panjang teks agar titik jangkar tepat di tengah. */
-const pinIcon = (label) => {
-  const width = Math.round(label.length * 7.8 + 24);
+/** Pin tetes berisi ikon kategori. Harga tidak ditampilkan di pin (permintaan pengguna); harga ada di kartu. */
+const pinIcon = (provider) => {
+  const iconUrl = getCategory(provider.categorySlug)?.icon ?? locationIcon;
   return L.divIcon({
     className: 'pm-marker',
-    html: `<span class="pm-pin">${label}</span>`,
-    iconSize: [width, 30],
-    iconAnchor: [width / 2, 15],
+    html: `<span class="pm-pin"><svg class="pm-pin__shape" viewBox="0 0 40 48" aria-hidden="true" focusable="false"><path d="M20 46.5S37 30.2 37 18.5a17 17 0 1 0-34 0C3 30.2 20 46.5 20 46.5Z"/></svg><img class="pm-pin__icon" src="${iconUrl}" alt="" width="20" height="20" /></span>`,
+    iconSize: PIN_SIZE,
+    iconAnchor: [PIN_SIZE[0] / 2, PIN_SIZE[1]],
   });
 };
 
@@ -67,21 +72,14 @@ function ExpandIcon({ expanded }) {
   );
 }
 
-/**
- * Pin untuk penyedia yang saling bertumpuk: tampil seperti pin harga biasa dengan harga
- * termurah di kelompok itu, plus penanda jumlah kecil di sudut kanan atas agar tetap bisa
- * dibedakan secara visual dari pin satu penyedia.
- */
-const clusterIcon = (members) => {
-  const label = shortPrice(Math.min(...members.map((p) => p.priceFrom)));
-  const width = Math.round(label.length * 7.8 + 24);
-  return L.divIcon({
+/** Kelompok penyedia yang bertumpuk: lingkaran berisi jumlah penyedia, tanpa harga. */
+const clusterIcon = (members) =>
+  L.divIcon({
     className: 'pm-marker pm-marker--cluster',
-    html: `<span class="pm-pin">${label}<span class="pm-pin__count" aria-hidden="true">${members.length}</span></span>`,
-    iconSize: [width, 30],
-    iconAnchor: [width / 2, 15],
+    html: `<span class="pm-cluster">${members.length}</span>`,
+    iconSize: [CLUSTER_SIZE, CLUSTER_SIZE],
+    iconAnchor: [CLUSTER_SIZE / 2, CLUSTER_SIZE / 2],
   });
-};
 
 const describe = (provider) =>
   `${provider.name}, ${getCategory(provider.categorySlug)?.label ?? provider.category}, mulai ${formatRupiah(provider.priceFrom)}, ${provider.city}`;
@@ -127,7 +125,11 @@ function MapCard({ provider, onClose, style, below, focusOnOpen }) {
     >
       <div className="pm-card__banner" style={{ '--pm-accent': provider.avatarColor }}>
         <span className="pm-card__avatar" aria-hidden="true">
-          {provider.initials}
+          {provider.photoUrl ? (
+            <img className="pm-card__avatar-img" src={provider.photoUrl} alt="" />
+          ) : (
+            provider.initials
+          )}
         </span>
         {category && (
           <span className="pm-card__cat">
@@ -143,8 +145,14 @@ function MapCard({ provider, onClose, style, below, focusOnOpen }) {
         <div className="pm-card__title">
           <strong>{provider.name}</strong>
           <span className="pm-card__rating">
-            <StarFilledIcon size={14} aria-hidden="true" />
-            {formatRating(provider.rating)} <span>({provider.reviewCount})</span>
+            {provider.reviewCount > 0 ? (
+              <>
+                <StarFilledIcon size={14} aria-hidden="true" />
+                {formatRating(provider.rating)} <span>({provider.reviewCount})</span>
+              </>
+            ) : (
+              <span>Belum ada ulasan</span>
+            )}
           </span>
         </div>
         <p className="pm-card__address">
@@ -434,7 +442,7 @@ export default function ProviderMap({
     providers.forEach((provider) => {
       if (markers.has(provider.id) || provider.lat == null) return;
       const marker = L.marker([provider.lat, provider.lng], {
-        icon: pinIcon(shortPrice(provider.priceFrom)),
+        icon: pinIcon(provider),
         keyboard: true,
         riseOnHover: true,
       })

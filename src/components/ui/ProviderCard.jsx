@@ -50,10 +50,16 @@ export default function ProviderCard({
         <div>
           <Heading className="provider-card__name">{provider.name}</Heading>
           <p className="provider-card__rating">
-            <StarIcon />
-            <span className="visually-hidden">Rating</span>
-            <strong>{formatRating(provider.rating)}</strong>
-            <span className="provider-card__reviews">({provider.reviewCount} ulasan)</span>
+            {provider.reviewCount > 0 ? (
+              <>
+                <StarIcon />
+                <span className="visually-hidden">Rating</span>
+                <strong>{formatRating(provider.rating)}</strong>
+                <span className="provider-card__reviews">({provider.reviewCount} ulasan)</span>
+              </>
+            ) : (
+              'Belum ada ulasan'
+            )}
           </p>
         </div>
       </div>

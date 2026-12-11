@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/icons';
 import { useAdmin } from '@/context/useAdmin';
 import { AUDIT_ACTIONS } from '@/features/admin/adminData';
-import { formatDateTime, hoursSince } from '@/features/admin/adminFormat';
+import { formatDateTime } from '@/features/admin/adminFormat';
 import { MONTHLY_ORDERS, REGIONS } from '@/features/pengelola/pengelolaData';
 import { programKpis } from '@/features/pengelola/reportData';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
@@ -50,8 +50,8 @@ export default function OverviewPage() {
       tone: 'success',
     },
     {
-      label: 'Pesanan Menunggu lebih dari 20 jam',
-      count: orders.filter((o) => o.status === 'menunggu' && hoursSince(o.createdAt) > 20).length,
+      label: 'Pesanan menunggu pembayaran',
+      count: orders.filter((o) => o.status === 'menunggu_bayar').length,
       to: PATHS.pengelolaOrders,
       icon: ClockIcon,
       tone: 'warning',

@@ -742,15 +742,31 @@ export const SAMPLE_REVIEWS = [
 
 /* ———————————————————————— Monitoring pesanan ———————————————————————— */
 
-const order = (data) => ({
-  hours: 2,
-  unitPrice: 50000,
-  unit: 'jam',
-  qty: 2,
-  mode: 'Penyedia datang ke lokasi',
-  autoCancelled: false,
-  ...data,
-});
+const MINUTE = 60 * 1000;
+const shiftMinutes = (iso, minutes) =>
+  new Date(new Date(iso).getTime() + minutes * MINUTE).toISOString();
+
+const order = (data) => {
+  const qty = data.qty ?? 2;
+  const unitPrice = data.unitPrice ?? 50000;
+  const total = unitPrice * qty;
+  const commission = Math.round(total * 0.1);
+  const net = total - commission;
+  const isPaid = ['dibayar', 'berjalan', 'selesai', 'dikembalikan'].includes(data.status);
+  return {
+    hours: 2,
+    unitPrice,
+    unit: 'jam',
+    qty,
+    mode: 'Penyedia datang ke lokasi',
+    total,
+    price: { total, commission, net },
+    payDueAt: shiftMinutes(data.createdAt, 30),
+    paidAt: isPaid ? shiftMinutes(data.createdAt, 10) : null,
+    refundedAt: data.status === 'dikembalikan' ? shiftMinutes(data.createdAt, 180) : null,
+    ...data,
+  };
+};
 
 export const SAMPLE_ORDERS = [
   order({
@@ -767,8 +783,7 @@ export const SAMPLE_ORDERS = [
     unit: 'paket',
     qty: 1,
     mode: 'Diambil di lokasi penyedia',
-    status: 'dibatalkan',
-    autoCancelled: true,
+    status: 'kedaluwarsa',
     createdAt: '2026-10-25T08:00:00+07:00',
   }),
   order({
@@ -780,7 +795,7 @@ export const SAMPLE_ORDERS = [
     city: 'Bandung',
     address: 'Rumah · Antapani, Bandung',
     start: '2026-11-03T09:00:00+07:00',
-    status: 'menunggu',
+    status: 'menunggu_bayar',
     createdAt: '2026-10-27T10:20:00+07:00',
   }),
   order({
@@ -792,7 +807,7 @@ export const SAMPLE_ORDERS = [
     city: 'Bandung',
     address: 'Rumah · Cibeunying Kaler, Bandung',
     start: '2026-10-27T09:00:00+07:00',
-    status: 'menunggu',
+    status: 'menunggu_bayar',
     createdAt: '2026-10-23T07:40:00+07:00',
   }),
   order({
@@ -808,7 +823,7 @@ export const SAMPLE_ORDERS = [
     unitPrice: 60000,
     unit: 'unit',
     qty: 1,
-    status: 'diterima',
+    status: 'dibayar',
     createdAt: '2026-10-22T09:10:00+07:00',
   }),
   order({
@@ -875,7 +890,7 @@ export const SAMPLE_ORDERS = [
     unitPrice: 100000,
     unit: 'sesi',
     qty: 1,
-    status: 'ditolak',
+    status: 'dikembalikan',
     createdAt: '2026-10-12T09:00:00+07:00',
   }),
   order({
@@ -982,36 +997,29 @@ const shift = (iso, hours) => new Date(new Date(iso).getTime() + hours * HOUR).t
  * Riwayat status pesanan (terbaru di atas), disusun dari status saat ini.
  * TODO(API): ganti dengan riwayat status asli dari backend.
  */
-export function orderHistory(item, now = new Date()) {
+export function orderHistory(item) {
   const events = [
     {
-      label: 'Pesanan dibuat · Menunggu respons',
+      label: 'Pesanan dibuat · Menunggu pembayaran',
       by: item.customer,
       at: item.createdAt,
       tone: 'warning',
     },
   ];
-  const accepted = {
-    label: 'Diterima penyedia',
-    by: item.provider,
-    at: shift(item.createdAt, 3),
+  const paid = {
+    label: 'Pembayaran diterima',
+    by: 'Sistem',
+    at: item.paidAt ?? shiftMinutes(item.createdAt, 10),
     tone: 'info',
   };
   switch (item.status) {
-    case 'menunggu':
-      if (new Date(now) - new Date(item.createdAt) > 6 * HOUR)
-        events.push({
-          label: 'Pengingat dikirim ke penyedia',
-          by: 'Sistem',
-          at: shift(item.createdAt, 6),
-          tone: 'warning',
-        });
+    case 'menunggu_bayar':
       break;
-    case 'diterima':
-      events.push(accepted);
+    case 'dibayar':
+      events.push(paid);
       break;
     case 'berjalan':
-      events.push(accepted, {
+      events.push(paid, {
         label: 'Layanan dimulai',
         by: item.provider,
         at: item.start,
@@ -1020,7 +1028,7 @@ export function orderHistory(item, now = new Date()) {
       break;
     case 'selesai':
       events.push(
-        accepted,
+        paid,
         { label: 'Layanan dimulai', by: item.provider, at: item.start, tone: 'teal' },
         {
           label: 'Pesanan selesai',
@@ -1030,30 +1038,29 @@ export function orderHistory(item, now = new Date()) {
         },
       );
       break;
-    case 'ditolak':
+    case 'kedaluwarsa':
       events.push({
-        label: 'Ditolak penyedia',
-        by: item.provider,
-        at: shift(item.createdAt, 5),
-        tone: 'danger',
+        label: 'Pembayaran kedaluwarsa · batas waktu terlewat',
+        by: 'Sistem',
+        at: item.payDueAt ?? shiftMinutes(item.createdAt, 30),
+        tone: 'neutral',
       });
       break;
     case 'dibatalkan':
-      events.push(
-        item.autoCancelled
-          ? {
-              label: 'Dibatalkan otomatis · tidak direspons 24 jam',
-              by: 'Sistem',
-              at: shift(item.createdAt, 24),
-              tone: 'neutral',
-            }
-          : {
-              label: 'Dibatalkan pengguna',
-              by: item.customer,
-              at: shift(item.createdAt, 20),
-              tone: 'neutral',
-            },
-      );
+      events.push({
+        label: 'Dibatalkan pengguna',
+        by: item.customer,
+        at: shiftMinutes(item.createdAt, 15),
+        tone: 'neutral',
+      });
+      break;
+    case 'dikembalikan':
+      events.push(paid, {
+        label: 'Dana dikembalikan',
+        by: 'Sistem',
+        at: item.refundedAt ?? shift(item.createdAt, 3),
+        tone: 'neutral',
+      });
       break;
     default:
   }
@@ -1137,6 +1144,11 @@ export const AUDIT_ACTIONS = {
     tone: 'warning',
     verb: 'membatalkan otomatis pesanan {t}',
   },
+  refund_pesanan: {
+    label: 'Refund Pesanan',
+    tone: 'danger',
+    verb: 'me-refund pesanan {t}',
+  },
 };
 
 export const SYSTEM_ACTOR = { name: 'Sistem', system: true };
@@ -1195,12 +1207,12 @@ export const SAMPLE_AUDIT_LOG = [
     actor: SYSTEM_ACTOR,
     action: 'batal_otomatis',
     target: { type: 'pesanan', label: 'BK-0014' },
-    reason: 'Tidak direspons penyedia dalam 24 jam.',
+    reason: 'Pembayaran tidak diterima sampai batas waktu.',
     change: {
       field: 'Status',
-      before: 'Menunggu',
+      before: 'Menunggu pembayaran',
       beforeTone: 'warning',
-      after: 'Dibatalkan',
+      after: 'Pembayaran kedaluwarsa',
       afterTone: 'neutral',
     },
   },

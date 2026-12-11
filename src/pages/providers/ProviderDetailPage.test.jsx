@@ -24,6 +24,18 @@ describe('Halaman Profil Penyedia', () => {
     const summary = screen.getByRole('complementary', { name: /ringkasan profil/i });
     expect(within(summary).getByText('Depok')).toBeInTheDocument();
     expect(within(summary).getByText('Rp30.000')).toBeInTheDocument();
+    expect(summary).not.toHaveTextContent(/langsung ke penyedia/i);
+    expect(summary).toHaveTextContent(/bayar lewat platform/i);
+    expect(screen.getByRole('link', { name: 'Hubungi Pengelola' })).toHaveAttribute(
+      'href',
+      '/tentang#kontak',
+    );
+    expect(
+      screen.getByText('Chat dengan penyedia tersedia setelah pesanan dibayar.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Jam yang sudah dipesan orang lain tidak ditawarkan saat memesan.'),
+    ).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /pilih layanan/i })).toHaveLength(3);
     const nav = screen.getByRole('navigation', { name: /navigasi utama/i });
     expect(within(nav).getByRole('link', { name: 'Cari Layanan' })).toHaveAttribute(
@@ -185,6 +197,10 @@ describe('Halaman Profil Penyedia', () => {
       const summary = within(screen.getByRole('complementary', { name: /ringkasan profil/i }));
       expect(summary.getByText('Kebersihan rumah')).toBeInTheDocument();
       expect(summary.getByText('Chat aplikasi, Bahasa Isyarat (BISINDO)')).toBeInTheDocument();
+      expect(screen.getByText('Belum ada ulasan')).toBeInTheDocument();
+      const statsSection = within(screen.getByRole('region', { name: 'Statistik layanan' }));
+      expect(statsSection.getByText('Belum ada')).toBeInTheDocument();
+      expect(statsSection.getByText('Ulasan pelanggan')).toBeInTheDocument();
       const portfolioSection = within(screen.getByRole('region', { name: /portofolio karya/i }));
       expect(portfolioSection.getByText('Bersih Rumah Rapi')).toBeVisible();
       expect(

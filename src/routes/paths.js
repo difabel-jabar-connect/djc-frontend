@@ -20,10 +20,12 @@ export const PATHS = {
   customerBookings: '/bookings',
   profile: '/profil',
   bookingDetail: '/bookings/:code',
+  bookingPayment: '/bookings/:code/pembayaran',
   bookingChat: '/bookings/:code/chat',
   providerDashboard: '/dashboard/provider',
   providerChat: '/dashboard/provider/chat',
   providerChatThread: '/dashboard/provider/chat/:code',
+  providerEarnings: '/dashboard/provider/pendapatan',
   adminDashboard: '/admin',
   adminVerification: '/admin/verifikasi',
   adminUsers: '/admin/user',
@@ -50,6 +52,7 @@ export const PATHS = {
   pengelolaSettingsNotifications: '/pengelola/pengaturan/notifikasi',
   pengelolaSettingsPlatform: '/pengelola/pengaturan/informasi',
   pengelolaSettingsRules: '/pengelola/pengaturan/aturan',
+  devSimulation: '/dev/simulasi',
 };
 
 export const buildAlumniPath = (id) => `/pengelola/alumni/${encodeURIComponent(id)}`;
@@ -84,6 +87,9 @@ export const isBookingNext = (next) => typeof next === 'string' && next.startsWi
 
 /** Chat pelanggan dengan penyedia untuk satu pesanan. */
 export const buildBookingChatPath = (code) => `/bookings/${encodeURIComponent(code)}/chat`;
+
+/** Halaman Menunggu Pembayaran untuk satu pesanan. */
+export const buildBookingPaymentPath = (code) => `/bookings/${encodeURIComponent(code)}/pembayaran`;
 
 /** Chat sisi penyedia (kotak masuk), opsional langsung ke percakapan `code`. */
 export const buildProviderChatPath = (code) =>

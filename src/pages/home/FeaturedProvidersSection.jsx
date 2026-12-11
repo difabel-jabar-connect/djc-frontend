@@ -1,6 +1,5 @@
 import { Link } from 'react-router';
 import { HeartIcon } from '@/components/ui/icons';
-import { CATEGORY_PHOTOS } from '@/features/content/photoCredits';
 import { usePublicProviders } from '@/features/search/useProviderSearch';
 
 /** Jumlah penyedia unggulan (rating tertinggi dari backend). */
@@ -11,16 +10,15 @@ import { PATHS, buildBookingPath, buildProviderPath } from '@/routes/paths';
 
 /** Satu penyedia: thumbnail kecil keahlian, nama, rating, harga, dan aksi. */
 function ProviderPanel({ provider, index, favorite, onToggleFavorite }) {
-  const photo = CATEGORY_PHOTOS[provider.categorySlug];
   const titleId = `unggulan-${provider.id}`;
   return (
     <li className="pick" style={{ '--i': index }}>
       <article className="pick__card" aria-labelledby={titleId}>
         <div className="pick__head">
-          {photo ? (
+          {provider.photoUrl ? (
             <img
               className="pick__thumb"
-              src={photo.src}
+              src={provider.photoUrl}
               width="72"
               height="72"
               alt=""
@@ -61,7 +59,9 @@ function ProviderPanel({ provider, index, favorite, onToggleFavorite }) {
           <div>
             <dt>Rating</dt>
             <dd>
-              {formatRating(provider.rating)} ({provider.reviewCount})
+              {provider.reviewCount > 0
+                ? `${formatRating(provider.rating)} (${provider.reviewCount})`
+                : 'Belum ada ulasan'}
             </dd>
           </div>
           <div>

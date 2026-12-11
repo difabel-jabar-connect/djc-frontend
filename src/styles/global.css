@@ -437,9 +437,11 @@ html:has(.app-header) {
     grid-row: 2;
   }
 
+  /* flex-start + margin auto: tetap di tengah bila muat, tetapi item pertama tidak terpotong saat
+     menu lebih lebar dari layar (justify-content: center memotong sisi kiri yang tidak bisa digeser). */
   .app-header__nav .nav-list {
     flex-wrap: nowrap;
-    justify-content: center;
+    justify-content: flex-start;
     gap: var(--space-1);
     overflow-x: auto;
     scrollbar-width: none;
@@ -447,6 +449,33 @@ html:has(.app-header) {
 
   .app-header__nav .nav-list li {
     flex: none;
+  }
+
+  .app-header__nav .nav-list li:first-child {
+    margin-inline-start: auto;
+  }
+
+  .app-header__nav .nav-list li:last-child {
+    margin-inline-end: auto;
+  }
+
+  /* Petunjuk geser: gradasi di tepi yang masih menyembunyikan menu (data-* dari useScrollOverflow). */
+  .app-header__nav .nav-list[data-overflow-end='true'] {
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  }
+
+  .app-header__nav .nav-list[data-overflow-start='true'] {
+    mask-image: linear-gradient(to right, transparent, #000 32px);
+  }
+
+  .app-header__nav .nav-list[data-overflow-start='true'][data-overflow-end='true'] {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 32px,
+      #000 calc(100% - 32px),
+      transparent
+    );
   }
 
   .nav-link {
@@ -576,6 +605,13 @@ html:has(.app-header) {
 @media (max-width: 640px) {
   .app-footer__col {
     grid-column: span 6;
+  }
+
+  /* Cegah iOS memperbesar layar saat fokus input dengan ukuran font < 16 px. */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  select,
+  textarea {
+    font-size: 16px !important;
   }
 }
 

@@ -1,14 +1,34 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { vi } from 'vitest';
 import { DEMO_ACCOUNTS } from '@/features/auth/session';
+import { fakeApi } from '@/test/fakeApi';
 import { renderAt } from '@/test/renderWithRouter';
 
 const customer = { user: DEMO_ACCOUNTS.customer };
 
-beforeEach(() => {
-  // Beranda umum memanggil /health (ApiStatus); beranda pelanggan tidak.
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}')));
+const makeService = ({ id, name, city, district, lat, lng, rating = 4.8 }) => ({
+  id: `svc-${id}`,
+  title: 'Servis Rumah Tangga',
+  description: 'Layanan rapi dan tepat waktu.',
+  pricing_type: 'hourly',
+  price_amount: 50000,
+  min_hours: 1,
+  duration_estimate_min: null,
+  service_mode: 'at_customer',
+  created_at: '2026-10-01T00:00:00.000Z',
+  category: { id: 'cat-kebersihan', name: 'Layanan Kebersihan', slug: 'kebersihan' },
+  provider: {
+    id,
+    display_name: name,
+    photo_url: null,
+    photo_alt: null,
+    city,
+    district,
+    public_lat: lat,
+    public_lng: lng,
+    rating_avg: rating,
+    rating_count: 18,
+  },
 });
 
 describe('Beranda setelah pelanggan masuk', () => {
@@ -26,18 +46,72 @@ describe('Beranda setelah pelanggan masuk', () => {
     const active = within(screen.getByRole('region', { name: 'Pesanan Aktif' }));
     expect(active.getByText('Deni Setiawan')).toBeInTheDocument();
     expect(active.getByText('Sab, 24 Okt 2026 · 10.00–12.00')).toBeInTheDocument();
+    expect(active.getByText('Dibayar, menunggu jadwal')).toBeInTheDocument();
     const progress = active.getByRole('list', { name: 'Progres pesanan' });
-    const current = within(progress)
-      .getAllByRole('listitem')
-      .find((step) => step.getAttribute('aria-current') === 'step');
-    expect(current).toHaveTextContent('Dikonfirmasi');
+    const steps = within(progress).getAllByRole('listitem');
+    expect(steps.map((step) => step.querySelector('.order-progress__label')?.textContent)).toEqual([
+      'Dipesan',
+      'Dibayar',
+      'Dikerjakan',
+      'Selesai',
+    ]);
+    const current = steps.find((step) => step.getAttribute('aria-current') === 'step');
+    expect(current).toHaveTextContent('Dibayar');
     expect(active.getByRole('link', { name: 'Lihat detail pesanan BK-0011' })).toHaveAttribute(
       'href',
       '/bookings/BK-0011',
     );
     expect(
-      active.getByRole('link', { name: /1 pesanan lain menunggu konfirmasi/i }),
-    ).toHaveAttribute('href', '/bookings?status=menunggu');
+      active.getByRole('link', { name: /1 pesanan lain menunggu pembayaran/i }),
+    ).toHaveAttribute('href', '/bookings?status=menunggu_bayar');
+  });
+
+  it('hitungan menunggu pembayaran hanya menghitung pesanan menunggu_bayar yang masih bisa dibayar', () => {
+    renderAt('/', {
+      ...customer,
+      bookings: [
+        {
+          code: 'BK-0091',
+          providerId: 'rizki-maulana',
+          service: 'Layanan Kebersihan Rumah',
+          status: 'menunggu_bayar',
+          mode: 'Penyedia datang ke lokasi Anda',
+          date: '2026-10-27',
+          start: 9,
+          hours: 2,
+          unitPrice: 50000,
+          unit: 'jam',
+          quantity: 2,
+          price: { total: 100000 },
+          payDueAt: '2028-10-27T02:00:00.000Z',
+          allowedActions: ['pay', 'cancel'],
+          history: [{ status: 'menunggu_bayar', by: 'Anda', at: '2026-10-22T19:10' }],
+        },
+        {
+          code: 'BK-0092',
+          providerId: 'rizki-maulana',
+          service: 'Layanan Kebersihan Rumah',
+          status: 'menunggu_bayar',
+          mode: 'Penyedia datang ke lokasi Anda',
+          date: '2026-10-28',
+          start: 9,
+          hours: 2,
+          unitPrice: 50000,
+          unit: 'jam',
+          quantity: 2,
+          price: { total: 100000 },
+          payDueAt: '2020-01-01T02:00:00.000Z',
+          allowedActions: ['pay'],
+          history: [{ status: 'menunggu_bayar', by: 'Anda', at: '2026-10-22T19:10' }],
+        },
+      ],
+    });
+
+    const active = within(screen.getByRole('region', { name: 'Pesanan Aktif' }));
+    expect(active.getByRole('link', { name: /1 pesanan menunggu pembayaran/i })).toHaveAttribute(
+      'href',
+      '/bookings?status=menunggu_bayar',
+    );
   });
 
   it('pencarian hanya menerima kategori layanan (bukan nama penyedia)', async () => {
@@ -92,24 +166,89 @@ describe('Beranda setelah pelanggan masuk', () => {
     expect(screen.getByRole('button', { name: /bogor, jawa barat · ubah lokasi/i })).toBeVisible();
   });
 
-  it('penyedia terdekat menampilkan jarak & kecamatan, dan bisa disimpan ke favorit', async () => {
+  it('penyedia terdekat diambil dari API sesuai jarak dari alamat utama & bisa disimpan ke favorit', async () => {
+    fakeApi.services = [
+      makeService({
+        id: 'prov-far',
+        name: 'Yanto Putra',
+        city: 'Kota Bandung',
+        district: 'Buahbatu',
+        lat: -6.95,
+        lng: 107.65,
+      }),
+      makeService({
+        id: 'prov-mid',
+        name: 'Mila Sari',
+        city: 'Kota Bandung',
+        district: 'Coblong',
+        lat: -6.8915,
+        lng: 107.6107,
+      }),
+      makeService({
+        id: 'prov-near',
+        name: 'Hendra Wijaya',
+        city: 'Kota Bandung',
+        district: 'Cibeunying Kaler',
+        lat: -6.883,
+        lng: 107.634,
+      }),
+      makeService({
+        id: 'prov-third',
+        name: 'Taufik Rahman',
+        city: 'Kota Bandung',
+        district: 'Sukajadi',
+        lat: -6.887,
+        lng: 107.596,
+      }),
+      makeService({
+        id: 'prov-nocoord',
+        name: 'Tanpa Koordinat',
+        city: 'Kota Bandung',
+        district: 'Cicendo',
+        lat: null,
+        lng: null,
+      }),
+    ];
+
     const user = userEvent.setup();
     renderAt('/', customer);
     const nearby = within(screen.getByRole('region', { name: 'Penyedia Terdekat dari Anda' }));
 
+    expect(await nearby.findByRole('heading', { level: 3, name: 'Hendra Wijaya' })).toBeVisible();
+    expect(
+      nearby.getByText('Dihitung dari alamat Rumah Anda (Cibeunying Kaler).'),
+    ).toBeInTheDocument();
     expect(nearby.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
-      'Rizki Maulana',
-      'Agus Setiawan',
-      'Rina Agustina',
+      'Hendra Wijaya',
+      'Mila Sari',
+      'Taufik Rahman',
     ]);
-    expect(nearby.getByText('1,2 km dari Anda')).toBeInTheDocument();
+    expect(nearby.queryByText('Rizki Maulana')).not.toBeInTheDocument();
+    expect(nearby.queryByText('Yanto Putra')).not.toBeInTheDocument();
+    expect(nearby.queryByText('Tanpa Koordinat')).not.toBeInTheDocument();
+    expect(nearby.getByText('1 km dari Anda')).toBeInTheDocument();
     expect(nearby.getByText('Sukajadi, Bandung')).toBeInTheDocument();
 
-    const heart = nearby.getByRole('button', { name: 'Simpan Rina Agustina ke favorit' });
+    const heart = nearby.getByRole('button', { name: 'Simpan Taufik Rahman ke favorit' });
     expect(heart).toHaveAttribute('aria-pressed', 'false');
     await user.click(heart);
     expect(heart).toHaveAttribute('aria-pressed', 'true');
-    expect(JSON.parse(localStorage.getItem('djc.favorites'))).toEqual(['rina-agustina']);
+    expect(JSON.parse(localStorage.getItem('djc.favorites'))).toEqual(['prov-third']);
+  });
+
+  it('penyedia terdekat menampilkan ajakan Atur alamat bila belum ada alamat ber-koordinat', async () => {
+    fakeApi.account.addresses = [];
+    renderAt('/', {
+      user: { ...DEMO_ACCOUNTS.customer, addresses: [] },
+    });
+    const nearby = within(screen.getByRole('region', { name: 'Penyedia Terdekat dari Anda' }));
+
+    expect(
+      await nearby.findByText(
+        'Tambahkan alamat dengan titik peta di Profil Saya untuk melihat penyedia terdekat.',
+      ),
+    ).toBeVisible();
+    expect(nearby.getByRole('link', { name: 'Atur alamat' })).toHaveAttribute('href', '/profil');
   });
 
   it('aktivitas: pesan lagi & ulasan cepat membuka form ulasan dengan bintang terpilih', async () => {
@@ -164,13 +303,17 @@ describe('Header setelah masuk', () => {
     ]);
     expect(screen.queryByRole('link', { name: 'Masuk' })).not.toBeInTheDocument();
 
-    const bell = screen.getByRole('button', { name: 'Notifikasi, 2 belum dibaca' });
+    const bell = screen.getByRole('button', { name: 'Notifikasi, 1 belum dibaca' });
     await user.click(bell);
     expect(bell).toHaveAttribute('aria-expanded', 'true');
-    await user.click(screen.getByRole('link', { name: /deni setiawan menerima pesanan anda/i }));
-    expect(await screen.findByRole('heading', { level: 1, name: /BK-0011/ })).toBeVisible();
+    await user.click(
+      screen.getByRole('link', { name: /agus setiawan mulai mengerjakan pesanan anda/i }),
+    );
+    expect(await screen.findByRole('heading', { level: 1, name: /BK-0010/ })).toBeVisible();
     // Notifikasi pesanan yang sudah dibuka tidak dihitung lagi.
-    expect(screen.getByRole('button', { name: 'Notifikasi, 1 belum dibaca' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Notifikasi, tidak ada yang baru' }),
+    ).toBeInTheDocument();
     expect(nav.getByRole('link', { name: 'Pesanan Saya' })).toHaveAttribute('aria-current', 'page');
   });
 

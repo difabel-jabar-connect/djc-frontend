@@ -36,7 +36,9 @@ function DemoOrders() {
   const initialStatus = useInitialParam('status');
   const initialQuery = useInitialParam('cari');
   const [query, setQuery] = useState(initialQuery);
-  const [status, setStatus] = useState(initialStatus in BOOKING_STATUS ? initialStatus : '');
+  const [status, setStatus] = useState(
+    Object.keys(BOOKING_STATUS).includes(initialStatus) ? initialStatus : '',
+  );
   const [category, setCategory] = useState('');
   const [city, setCity] = useState('');
   const [range, setRange] = useState('');

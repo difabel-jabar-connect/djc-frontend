@@ -8,6 +8,7 @@ describe('devFlags (kontrol UI debug & demo)', () => {
       SHOW_DEMO_ACCOUNTS: false,
       ALLOW_OFFLINE_AUTH_FALLBACK: false,
       SHOW_DEV_CONFIG_HINTS: false,
+      SHOW_DEV_SIMULATION: false,
     });
   });
 
@@ -18,6 +19,7 @@ describe('devFlags (kontrol UI debug & demo)', () => {
       SHOW_DEMO_ACCOUNTS: true,
       ALLOW_OFFLINE_AUTH_FALLBACK: true,
       SHOW_DEV_CONFIG_HINTS: true,
+      SHOW_DEV_SIMULATION: true,
     });
   });
 
@@ -27,5 +29,6 @@ describe('devFlags (kontrol UI debug & demo)', () => {
     expect(cleanDev.SHOW_DEMO_ACCOUNTS).toBe(false);
     expect(cleanDev.ALLOW_OFFLINE_AUTH_FALLBACK).toBe(false);
     expect(cleanDev.SHOW_DEV_CONFIG_HINTS).toBe(true);
+    expect(cleanDev.SHOW_DEV_SIMULATION).toBe(true);
   });
 });

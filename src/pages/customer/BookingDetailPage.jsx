@@ -10,14 +10,20 @@ import {
   findBooking,
   formatBookingLong,
   formatStamp,
+  isPaymentFailed,
 } from '@/features/booking/customerBookings';
-import { PAYMENT_STATUS, paymentMethodLabel } from '@/features/booking/payment';
+import { formatWib } from '@/features/booking/payment';
 import { bookingProvider } from '@/features/booking/bookingProvider';
 import { formatRating, formatRupiah } from '@/lib/format';
-import { PATHS, buildBookingChatPath, buildBookingPath, buildProviderPath } from '@/routes/paths';
+import {
+  PATHS,
+  buildBookingChatPath,
+  buildBookingPath,
+  buildBookingPaymentPath,
+  buildProviderPath,
+} from '@/routes/paths';
 import { CHAT_OPEN_STATUSES, getThread, unreadCount } from '@/features/chat/chatStore';
 import { useChatStore } from '@/features/chat/useChat';
-import CopyButton from '@/components/ui/CopyButton';
 import RatingStars from '@/components/ui/RatingStars';
 import {
   ArrowLeftIcon,
@@ -25,6 +31,7 @@ import {
   BriefcaseIcon,
   CalendarIcon,
   ChatIcon,
+  CheckCircleIcon,
   ChevronRightIcon,
   HistoryIcon,
   InfoIcon,
@@ -40,38 +47,73 @@ import {
   WalletIcon,
   XCircleIcon,
 } from '@/components/ui/icons';
-import { isBackendBooking, toWibStamp } from '@/features/booking/bookingAdapters';
-import { CancelBookingDialog, ReviewDialog } from './BookingDialogs';
+import { isBackendBooking, isPayable } from '@/features/booking/bookingAdapters';
+import { CancelBookingDialog, ConfirmCompletionDialog, ReviewDialog } from './BookingDialogs';
 import { ProviderAvatar, StatusBadge, StatusIcon } from './BookingParts';
 import './customer.css';
 
 const comesToCustomer = (booking) => booking.mode.startsWith('Penyedia datang');
 
+function isAutoConfirmed(booking) {
+  if (booking?.status !== 'selesai') return false;
+  const last = booking.history?.at(-1);
+  return last?.status === 'selesai' && last?.by === 'Sistem';
+}
+
 /** Judul & penjelasan banner status (desain Detail Pesanan per status). */
 function bannerCopy(booking, provider) {
   const last = booking.history.at(-1);
   switch (booking.status) {
-    case 'menunggu':
+    case 'menunggu_bayar':
+      if (isPayable(booking)) {
+        return {
+          title: 'Menunggu pembayaran',
+          text: `Selesaikan pembayaran sebelum ${formatWib(booking.payDueAt)}. Jadwal ditahan untukmu sampai saat itu.`,
+        };
+      }
       return {
-        title: 'Menunggu respons penyedia',
-        text: `${provider.name} punya waktu ${booking.autoCancelHours ?? 24} jam untuk merespons. Pesanan batal otomatis bila tidak direspons.`,
+        title: 'Batas pembayaran lewat',
+        text: 'Pesanan akan dibatalkan otomatis.',
       };
-    case 'diterima':
+    case 'dibayar':
       return {
-        title: 'Penyedia menerima pesanan Anda',
-        text: `${provider.name} ${comesToCustomer(booking) ? 'akan datang' : 'siap melayani'} sesuai jadwal. Kontak dan alamat penyedia sekarang bisa dilihat.`,
+        title: 'Pembayaran diterima',
+        text: `${provider.name} ${comesToCustomer(booking) ? 'akan datang' : 'siap melayani'} sesuai jadwal. Kontak dan alamat penyedia sudah bisa dilihat.`,
       };
     case 'berjalan':
+      if (booking.providerDoneAt) {
+        return {
+          title: 'Menunggu konfirmasimu',
+          text: booking.confirmDueAt
+            ? `${provider.name} menandai layanan selesai. Konfirmasi bila sudah sesuai; otomatis selesai pada ${formatWib(booking.confirmDueAt)}.`
+            : `${provider.name} menandai layanan selesai. Konfirmasi bila sudah sesuai.`,
+        };
+      }
       return {
-        title: 'Layanan sedang berjalan',
-        text: `${provider.name} sedang mengerjakan pesanan Anda. Hubungi penyedia bila ada perubahan.`,
+        title: 'Layanan sedang dikerjakan',
+        text: `${provider.name} sedang mengerjakan pesananmu.`,
       };
-    case 'selesai':
+    case 'selesai': {
+      const reviewTail = booking.reviewed
+        ? 'Terima kasih sudah memberi ulasan.'
+        : 'Bagikan pengalaman Anda lewat ulasan.';
       return {
         title: 'Layanan selesai',
-        text: booking.reviewed
-          ? `Selesai pada ${formatStamp(last?.at)}. Terima kasih sudah memberi ulasan.`
-          : `Selesai pada ${formatStamp(last?.at)}. Bagikan pengalaman Anda lewat ulasan.`,
+        text: isAutoConfirmed(booking)
+          ? `Dikonfirmasi otomatis oleh sistem pada ${formatStamp(last?.at)} karena batas konfirmasi 24 jam terlewat. ${reviewTail}`
+          : `Selesai pada ${formatStamp(last?.at)}. ${reviewTail}`,
+      };
+    }
+    case 'kedaluwarsa':
+      if (isPaymentFailed(booking.status, booking.expiredReason)) {
+        return {
+          title: 'Pembayaran gagal',
+          text: 'Pembayaran tidak berhasil. Jadwal sudah dilepas; kamu bisa memesan ulang.',
+        };
+      }
+      return {
+        title: 'Pembayaran kedaluwarsa',
+        text: `${booking.expiredReason ?? 'Pembayaran tidak diterima sampai batas waktu.'} Kamu bisa memesan ulang jadwal lain.`,
       };
     case 'dibatalkan': {
       const actor = last?.by === 'Anda' ? 'Anda' : last?.by === 'Sistem' ? 'sistem' : 'penyedia';
@@ -80,21 +122,26 @@ function bannerCopy(booking, provider) {
         text: `Dibatalkan oleh ${actor} pada ${formatStamp(last?.at)}.${booking.cancelReason ? ` Alasan: “${booking.cancelReason}”` : ''}`,
       };
     }
-    case 'ditolak':
+    case 'dikembalikan': {
+      const refundedStamp = booking.refundedAt
+        ? formatWib(booking.refundedAt)
+        : formatStamp(last?.at);
       return {
-        title: 'Pesanan ditolak penyedia',
-        text: `${booking.rejectReason ?? 'Penyedia tidak dapat menerima pesanan ini.'} Coba cari penyedia lain dengan layanan serupa.`,
+        title: 'Dana dikembalikan',
+        text: `Dana ${formatRupiah(bookingTotal(booking))} dikembalikan penuh pada ${refundedStamp}.${booking.cancelReason ? ` Alasan: “${booking.cancelReason}”` : ''}`,
       };
+    }
     default:
       return { title: '', text: '' };
   }
 }
 
 const LOCKED_TEXT = {
-  menunggu: 'Alamat penyedia terbuka setelah penyedia menerima pesanan.',
+  menunggu_bayar: 'Alamat penyedia terbuka setelah pembayaran diterima.',
   selesai: 'Alamat ditutup kembali setelah layanan selesai, untuk menjaga privasi penyedia.',
-  dibatalkan: 'Alamat tidak ditampilkan untuk pesanan yang dibatalkan.',
-  ditolak: 'Alamat tidak ditampilkan untuk pesanan yang ditolak.',
+  kedaluwarsa: 'Alamat tidak ditampilkan untuk pesanan yang tidak berjalan.',
+  dibatalkan: 'Alamat tidak ditampilkan untuk pesanan yang tidak berjalan.',
+  dikembalikan: 'Alamat tidak ditampilkan untuk pesanan yang tidak berjalan.',
 };
 
 function DetailRow({ icon: Icon, label, children, note = false }) {
@@ -117,14 +164,15 @@ function StatusTimeline({ history }) {
     <ol className="timeline">
       {items.map((entry, index) => {
         const latest = index === 0;
-        const label =
-          entry.status === 'menunggu'
-            ? 'Pesanan dibuat · Menunggu respons'
-            : BOOKING_STATUS[entry.status].label;
+        const meta = BOOKING_STATUS[entry.status];
+        const label = isPaymentFailed(entry.status, entry.reason)
+          ? 'Pembayaran gagal'
+          : (meta?.label ?? entry.status);
+        const tone = meta?.tone ?? 'neutral';
         return (
           <li
-            key={`${entry.status}-${entry.at}`}
-            className={`timeline__item tone-${BOOKING_STATUS[entry.status].tone}${latest ? ' timeline__item--latest' : ''}`}
+            key={`${entry.status}-${entry.at}-${index}`}
+            className={`timeline__item tone-${tone}${latest ? ' timeline__item--latest' : ''}`}
           >
             <span className="timeline__dot" aria-hidden="true" />
             <div className="timeline__body">
@@ -140,6 +188,7 @@ function StatusTimeline({ history }) {
                 {latest && <span className="timeline__latest">· Terbaru</span>}
               </div>
               <time dateTime={entry.at}>{formatStamp(entry.at)}</time>
+              {entry.reason && <p className="timeline__reason">{entry.reason}</p>}
             </div>
           </li>
         );
@@ -243,46 +292,24 @@ function ContactCard({ booking, provider }) {
   );
 }
 
-const ACCOUNT_TYPE_LABEL = { bank: 'Rekening bank', ewallet: 'E-wallet', qris: 'QRIS' };
-
-function accountHeading(account) {
-  const type = ACCOUNT_TYPE_LABEL[account.type] ?? 'Tujuan';
-  const name = account.name?.trim();
-  return !name || name.toLowerCase() === type.toLowerCase() ? type : `${type} · ${name}`;
+function paymentStatusText(booking) {
+  if (booking.status === 'dikembalikan' || booking.refundedAt) {
+    return booking.refundedAt ? `Dikembalikan ${formatWib(booking.refundedAt)}` : 'Dikembalikan';
+  }
+  if (booking.paidAt || ['dibayar', 'berjalan', 'selesai'].includes(booking.status)) {
+    return booking.paidAt ? `Dibayar ${formatWib(booking.paidAt)}` : 'Dibayar';
+  }
+  if (booking.status === 'menunggu_bayar') {
+    return booking.payDueAt
+      ? `Belum dibayar · bayar sebelum ${formatWib(booking.payDueAt)}`
+      : 'Belum dibayar';
+  }
+  return 'Tidak dibayar';
 }
 
-function qrisAlt(account, ownerName) {
-  const name = account.name?.trim();
-  const label = !name || name.toLowerCase() === 'qris' ? 'Kode QRIS' : `Kode QRIS ${name}`;
-  return `${label} milik ${ownerName}`;
-}
-
-/** Keterangan pembayaran sesuai metode, status lunas, dan status pesanan. */
-function paymentNote(booking) {
-  const { method, status, paidAt } = booking.payment;
-  if (status === 'paid') {
-    return paidAt
-      ? `Penyedia mengonfirmasi pembayaran pada ${formatStamp(toWibStamp(paidAt))}.`
-      : 'Penyedia sudah mengonfirmasi pembayaran.';
-  }
-  if (['dibatalkan', 'ditolak'].includes(booking.status)) {
-    return 'Pesanan ini tidak perlu dibayar.';
-  }
-  if (method === 'cod') {
-    return 'Bayar tunai langsung ke penyedia saat atau setelah layanan selesai.';
-  }
-  if (booking.status === 'menunggu') {
-    return `${method === 'qris' ? 'QRIS' : 'Rekening'} penyedia tampil di sini setelah pesanan diterima.`;
-  }
-  if (booking.payment.accounts?.length) {
-    return 'Bayar langsung ke tujuan di bawah. Penyedia akan menandai lunas setelah uang diterima.';
-  }
-  return 'Hubungi penyedia lewat chat untuk menyelesaikan pembayaran.';
-}
-
-/** Pembayaran langsung ke penyedia (B3 `payment`): metode, status, dan rekening/QRIS. */
-function PaymentCard({ booking, provider }) {
-  const { payment } = booking;
+/** Kartu Pembayaran (alur bayar dulu lewat platform). */
+function PaymentCard({ booking }) {
+  const payable = booking.status === 'menunggu_bayar' && isPayable(booking);
   return (
     <section className="detail-card" aria-labelledby="detail-payment">
       <h2 id="detail-payment" className="detail-card__title">
@@ -293,40 +320,122 @@ function PaymentCard({ booking, provider }) {
       </h2>
       <dl className="cost-list">
         <div>
-          <dt>Metode</dt>
-          <dd>{paymentMethodLabel(payment.method)}</dd>
-        </div>
-        <div>
           <dt>Status pembayaran</dt>
-          <dd>{PAYMENT_STATUS[payment.status]}</dd>
+          <dd className="payment-card__status">{paymentStatusText(booking)}</dd>
         </div>
       </dl>
-      <p className="payment-note">{paymentNote(booking)}</p>
-      {payment.accounts?.length > 0 && (
-        <ul className="payment-accounts" aria-label={`Tujuan pembayaran ${provider.name}`}>
-          {payment.accounts.map((account) => (
-            <li key={account.id} className="payment-accounts__item">
-              <span className="payment-accounts__type">{accountHeading(account)}</span>
-              {account.qrisUrl ? (
-                <img
-                  src={account.qrisUrl}
-                  alt={qrisAlt(account, provider.name)}
-                  className="payment-accounts__qris"
-                />
-              ) : (
-                <div className="payment-accounts__row">
-                  <span>
-                    <strong className="payment-accounts__number">{account.number}</strong>
-                    <span className="payment-accounts__holder">a.n. {account.holder}</span>
-                  </span>
-                  <CopyButton value={account.number} label={`nomor ${account.name}`} />
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+      {payable && (
+        <Link
+          to={buildBookingPaymentPath(booking.code)}
+          className="btn btn--primary payment-card__action"
+        >
+          Lanjutkan Pembayaran
+          <ArrowRightIcon />
+        </Link>
       )}
     </section>
+  );
+}
+
+function cancelHint(booking) {
+  if (booking.status === 'dibayar') {
+    return `Dana ${formatRupiah(bookingTotal(booking))} akan dikembalikan penuh.`;
+  }
+  if (booking.status === 'menunggu_bayar') {
+    return 'Pesanan dibatalkan tanpa biaya.';
+  }
+  return 'Pembatalan akan memberi tahu penyedia secara otomatis.';
+}
+
+/** Blok aksi utama pesanan; dipakai di atas banner (HP ≤ 900 px) dan di kolom samping (desktop). */
+function BookingActions({
+  booking,
+  provider,
+  canPay,
+  canConfirm,
+  canCancel,
+  canReview,
+  onOpenDialog,
+  className = '',
+}) {
+  const canReorder = ['selesai', 'kedaluwarsa', 'dibatalkan', 'dikembalikan'].includes(
+    booking.status,
+  );
+  const showReviewedNote = booking.status === 'selesai' && booking.reviewed;
+  if (!canPay && !canConfirm && !canCancel && !canReview && !canReorder && !showReviewedNote) {
+    return null;
+  }
+  return (
+    <div className={`detail-aside__actions${className ? ` ${className}` : ''}`}>
+      {canPay && (
+        <Link to={buildBookingPaymentPath(booking.code)} className="btn btn--primary btn--block">
+          Lanjutkan Pembayaran
+          <ArrowRightIcon />
+        </Link>
+      )}
+      {canConfirm && (
+        <>
+          <button
+            type="button"
+            className="btn btn--primary btn--block"
+            onClick={() => onOpenDialog('confirm')}
+          >
+            <CheckCircleIcon />
+            Konfirmasi Selesai
+          </button>
+          {booking.confirmDueAt && (
+            <p className="detail-aside__hint">
+              Otomatis selesai pada {formatWib(booking.confirmDueAt)}.
+            </p>
+          )}
+        </>
+      )}
+      {canCancel && (
+        <>
+          <button
+            type="button"
+            className="btn btn--danger btn--block"
+            aria-label={`Batalkan pesanan ${booking.code}`}
+            onClick={() => onOpenDialog('cancel')}
+          >
+            <XCircleIcon />
+            Batalkan Pesanan
+          </button>
+          <p className="detail-aside__hint">{cancelHint(booking)}</p>
+        </>
+      )}
+      {canReview && (
+        <>
+          <button
+            type="button"
+            className="btn btn--primary btn--block"
+            aria-label={`Beri ulasan untuk ${provider.name}`}
+            onClick={() => onOpenDialog('review')}
+          >
+            <PencilIcon />
+            Beri Ulasan
+          </button>
+          <p className="detail-aside__hint">Bagikan pengalamanmu agar pelanggan lain terbantu.</p>
+        </>
+      )}
+      {showReviewedNote && (
+        <p className="detail-aside__hint">
+          {booking.review
+            ? `Ulasan Anda: ${booking.review.rating} dari 5 bintang.`
+            : 'Anda sudah memberi ulasan untuk pesanan ini.'}
+        </p>
+      )}
+      {canReorder && (
+        <Link
+          to={buildBookingPath(provider.id)}
+          className="btn btn--outline btn--block"
+          aria-label={`Pesan lagi ${booking.service} dari ${provider.name}`}
+        >
+          <RotateCcwIcon />
+          Pesan Lagi
+        </Link>
+      )}
+    </div>
   );
 }
 
@@ -352,14 +461,33 @@ function BookingNotFound({ code }) {
 /** Halaman Detail Pesanan pelanggan (desain Detail Pesanan, Batalkan, Beri Ulasan). */
 export default function BookingDetailPage() {
   const { code } = useParams();
-  const { bookings, bookingsStatus, loadBookingDetail, cancelBooking, reviewBooking, markRead } =
-    useCustomer();
+  const {
+    bookings,
+    bookingsStatus,
+    loadBookingDetail,
+    cancelBooking,
+    confirmBooking,
+    reviewBooking,
+    markRead,
+  } = useCustomer();
   const booking = findBooking(bookings, code) ?? bookings.find((b) => b.id === code);
   useDocumentTitle(booking ? `Pesanan ${booking.code}` : 'Pesanan tidak ditemukan');
 
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const canReview = booking?.status === 'selesai' && !booking.reviewed;
+  const isRemote = isBackendBooking(booking);
+  const hasExplicitActions = isRemote || Array.isArray(booking?.allowedActions);
+  const actions = Array.isArray(booking?.allowedActions) ? booking.allowedActions : [];
+  const canPay = hasExplicitActions
+    ? actions.includes('pay') && isPayable(booking)
+    : booking?.status === 'menunggu_bayar' && isPayable(booking);
+  const canConfirm = hasExplicitActions ? actions.includes('confirm') : false;
+  const canCancel = hasExplicitActions
+    ? actions.includes('cancel')
+    : Boolean(booking && CANCELLABLE.includes(booking.status));
+  const canReview = hasExplicitActions
+    ? actions.includes('review') && !booking?.reviewed
+    : booking?.status === 'selesai' && !booking?.reviewed;
   const askedRating = Number(location.state?.reviewRating ?? searchParams.get('ulasan'));
   const wantsReview = Boolean(location.state?.openReview) || searchParams.has('ulasan');
   const [dialog, setDialog] = useState(() =>
@@ -380,7 +508,6 @@ export default function BookingDetailPage() {
 
   // Muat detail lengkap (riwayat status & status kontak terbaru) dari GET /bookings/:id.
   const bookingId = booking?.id ?? null;
-  const isRemote = isBackendBooking(booking);
   useEffect(() => {
     if (!loadBookingDetail) return undefined;
     if (!isRemote && bookingsStatus === 'ready') return undefined;
@@ -424,7 +551,7 @@ export default function BookingDetailPage() {
 
   const provider = bookingProvider(booking);
   const banner = bannerCopy(booking, provider);
-  const tone = BOOKING_STATUS[booking.status].tone;
+  const tone = BOOKING_STATUS[booking.status]?.tone ?? 'neutral';
 
   const openDialog = (type) => setDialog((d) => ({ type, rating: 0, key: d.key + 1 }));
   const closeDialog = () => {
@@ -432,10 +559,21 @@ export default function BookingDetailPage() {
     if (searchParams.has('ulasan')) setSearchParams({}, { replace: true });
   };
 
+  const handleConfirm = async () => {
+    await confirmBooking(booking.code);
+    closeDialog();
+    setFlash('Pesanan dikonfirmasi selesai. Terima kasih!');
+  };
+
   const handleCancel = async (reason) => {
+    const wasPaid = booking.status === 'dibayar';
     await cancelBooking(booking.code, reason);
     closeDialog();
-    setFlash(`Pesanan ${booking.code} berhasil dibatalkan. Penyedia sudah diberi tahu.`);
+    setFlash(
+      wasPaid
+        ? `Pesanan ${booking.code} berhasil dibatalkan. Dana ${formatRupiah(bookingTotal(booking))} akan dikembalikan penuh.`
+        : `Pesanan ${booking.code} berhasil dibatalkan.`,
+    );
   };
 
   const handleReview = async (review) => {
@@ -478,9 +616,11 @@ export default function BookingDetailPage() {
                   <span className="visually-hidden">Detail pesanan </span>
                   {booking.code}
                 </h1>
-                <StatusBadge status={booking.status} large />
+                <StatusBadge status={booking.status} booking={booking} large />
               </div>
-              <p className="booking-detail__created">Dibuat {formatStamp(booking.history[0].at)}</p>
+              <p className="booking-detail__created">
+                Dibuat {formatStamp(booking.history[0]?.at)}
+              </p>
             </div>
 
             {flash && (
@@ -498,6 +638,17 @@ export default function BookingDetailPage() {
                 <p>{banner.text}</p>
               </div>
             </section>
+
+            <BookingActions
+              booking={booking}
+              provider={provider}
+              canPay={canPay}
+              canConfirm={canConfirm}
+              canCancel={canCancel}
+              canReview={canReview}
+              onOpenDialog={openDialog}
+              className="detail-actions--mobile"
+            />
 
             <section className="detail-card detail-card--tight" aria-labelledby="detail-service">
               <h2 id="detail-service" className="detail-card__title">
@@ -546,17 +697,19 @@ export default function BookingDetailPage() {
                   </dd>
                 </div>
                 <div className="cost-list__total">
-                  <dt>Estimasi Total</dt>
+                  <dt>Total</dt>
                   <dd>{formatRupiah(bookingTotal(booking))}</dd>
                 </div>
               </dl>
               <p className="cost-note">
                 <InfoIcon />
-                <span>Pembayaran dilakukan langsung ke penyedia, di luar platform.</span>
+                <span>
+                  Dibayar lewat platform. Dana diteruskan ke penyedia setelah layanan selesai.
+                </span>
               </p>
             </section>
 
-            {booking.payment && <PaymentCard booking={booking} provider={provider} />}
+            <PaymentCard booking={booking} />
 
             <section className="detail-card" aria-labelledby="detail-history">
               <h2 id="detail-history" className="detail-card__title">
@@ -579,8 +732,15 @@ export default function BookingDetailPage() {
                 <div>
                   <p className="provider-mini__name">{provider.name}</p>
                   <p className="provider-mini__rating">
-                    <RatingStars value={provider.rating} />
-                    <strong>{formatRating(provider.rating)}</strong>({provider.reviewCount} ulasan)
+                    {provider.reviewCount > 0 ? (
+                      <>
+                        <RatingStars value={provider.rating} />
+                        <strong>{formatRating(provider.rating)}</strong>({provider.reviewCount}{' '}
+                        ulasan)
+                      </>
+                    ) : (
+                      'Belum ada ulasan'
+                    )}
                   </p>
                 </div>
               </div>
@@ -600,62 +760,30 @@ export default function BookingDetailPage() {
 
             <ContactCard booking={booking} provider={provider} />
 
-            <div className="detail-aside__actions">
-              {CANCELLABLE.includes(booking.status) && (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn--danger btn--block"
-                    aria-label={`Batalkan pesanan ${booking.code}`}
-                    onClick={() => openDialog('cancel')}
-                  >
-                    <XCircleIcon />
-                    Batalkan Pesanan
-                  </button>
-                  <p className="detail-aside__hint">
-                    Pembatalan akan memberi tahu penyedia secara otomatis.
-                  </p>
-                </>
-              )}
-              {canReview && (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn--primary btn--block"
-                    aria-label={`Beri ulasan untuk ${provider.name}`}
-                    onClick={() => openDialog('review')}
-                  >
-                    <PencilIcon />
-                    Beri Ulasan
-                  </button>
-                  <p className="detail-aside__hint">
-                    Ulasan bisa diberikan hingga 7 hari setelah layanan selesai.
-                  </p>
-                </>
-              )}
-              {booking.status === 'selesai' && booking.reviewed && (
-                <p className="detail-aside__hint">
-                  {booking.review
-                    ? `Ulasan Anda: ${booking.review.rating} dari 5 bintang.`
-                    : 'Anda sudah memberi ulasan untuk pesanan ini.'}
-                </p>
-              )}
-              {['selesai', 'dibatalkan', 'ditolak'].includes(booking.status) && (
-                <Link
-                  to={buildBookingPath(provider.id)}
-                  className="btn btn--outline btn--block"
-                  aria-label={`Pesan lagi ${booking.service} dari ${provider.name}`}
-                >
-                  <RotateCcwIcon />
-                  Pesan Lagi
-                </Link>
-              )}
-            </div>
+            <BookingActions
+              booking={booking}
+              provider={provider}
+              canPay={canPay}
+              canConfirm={canConfirm}
+              canCancel={canCancel}
+              canReview={canReview}
+              onOpenDialog={openDialog}
+              className="detail-actions--desktop"
+            />
           </aside>
         </div>
       </div>
 
-      {CANCELLABLE.includes(booking.status) && (
+      {canConfirm && (
+        <ConfirmCompletionDialog
+          key={`confirm-${dialog.key}`}
+          open={dialog.type === 'confirm'}
+          provider={provider}
+          onClose={closeDialog}
+          onConfirm={handleConfirm}
+        />
+      )}
+      {canCancel && (
         <CancelBookingDialog
           key={`cancel-${dialog.key}`}
           open={dialog.type === 'cancel'}

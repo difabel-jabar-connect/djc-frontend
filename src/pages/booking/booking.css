@@ -340,6 +340,13 @@
   background: var(--color-surface);
 }
 
+.calendar__day:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 3px solid var(--color-focus-outline);
+  outline-offset: 2px;
+}
+
 .calendar__day--today {
   border: 2px solid var(--color-accent-strong);
   font-weight: 700;

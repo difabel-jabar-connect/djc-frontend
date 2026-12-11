@@ -93,6 +93,24 @@ describe('Halaman Cari Layanan', () => {
     expect(router.state.location.search).toBe('?urut=harga');
   });
 
+  it('tombol Filter (tampilan HP) membuka/menutup panel filter dan menyebut jumlah filter aktif', async () => {
+    const user = userEvent.setup();
+    renderAt('/services?kategori=jahit&lokasi=Depok');
+    await loaded();
+
+    const toggle = screen.getByRole('button', { name: /^filter/i });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveAttribute('aria-controls', 'search-filters');
+    expect(toggle).toHaveTextContent('2 aktif');
+
+    await user.click(toggle);
+    expect(screen.getByRole('button', { name: /sembunyikan filter/i })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(document.getElementById('search-filters')).toHaveClass('is-open');
+  });
+
   it('kartu hasil memiliki tautan profil & pesan beraksesibel', async () => {
     renderAt('/services');
     const card = (await screen.findByRole('heading', { level: 3, name: 'Agus Setiawan' })).closest(

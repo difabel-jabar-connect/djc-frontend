@@ -160,7 +160,10 @@ export default function AlumniDetailPage() {
 
   const own = services.filter((s) => s.provider === item.id);
   const activeCount = own.filter((s) => s.status === 'aktif').length;
-  const total = Object.values(item.orderStats).reduce((sum, n) => sum + n, 0);
+  const total = Object.keys(BOOKING_STATUS).reduce(
+    (sum, key) => sum + (item.orderStats?.[key] ?? 0),
+    0,
+  );
   const chartMax = Math.max(8, Math.ceil(Math.max(...item.monthly) / 8) * 8);
   const checklist = [...PROFILE_FIELDS].sort(
     (a, b) => Number(!item.missing.includes(a.key)) - Number(!item.missing.includes(b.key)),
@@ -363,7 +366,7 @@ export default function AlumniDetailPage() {
               {Object.entries(BOOKING_STATUS).map(([key, meta]) => (
                 <li key={key}>
                   <Badge tone={meta.tone}>{meta.label}</Badge>
-                  <strong>{item.orderStats[key]}</strong>
+                  <strong>{item.orderStats?.[key] ?? 0}</strong>
                 </li>
               ))}
             </ul>

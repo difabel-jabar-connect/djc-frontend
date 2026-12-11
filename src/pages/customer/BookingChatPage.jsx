@@ -3,14 +3,25 @@ import { Link, useParams } from 'react-router';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useAuth } from '@/context/useAuth';
 import { useCustomer } from '@/context/useCustomer';
-import { findBooking, formatBookingRange } from '@/features/booking/customerBookings';
+import {
+  BOOKING_STATUS,
+  findBooking,
+  formatBookingRange,
+} from '@/features/booking/customerBookings';
+import { STATUS_FROM_API } from '@/features/booking/bookingAdapters';
 import { CHAT_OPEN_STATUSES, ensureThread, getThread } from '@/features/chat/chatStore';
 import { isBackendId, useChatInbox } from '@/features/chat/chatSync';
 import { useChatStore } from '@/features/chat/useChat';
 import { bookingProvider } from '@/features/booking/bookingProvider';
 import { PATHS, buildBookingDetailPath, buildProviderPath } from '@/routes/paths';
 import ChatPanel from '@/components/chat/ChatPanel';
-import { ArrowLeftIcon, BriefcaseIcon, ClockIcon, XCircleIcon } from '@/components/ui/icons';
+import {
+  ArrowLeftIcon,
+  BriefcaseIcon,
+  ClockIcon,
+  LockIcon,
+  XCircleIcon,
+} from '@/components/ui/icons';
 import { ProviderAvatar, StatusBadge } from './BookingParts';
 import './customer.css';
 
@@ -28,11 +39,23 @@ const initialsOf = (name = '') =>
     .map((word) => word[0]?.toUpperCase() ?? '')
     .join('');
 
+const REMOTE_OPEN_STATUSES = ['paid', 'in_progress'];
+
+function closedChatNotice(status) {
+  if (status === 'menunggu_bayar' || status === 'pending_payment') {
+    return 'Chat terbuka setelah pembayaran diterima.';
+  }
+  const mapped = STATUS_FROM_API[status] ?? status;
+  const label = (BOOKING_STATUS[mapped]?.label ?? mapped).toLowerCase();
+  return `Percakapan ditutup karena pesanan sudah ${label}. Riwayat tetap bisa dibaca.`;
+}
+
 /** Chat pesanan backend yang hanya diketahui dari inbox (detail pesanan belum dimuat). */
 function RemoteOnlyChat({ thread }) {
   const name = thread.providerName ?? 'Penyedia';
+  const closed = !REMOTE_OPEN_STATUSES.includes(thread.status);
   return (
-    <div className="customer-page chat-page">
+    <div className={`customer-page chat-page${closed ? ' chat-page--closed' : ''}`}>
       <div className="container chat-page__inner">
         <div className="chat-page__top">
           <Link to={PATHS.customerBookings} className="chat-page__back">
@@ -41,18 +64,26 @@ function RemoteOnlyChat({ thread }) {
           </Link>
           <h1 className="visually-hidden">Chat dengan {name}</h1>
         </div>
-        <ChatPanel
-          code={thread.code}
-          viewer="customer"
-          peer={{
-            name,
-            initials: initialsOf(name),
-            color: '#0b3c6e',
-            subtitle: `Pesanan ${thread.code}${thread.service ? ` · ${thread.service}` : ''}`,
-          }}
-          closed={!['requested', 'accepted', 'in_progress'].includes(thread.status)}
-          quickReplies={QUICK_REPLIES}
-        />
+        <div className="chat-page__main">
+          <ChatPanel
+            code={thread.code}
+            viewer="customer"
+            peer={{
+              name,
+              initials: initialsOf(name),
+              color: '#0b3c6e',
+              subtitle: `Pesanan ${thread.code}${thread.service ? ` · ${thread.service}` : ''}`,
+            }}
+            closed={closed}
+            quickReplies={QUICK_REPLIES}
+          />
+          {closed && (
+            <p className="chat-page__closed">
+              <LockIcon size={18} aria-hidden="true" />
+              <span>{closedChatNotice(thread.status)}</span>
+            </p>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -135,7 +166,7 @@ export default function BookingChatPage() {
   const closed = !CHAT_OPEN_STATUSES.includes(booking.status);
 
   return (
-    <div className="customer-page chat-page">
+    <div className={`customer-page chat-page${closed ? ' chat-page--closed' : ''}`}>
       <div className="container chat-page__inner">
         <div className="chat-page__top">
           <Link to={buildBookingDetailPath(booking.code)} className="chat-page__back">
@@ -146,21 +177,29 @@ export default function BookingChatPage() {
         </div>
 
         <div className="chat-page__grid">
-          <ChatPanel
-            code={booking.code}
-            viewer="customer"
-            peer={{
-              name: provider.name,
-              initials: provider.initials,
-              color: provider.avatarColor,
-              photoUrl: provider.photoUrl,
-              photoAlt: provider.photoAlt,
-              subtitle: `${provider.category} · ${provider.city}`,
-            }}
-            closed={closed}
-            quickReplies={QUICK_REPLIES}
-            disabilityType={provider.disabilityType ?? provider.disability}
-          />
+          <div className="chat-page__main">
+            <ChatPanel
+              code={booking.code}
+              viewer="customer"
+              peer={{
+                name: provider.name,
+                initials: provider.initials,
+                color: provider.avatarColor,
+                photoUrl: provider.photoUrl,
+                photoAlt: provider.photoAlt,
+                subtitle: `${provider.category} · ${provider.city}`,
+              }}
+              closed={closed}
+              quickReplies={QUICK_REPLIES}
+              disabilityType={provider.disabilityType ?? provider.disability}
+            />
+            {closed && (
+              <p className="chat-page__closed">
+                <LockIcon size={18} aria-hidden="true" />
+                <span>{closedChatNotice(booking.status)}</span>
+              </p>
+            )}
+          </div>
 
           <aside className="chat-page__aside detail-card" aria-label="Pesanan terkait">
             <div className="provider-mini">
@@ -176,7 +215,7 @@ export default function BookingChatPage() {
               <div>
                 <dt>Kode pesanan</dt>
                 <dd>
-                  {booking.code} <StatusBadge status={booking.status} />
+                  {booking.code} <StatusBadge status={booking.status} booking={booking} />
                 </dd>
               </div>
               <div>

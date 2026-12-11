@@ -221,6 +221,16 @@
   color: #b45309;
 }
 
+.order-card__note--info {
+  border-color: var(--color-accent-line);
+  background: var(--color-accent-soft);
+  color: var(--color-primary);
+}
+
+.order-card__note--info svg {
+  color: var(--color-accent);
+}
+
 .order-card__bottom {
   display: flex;
   flex-wrap: wrap;
@@ -258,6 +268,7 @@
 }
 
 .order-card__actions .btn {
+  min-height: 44px;
   padding-inline: 20px;
   font-weight: 700;
 }
@@ -669,6 +680,13 @@
   font-size: var(--font-size-sm);
 }
 
+.timeline__reason {
+  margin: 2px 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: 20px;
+}
+
 /* ----- Kolom samping ----- */
 .detail-aside {
   position: sticky;
@@ -824,6 +842,10 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.detail-actions--mobile {
+  display: none;
 }
 
 .detail-aside__actions .btn {
@@ -991,6 +1013,11 @@
   font-weight: 700;
 }
 
+.dialog__icon--success {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
 @media (max-width: 1024px) {
   .booking-detail {
     grid-template-columns: minmax(0, 1fr);
@@ -1002,18 +1029,42 @@
   }
 }
 
+@media (max-width: 900px) {
+  .detail-actions--mobile {
+    display: flex;
+  }
+
+  .detail-actions--desktop {
+    display: none;
+  }
+}
+
 @media (max-width: 640px) {
   .order-card {
     padding: var(--space-3);
   }
 
-  .order-card__actions,
-  .order-card__actions .btn {
+  .order-card__actions {
+    flex-direction: column;
     width: 100%;
   }
 
   .order-card__actions .btn {
-    flex: 1;
+    width: 100%;
+  }
+
+  .cost-list > div {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .cost-list dd {
+    text-align: left;
+    white-space: normal;
+  }
+
+  .payment-card__action {
+    width: 100%;
   }
 
   .status-banner {
@@ -1049,8 +1100,40 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 44px;
   color: var(--color-primary);
   font-weight: 700;
+}
+
+.chat-page__main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.chat-page__main > .chat {
+  flex: 1;
+}
+
+.chat-page--closed .chat__closed {
+  display: none;
+}
+
+.chat-page__closed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 14px 18px;
+  border-top: 1px solid var(--color-border-strong);
+  background: var(--color-bg);
+  color: var(--color-text-body);
+  font-weight: 600;
+}
+
+.chat-page__closed svg {
+  flex: none;
+  color: var(--color-text-muted);
 }
 
 .chat-page__grid {
@@ -1129,57 +1212,12 @@
   font-weight: 800;
 }
 
-/* Pembayaran langsung ke penyedia */
-.payment-note {
-  margin: 0;
-  color: var(--color-text-body);
+/* Kartu Pembayaran (alur bayar dulu lewat platform) */
+.payment-card__status {
+  white-space: normal;
 }
 
-.payment-accounts {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.payment-accounts__item {
-  display: grid;
-  gap: 8px;
-  padding: var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--color-accent-soft);
-}
-
-.payment-accounts__type {
-  color: var(--color-text-body);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-}
-
-.payment-accounts__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.payment-accounts__number {
-  display: block;
-  font-size: var(--font-size-md);
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-.payment-accounts__holder {
-  color: var(--color-text-body);
-  font-size: var(--font-size-sm);
-}
-
-.payment-accounts__qris {
-  width: min(260px, 100%);
-  height: auto;
-  border-radius: var(--radius-sm);
-  background: #ffffff;
+.payment-card__action {
+  align-self: flex-start;
+  min-height: 44px;
 }

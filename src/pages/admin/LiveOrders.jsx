@@ -1,21 +1,25 @@
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import Dialog from '@/components/ui/Dialog';
 import Drawer from '@/components/ui/Drawer';
 import {
+  AlertIcon,
   ClipboardListIcon,
   HistoryIcon,
   InfoIcon,
   ResetIcon,
+  RotateCcwIcon,
+  SpinnerIcon,
   WalletIcon,
   XIcon,
 } from '@/components/ui/icons';
 import { useAdmin } from '@/context/useAdmin';
 import { fromApiAdminBooking, fromApiAdminHistory } from '@/features/admin/adminAdapters';
-import { listAdminBookings } from '@/features/admin/adminApi';
+import { listAdminBookings, refundBooking } from '@/features/admin/adminApi';
 import { formatDate, formatDateTime, formatSchedule } from '@/features/admin/adminFormat';
-import { STATUS_FROM_API } from '@/features/booking/bookingAdapters';
 import { getBookingDetail } from '@/features/booking/bookingApi';
-import { BOOKING_STATUS } from '@/features/booking/customerBookings';
-import { PAYMENT_STATUS, paymentMethodLabel } from '@/features/booking/payment';
+import { BOOKING_STATUS, isPaymentFailed } from '@/features/booking/customerBookings';
+import { formatWib } from '@/features/booking/payment';
+import { apiErrorMessage, apiFieldErrors } from '@/lib/api/client';
 import { formatRupiah } from '@/lib/format';
 import {
   Badge,
@@ -24,7 +28,6 @@ import {
   EmptyState,
   FilterSelect,
   PageHeader,
-  ReadOnlyBadge,
   SearchField,
   TableFooter,
 } from './AdminParts';
@@ -32,12 +35,217 @@ import { useInitialParam } from './usePagedList';
 import { useDebounced, useRemotePage } from './useRemotePage';
 
 const PAGE_SIZE = 10;
-/** Status UI → status backend. */
-const API_STATUS = Object.fromEntries(
-  Object.entries(STATUS_FROM_API).map(([api, ui]) => [ui, api]),
-);
+const REFUND_REASON_MIN = 10;
+const REFUND_REASON_MAX = 500;
 
-function LiveOrderDrawer({ order, onClose }) {
+/** Status UI → status backend (hanya 7 status alur bayar dulu). */
+const API_STATUS = {
+  menunggu_bayar: 'pending_payment',
+  dibayar: 'paid',
+  berjalan: 'in_progress',
+  selesai: 'completed',
+  kedaluwarsa: 'expired',
+  dibatalkan: 'cancelled',
+  dikembalikan: 'refunded',
+};
+
+const orderStatusLabel = (statusKey, reason) =>
+  isPaymentFailed(statusKey, reason)
+    ? 'Pembayaran gagal'
+    : (BOOKING_STATUS[statusKey]?.label ?? statusKey);
+
+function paymentStatusLabel(order) {
+  if (order.status === 'dikembalikan' || order.refundedAt) {
+    return order.refundedAt ? `Dikembalikan ${formatWib(order.refundedAt)}` : 'Dikembalikan';
+  }
+  if (order.paidAt || ['dibayar', 'berjalan', 'selesai'].includes(order.status)) {
+    return order.paidAt ? `Dibayar ${formatWib(order.paidAt)}` : 'Dibayar';
+  }
+  if (order.status === 'menunggu_bayar') {
+    return order.payDueAt ? `Belum dibayar · batas ${formatWib(order.payDueAt)}` : 'Belum dibayar';
+  }
+  return 'Tidak dibayar';
+}
+
+function RefundBookingDialog({ order, onClose, onConfirm }) {
+  const id = useId();
+  const [reason, setReason] = useState('');
+  const [fieldError, setFieldError] = useState('');
+  const [submitError, setSubmitError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const fieldRef = useRef(null);
+
+  const ids = {
+    title: `${id}-title`,
+    desc: `${id}-desc`,
+    field: `${id}-field`,
+    error: `${id}-error`,
+    hint: `${id}-hint`,
+    count: `${id}-count`,
+  };
+
+  const close = () => {
+    if (!busy) onClose();
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (busy) return;
+    const trimmed = reason.trim();
+    if (trimmed.length < REFUND_REASON_MIN) {
+      setFieldError(`Alasan minimal ${REFUND_REASON_MIN} karakter.`);
+      fieldRef.current?.focus();
+      return;
+    }
+    if (trimmed.length > REFUND_REASON_MAX) {
+      setFieldError(`Alasan maksimal ${REFUND_REASON_MAX} karakter.`);
+      fieldRef.current?.focus();
+      return;
+    }
+    setFieldError('');
+    setSubmitError('');
+    setBusy(true);
+    try {
+      await onConfirm(trimmed);
+    } catch (err) {
+      const fields = apiFieldErrors(err, ['reason']);
+      if (fields.reason) {
+        setFieldError(fields.reason);
+        fieldRef.current?.focus();
+      } else {
+        setSubmitError(apiErrorMessage(err, 'Refund gagal diproses. Silakan coba lagi.'));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const describedBy = [fieldError && ids.error, ids.hint, ids.count].filter(Boolean).join(' ');
+
+  return (
+    <Dialog
+      open={Boolean(order)}
+      onClose={close}
+      labelledBy={ids.title}
+      describedBy={ids.desc}
+      className="dialog--xs"
+    >
+      {order && (
+        <form className="dialog__form ad-reason" noValidate onSubmit={handleSubmit}>
+          <div className="dialog__head">
+            <span className="dialog__icon dialog__icon--sm dialog__icon--danger" aria-hidden="true">
+              <AlertIcon size={24} strokeWidth={2.25} />
+            </span>
+            <div className="dialog__head-text">
+              <h2 id={ids.title} className="dialog__title ad-dialog-title">
+                Refund pesanan {order.code}?
+              </h2>
+              <p id={ids.desc} className="dialog__desc">
+                Dana {formatRupiah(order.price.total)} dikembalikan penuh ke pelanggan. Pendapatan
+                penyedia dipotong {formatRupiah(order.price.net)}; bila sudah dicairkan, pendapatan
+                penyedia menjadi minus sampai tertutup pesanan berikutnya. Tindakan ini tercatat di
+                Audit Log dan tidak bisa diurungkan.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="dialog__close"
+              aria-label="Tutup dialog"
+              onClick={close}
+              disabled={busy}
+            >
+              <XIcon size={20} strokeWidth={2} />
+            </button>
+          </div>
+
+          <div className="form-field">
+            <label htmlFor={ids.field} className="form-label">
+              Alasan refund
+              <span className="form-required" aria-hidden="true">
+                {' '}
+                *
+              </span>
+              <span className="visually-hidden"> (wajib)</span>
+            </label>
+            <textarea
+              ref={fieldRef}
+              id={ids.field}
+              className="form-textarea ad-textarea"
+              required
+              minLength={REFUND_REASON_MIN}
+              maxLength={REFUND_REASON_MAX}
+              placeholder="Tuliskan alasan refund sengketa secara jelas"
+              value={reason}
+              disabled={busy}
+              onChange={(event) => {
+                const next = event.target.value;
+                setReason(next);
+                if (fieldError && next.trim().length >= REFUND_REASON_MIN) setFieldError('');
+                if (submitError) setSubmitError('');
+              }}
+              onBlur={() => {
+                const trimmed = reason.trim();
+                if (trimmed.length > 0 && trimmed.length < REFUND_REASON_MIN) {
+                  setFieldError(`Alasan minimal ${REFUND_REASON_MIN} karakter.`);
+                }
+              }}
+              aria-invalid={Boolean(fieldError)}
+              aria-describedby={describedBy}
+            />
+            {fieldError && (
+              <p id={ids.error} className="form-field__error ad-field-error">
+                {fieldError}
+              </p>
+            )}
+            <div className="form-field__foot ad-hint-row">
+              <span id={ids.hint} className="ad-hint">
+                <HistoryIcon size={16} />
+                Minimal {REFUND_REASON_MIN} karakter. Tercatat di Audit Log.
+              </span>
+              <span id={ids.count} className="form-counter">
+                {reason.length}/{REFUND_REASON_MAX}
+              </span>
+            </div>
+          </div>
+
+          {submitError && (
+            <p className="ad-callout tone-danger" role="alert">
+              {submitError}
+            </p>
+          )}
+
+          <div className="dialog__actions">
+            <button
+              type="button"
+              className="btn btn--outline btn--md"
+              onClick={close}
+              disabled={busy}
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="btn btn--danger-solid btn--md"
+              disabled={busy}
+              aria-busy={busy || undefined}
+            >
+              {busy ? (
+                <>
+                  <SpinnerIcon className="ad-spin" size={18} />
+                  Memproses...
+                </>
+              ) : (
+                'Refund Sekarang'
+              )}
+            </button>
+          </div>
+        </form>
+      )}
+    </Dialog>
+  );
+}
+
+function LiveOrderDrawer({ order, historyTick, onClose, onRequestRefund }) {
   const id = useId();
   const [detail, setDetail] = useState({ status: 'loading', history: [] });
   const orderId = order?.id;
@@ -55,7 +263,7 @@ function LiveOrderDrawer({ order, onClose }) {
         if (!controller.signal.aborted) setDetail({ status: 'error', history: [] });
       });
     return () => controller.abort();
-  }, [orderId]);
+  }, [orderId, historyTick]);
 
   const status = order ? BOOKING_STATUS[order.status] : null;
   return (
@@ -69,12 +277,11 @@ function LiveOrderDrawer({ order, onClose }) {
                   {order.code}
                 </h2>
                 <Badge tone={status.tone} large>
-                  {status.label}
+                  {orderStatusLabel(order.status, order.statusReason)}
                 </Badge>
               </div>
               <div className="ad-drawer-id__meta">
                 <span>Dibuat {formatDateTime(order.createdAt)}</span>
-                <ReadOnlyBadge small />
               </div>
             </div>
             <button
@@ -104,16 +311,26 @@ function LiveOrderDrawer({ order, onClose }) {
             </DrawerSection>
 
             <DrawerSection id={`${id}-biaya`} title="Biaya & Pembayaran" icon={WalletIcon}>
-              <div className="ad-cost">
-                <span>{order.isFinal ? 'Total akhir' : 'Estimasi total'}</span>
-                <strong>{formatRupiah(order.total)}</strong>
+              <div className="ad-cost-box">
+                <dl className="ad-cost-list">
+                  <div className="ad-cost-list__row ad-cost-list__row--total">
+                    <dt>Total</dt>
+                    <dd>{formatRupiah(order.price.total)}</dd>
+                  </div>
+                  <div className="ad-cost-list__row">
+                    <dt>Komisi platform (10%)</dt>
+                    <dd>{formatRupiah(order.price.commission)}</dd>
+                  </div>
+                  <div className="ad-cost-list__row">
+                    <dt>Diteruskan ke penyedia</dt>
+                    <dd>{formatRupiah(order.price.net)}</dd>
+                  </div>
+                  <div className="ad-cost-list__row ad-cost-list__row--status">
+                    <dt>Status pembayaran</dt>
+                    <dd>{paymentStatusLabel(order)}</dd>
+                  </div>
+                </dl>
               </div>
-              <p className="ad-hint">
-                {order.payment
-                  ? `${paymentMethodLabel(order.payment.method)} · ${PAYMENT_STATUS[order.payment.status]}. `
-                  : ''}
-                Pembayaran langsung ke penyedia, di luar platform.
-              </p>
             </DrawerSection>
 
             <DrawerSection id={`${id}-riwayat`} title="Riwayat Status" icon={HistoryIcon}>
@@ -123,13 +340,13 @@ function LiveOrderDrawer({ order, onClose }) {
                 <ol className="ad-timeline">
                   {detail.history.map((event, index) => (
                     <li
-                      key={`${event.status}-${event.at}`}
+                      key={`${event.status}-${event.at}-${index}`}
                       className={`tone-${BOOKING_STATUS[event.status].tone}`}
                     >
                       <span className="ad-timeline__dot" aria-hidden="true" />
                       <div className="ad-timeline__body">
                         <span className="ad-timeline__title">
-                          <strong>{BOOKING_STATUS[event.status].label}</strong>
+                          <strong>{orderStatusLabel(event.status, event.reason)}</strong>
                           <span className="ad-actor-chip">
                             <span className="visually-hidden">Oleh </span>
                             {event.by}
@@ -145,23 +362,36 @@ function LiveOrderDrawer({ order, onClose }) {
               )}
             </DrawerSection>
           </div>
+
+          {order.canRefund && (
+            <div className="drawer__foot">
+              <button type="button" className="btn btn--danger btn--md" onClick={onRequestRefund}>
+                <RotateCcwIcon size={18} strokeWidth={2.25} />
+                Refund sengketa
+              </button>
+            </div>
+          )}
         </>
       )}
     </Drawer>
   );
 }
 
-/** Monitoring Pesanan mode live: filter & paginasi di GET /admin/bookings (AD10), hanya baca. */
+/** Monitoring Pesanan mode live: filter & paginasi di GET /admin/bookings (AD10) + refund sengketa. */
 export default function LiveOrders() {
-  const { dashboardStats } = useAdmin();
+  const { dashboardStats, notify } = useAdmin();
   const initialStatus = useInitialParam('status');
   const initialQuery = useInitialParam('cari');
   const id = useId();
   const [query, setQuery] = useState(initialQuery);
-  const [status, setStatus] = useState(initialStatus in BOOKING_STATUS ? initialStatus : '');
+  const [status, setStatus] = useState(
+    Object.hasOwn(API_STATUS, initialStatus) ? initialStatus : '',
+  );
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [opened, setOpened] = useState(null);
+  const [refundTarget, setRefundTarget] = useState(null);
+  const [historyTick, setHistoryTick] = useState(0);
   const q = useDebounced(query.trim());
   const invalidRange = Boolean(dateFrom && dateTo && dateFrom > dateTo);
 
@@ -185,6 +415,14 @@ export default function LiveOrders() {
   const { status: loadStatus, items, paging, retry } = useRemotePage(fetchPage, PAGE_SIZE);
   const filtered = Boolean(query || status || dateFrom || dateTo);
 
+  useEffect(() => {
+    if (!opened?.id) return;
+    const fresh = items.find((item) => item.id === opened.id);
+    if (fresh && (fresh.status !== opened.status || fresh.refundedAt !== opened.refundedAt)) {
+      setOpened(fresh);
+    }
+  }, [items, opened]);
+
   const withReset = (setter) => (value) => {
     setter(value);
     paging.resetPage();
@@ -197,13 +435,35 @@ export default function LiveOrders() {
     paging.resetPage();
   };
 
+  const handleRefund = async (reason) => {
+    const target = refundTarget;
+    const result = await refundBooking(target.id, reason);
+    const refundedAt = result?.refunded_at ?? new Date().toISOString();
+    setRefundTarget(null);
+    setOpened((current) =>
+      current?.id === target.id
+        ? {
+            ...current,
+            status: 'dikembalikan',
+            canRefund: false,
+            refundedAt,
+            statusReason: reason,
+          }
+        : current,
+    );
+    setHistoryTick((n) => n + 1);
+    retry();
+    notify(`Pesanan ${target.code} direfund.`);
+  };
+
   return (
     <>
-      <PageHeader title="Monitoring Pesanan" lead="Pantau seluruh pesanan di platform." readOnly />
+      <PageHeader title="Monitoring Pesanan" lead="Pantau seluruh pesanan di platform." />
 
       <p className="ad-info ad-info--bordered" role="note">
         <InfoIcon size={20} />
-        Admin hanya dapat memantau. Status pesanan diubah oleh pengguna dan penyedia.
+        Status pesanan diubah oleh pengguna, penyedia, dan sistem. Admin hanya dapat memproses
+        refund sengketa untuk pesanan berstatus Selesai.
       </p>
 
       <ul className="ad-summary" aria-label="Ringkasan status pesanan">
@@ -348,7 +608,9 @@ export default function LiveOrders() {
                         </td>
                         <td className="ad-nowrap">{formatSchedule(order.start)}</td>
                         <td>
-                          <Badge tone={meta.tone}>{meta.label}</Badge>
+                          <Badge tone={meta.tone}>
+                            {orderStatusLabel(order.status, order.statusReason)}
+                          </Badge>
                         </td>
                         <td className="ad-muted-cell ad-nowrap">{formatDate(order.createdAt)}</td>
                       </tr>
@@ -362,7 +624,19 @@ export default function LiveOrders() {
         )}
       </section>
 
-      <LiveOrderDrawer order={opened} onClose={() => setOpened(null)} />
+      <LiveOrderDrawer
+        order={opened}
+        historyTick={historyTick}
+        onClose={() => setOpened(null)}
+        onRequestRefund={() => setRefundTarget(opened)}
+      />
+
+      <RefundBookingDialog
+        key={refundTarget?.id ?? 'refund-closed'}
+        order={refundTarget}
+        onClose={() => setRefundTarget(null)}
+        onConfirm={handleRefund}
+      />
     </>
   );
 }

@@ -1,24 +1,17 @@
 import { Link } from 'react-router';
 import { formatRating } from '@/lib/format';
 import { formatLongDate } from '@/features/booking/schedule';
-import {
-  RESPONSE_HOURS,
-  isHourly,
-  normalizePhone,
-  priceLabel,
-  timeLabel,
-} from '@/features/booking/bookingDraft';
+import { isHourly, normalizePhone, priceLabel, timeLabel } from '@/features/booking/bookingDraft';
+import { PAYMENT_WINDOW_MINUTES } from '@/features/booking/payment';
 import { PATHS } from '@/routes/paths';
 import {
   CalendarIcon,
-  ClockIcon,
   InfoIcon,
   MapPinIcon,
   NoteIcon,
   StarFilledIcon,
   UserIcon,
 } from '@/components/ui/icons';
-import { PAYMENT_METHODS } from '@/features/booking/payment';
 import { ProviderAvatar } from '@/pages/customer/BookingParts';
 import { CostBreakdown } from './OrderSummary';
 import { StepHeading } from './StepParts';
@@ -37,7 +30,7 @@ function ReviewRow({ label, onEdit, editLabel, children }) {
   );
 }
 
-/** Langkah 4 — periksa kembali lalu kirim. */
+/** Langkah 4 — periksa kembali lalu lanjut ke halaman pembayaran. */
 export default function StepReview({
   profile,
   pkg,
@@ -49,20 +42,18 @@ export default function StepReview({
   total,
   update,
   errors,
-  unavailableMethods = [],
   goTo,
 }) {
   const hourly = isHourly(pkg);
   const phone = user.phone ?? `+62 ${normalizePhone(draft.phone)}`;
   const agreeError = errors['booking-agree'];
-  const paymentError = errors['booking-payment'];
 
   return (
     <>
       <StepHeading
         step={4}
         title="Periksa Kembali Pesanan Anda"
-        description="Pastikan semua detail sudah benar sebelum dikirim."
+        description="Pastikan semua detail sudah benar sebelum melanjutkan ke pembayaran."
       />
 
       <div className="review-grid">
@@ -74,9 +65,16 @@ export default function StepReview({
                 <span>
                   <strong>{profile.name}</strong>
                   <span className="review-provider__rating">
-                    <StarFilledIcon size={15} className="text-star" />
-                    <span className="visually-hidden">Rating</span>
-                    <strong>{formatRating(profile.rating)}</strong>({profile.reviewCount} ulasan)
+                    {profile.reviewCount > 0 ? (
+                      <>
+                        <StarFilledIcon size={15} className="text-star" />
+                        <span className="visually-hidden">Rating</span>
+                        <strong>{formatRating(profile.rating)}</strong>({profile.reviewCount}{' '}
+                        ulasan)
+                      </>
+                    ) : (
+                      'Belum ada ulasan'
+                    )}
                   </span>
                   <span>
                     {pkg.title} · {priceLabel(pkg)}
@@ -121,61 +119,29 @@ export default function StepReview({
             <CostBreakdown pkg={pkg} hours={hours} total={total} />
             <p className="field-hint field-hint--icon">
               <InfoIcon size={18} />
-              Harga final disepakati dengan penyedia.
+              <span>Total ini yang kamu bayar. Tidak ada tagihan tambahan setelah layanan.</span>
             </p>
           </section>
 
           <section className="booking-card" aria-labelledby="bayar-title">
             <h3 id="bayar-title" className="booking-card__title">
-              Metode Pembayaran
+              Pembayaran
             </h3>
-            <fieldset
-              className={`pay-methods${paymentError ? ' pay-methods--invalid' : ''}`}
-              aria-describedby={`bayar-note${paymentError ? ' booking-payment-error' : ''}`}
-            >
-              <legend className="visually-hidden">Pilih metode pembayaran</legend>
-              <div className="pay-methods__options">
-                {PAYMENT_METHODS.map((method, index) => {
-                  const off = unavailableMethods.includes(method.id);
-                  return (
-                    <label key={method.id} className={`pay-option${off ? ' pay-option--off' : ''}`}>
-                      <input
-                        id={index === 0 ? 'booking-payment' : undefined}
-                        type="radio"
-                        name="pembayaran"
-                        value={method.id}
-                        checked={draft.paymentMethod === method.id}
-                        disabled={off}
-                        onChange={() => update({ paymentMethod: method.id })}
-                      />
-                      <span>
-                        {method.label}
-                        <span className="pay-option__hint">
-                          {off ? 'Belum disediakan penyedia ini.' : method.hint}
-                        </span>
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
-            {paymentError && (
-              <p id="booking-payment-error" className="field-error">
-                {paymentError}
-              </p>
-            )}
-            <p id="bayar-note" className="field-hint field-hint--icon">
+            <p className="field-hint field-hint--icon">
               <InfoIcon size={18} />
-              Dibayar langsung ke penyedia, di luar platform. Rekening atau QRIS penyedia tampil di
-              detail pesanan setelah pesanan diterima.
+              <span>
+                Bayar lewat halaman pembayaran yang aman setelah menekan <strong>Bayar</strong>.
+                Selesaikan dalam {PAYMENT_WINDOW_MINUTES} menit; jadwal ditahan untukmu selama itu.
+              </span>
+            </p>
+            <p className="field-hint field-hint--icon">
+              <InfoIcon size={18} />
+              <span>
+                Uang diteruskan ke penyedia setelah layanan selesai. Bila pesanan dibatalkan setelah
+                dibayar, dana dikembalikan penuh.
+              </span>
             </p>
           </section>
-
-          <p className="response-note">
-            <ClockIcon size={18} strokeWidth={2.25} />
-            Penyedia punya waktu {RESPONSE_HOURS} jam untuk merespons. Jika tidak, pesanan batal
-            otomatis.
-          </p>
 
           <div>
             <label

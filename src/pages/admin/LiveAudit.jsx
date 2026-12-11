@@ -41,6 +41,8 @@ function targetHref(entry) {
       });
     case 'review':
       return buildAdminPath(PATHS.adminReviews, { cari });
+    case 'booking':
+      return buildAdminPath(PATHS.adminOrders, { cari });
     default:
       return PATHS.adminCategories;
   }

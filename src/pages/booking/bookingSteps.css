@@ -876,7 +876,59 @@ p.selection-note {
   }
 }
 
+.stepper__compact {
+  display: none;
+}
+
 @media (max-width: 640px) {
+  .stepper {
+    position: relative;
+    padding: 12px var(--space-3);
+  }
+
+  .stepper__compact {
+    display: grid;
+    gap: 8px;
+  }
+
+  .stepper__compact-text {
+    margin: 0;
+    color: var(--color-primary);
+    font-size: var(--font-size-sm);
+    font-weight: 700;
+    line-height: 20px;
+  }
+
+  .stepper__bar {
+    display: block;
+    width: 100%;
+    height: 6px;
+    overflow: hidden;
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+  }
+
+  .stepper__bar-fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-primary);
+    transition: width var(--t-ui) var(--ease-out);
+  }
+
+  .stepper__list {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    border: 0;
+    white-space: nowrap;
+  }
+
   .selected-package {
     flex-wrap: wrap;
   }

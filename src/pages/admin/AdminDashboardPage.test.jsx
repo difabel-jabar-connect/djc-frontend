@@ -71,6 +71,9 @@ describe('Dashboard Admin', () => {
       'href',
       '/admin/ulasan?tab=dilaporkan',
     );
+    expect(
+      todo.getByRole('link', { name: 'Buka: Pesanan menunggu pembayaran, 2' }),
+    ).toHaveAttribute('href', '/admin/pesanan?status=menunggu_bayar');
   });
 
   it('rentang waktu mengubah grafik tren pesanan', async () => {
@@ -166,15 +169,43 @@ describe('Dashboard Admin', () => {
   });
 
   it('mode live API: memuat metrik database, verifikasi penyedia, kelola kategori, moderasi ulasan, dan suspensi user', async () => {
+    fakeApi.admin.audit = [
+      {
+        id: 'aud-1',
+        action: 'verify_provider',
+        target_type: 'provider_profile',
+        target_id: 'aaaa2222-2222-4222-8222-222222222222',
+        note: 'Dokumen lengkap.',
+        created_at: '2026-10-20T09:00:00.000Z',
+        admin: { id: LIVE_ADMIN.id, name: LIVE_ADMIN.name },
+      },
+    ];
     vi.stubGlobal('fetch', vi.fn(fakeFetch));
     const user = userEvent.setup();
     renderAt('/admin', { user: LIVE_ADMIN });
 
-    // 1. Dashboard memuat metrik dari GET /admin/dashboard dan distribusi status live (bukan grafik dummy)
+    // 1. Dashboard memuat metrik dari GET /admin/dashboard dan distribusi 7 status pesanan baru
     expect(await screen.findByText('Yusuf Hidayat')).toBeVisible();
     const stats = within(screen.getByRole('region', { name: /ringkasan platform/i }));
     expect(stats.getByText('7')).toBeInTheDocument();
-    expect(screen.getByRole('list', { name: /distribusi status pesanan database/i })).toBeVisible();
+    expect(stats.getByText('Ditolak: 0')).toBeInTheDocument();
+    expect(stats.getByText(/rating 4,8/i)).toBeInTheDocument();
+    const activity = within(screen.getByRole('region', { name: /aktivitas terbaru/i }));
+    expect((await activity.findAllByRole('listitem'))[0]).toHaveTextContent(
+      /pengelola uptd ppsghd menyetujui deni setiawan sebagai penyedia/i,
+    );
+    const breakdown = within(
+      screen.getByRole('list', { name: /distribusi status pesanan database/i }),
+    );
+    expect(breakdown.getByText('Menunggu pembayaran')).toBeVisible();
+    expect(breakdown.getByText('Dibayar, menunggu jadwal')).toBeVisible();
+    expect(breakdown.getByText('Sedang dikerjakan')).toBeVisible();
+    expect(breakdown.getByText('Selesai')).toBeVisible();
+    expect(breakdown.getByText('Pembayaran kedaluwarsa')).toBeVisible();
+    expect(breakdown.getByText('Dibatalkan')).toBeVisible();
+    expect(breakdown.getByText('Dana dikembalikan')).toBeVisible();
+    expect(breakdown.queryByText('Menunggu Konfirmasi')).not.toBeInTheDocument();
+    expect(screen.getByText('Pesanan Batal').closest('.ad-mini-stat')).toHaveTextContent('2');
     expect(screen.queryByText(/207 pesanan/)).not.toBeInTheDocument();
 
     // 2. Verifikasi penyedia → GET /admin/providers/:id/nik & PUT /admin/providers/:id/verify
@@ -249,6 +280,7 @@ describe('Dashboard Admin', () => {
     expect(called).toEqual(
       expect.arrayContaining([
         'GET /admin/dashboard',
+        'GET /admin/audit',
         'GET /admin/providers',
         'GET /admin/providers/aaaa1111-1111-4111-8111-111111111111/nik',
         'POST /admin/providers',
