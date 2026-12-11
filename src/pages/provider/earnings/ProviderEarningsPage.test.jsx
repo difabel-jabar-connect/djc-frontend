@@ -443,7 +443,8 @@ describe('Halaman Pendapatan Penyedia', () => {
         available_at: '2026-12-13T05:00:00.000Z',
         // Catatan asli backend (ledgerRepository) lebih pendek dari label "Komisi platform (10%)".
         note: 'Komisi platform',
-        created_at: '2026-12-10T05:00:00.000Z',
+        // Dicatat beberapa milidetik setelah pendapatan, seperti di backend.
+        created_at: '2026-12-10T05:00:00.004Z',
         booking_id: 'booking-earn-1',
         booking_code: 'DJC-20261210-0001',
         service_title: 'Servis Kipas Angin',

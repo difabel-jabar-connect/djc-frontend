@@ -30,12 +30,23 @@ function normalizeNoteText(value) {
     .toLowerCase();
 }
 
+/** Baris berurutan untuk satu kejadian: waktu sama, atau pendapatan & komisi pesanan yang sama. */
+function sameEvent(a, b) {
+  if (a.created_at && b.created_at === a.created_at) return true;
+  return (
+    Boolean(a.booking_id) &&
+    a.booking_id === b.booking_id &&
+    a.type in SAME_TIME_RANK &&
+    b.type in SAME_TIME_RANK
+  );
+}
+
 function orderSameTimestampRows(rows) {
   const result = [];
   let i = 0;
   while (i < rows.length) {
     let j = i + 1;
-    while (j < rows.length && rows[i].created_at && rows[j].created_at === rows[i].created_at) {
+    while (j < rows.length && sameEvent(rows[i], rows[j])) {
       j += 1;
     }
     const group = rows.slice(i, j);
