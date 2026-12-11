@@ -22,14 +22,13 @@ const NOTES = {
 
 /** Catatan komunikasi untuk pelanggan, atau null bila jenis disabilitas tidak diketahui. */
 export function disabilityNote(type) {
-  const key = String(type ?? '')
-    .trim()
-    .toLowerCase();
+  const raw = String(type ?? '').trim();
+  const key = raw.toLowerCase();
   if (!key) return null;
-  return (
-    NOTES[key] ??
-    `Mitra Anda adalah penyandang disabilitas (${type}). Mohon berkomunikasi dengan jelas dan sabar.`
-  );
+  if (NOTES[key]) return NOTES[key];
+  const firstWord = key.replace(/^[^\p{L}\p{N}]+/u, '').split(/[^\p{L}\p{N}]+/u)[0];
+  if (firstWord && NOTES[firstWord]) return NOTES[firstWord];
+  return `Mitra Anda penyandang disabilitas: ${raw}. Mohon berkomunikasi dengan jelas dan sabar.`;
 }
 
 const getRecognition = () =>

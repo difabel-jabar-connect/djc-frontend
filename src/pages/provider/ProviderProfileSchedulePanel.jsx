@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import AddressDialog from '@/components/address/AddressDialog';
 import { PanelHead } from '@/components/dashboard/DashboardWidgets';
+import FilePicker from '@/components/ui/FilePicker';
 import { MapPinIcon } from '@/components/ui/icons';
 import { COMMUNICATION_PREF_OPTIONS } from '@/features/dashboard/providerDashboardAdapters';
 import {
@@ -320,14 +321,14 @@ export default function ProviderProfileSchedulePanel({
                 <label htmlFor={`${id}-photo-file`} className="form-label">
                   Foto/Avatar profil (JPG/PNG/WebP, maks 5 MB)
                 </label>
-                <input
-                  ref={photoInputRef}
+                <FilePicker
                   id={`${id}-photo-file`}
-                  className="form-input"
-                  type="file"
                   accept={PROVIDER_IMAGE_TYPES.join(',')}
                   disabled={photoBusy}
-                  onChange={(event) => setPhotoFile(event.target.files?.[0] ?? null)}
+                  file={photoFile}
+                  onChange={setPhotoFile}
+                  buttonLabel="Pilih foto"
+                  inputRef={photoInputRef}
                 />
               </div>
               <div className="form-field">

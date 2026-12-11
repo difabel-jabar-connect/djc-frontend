@@ -200,5 +200,18 @@ describe('adminAdapters', () => {
       known: false,
     });
     expect(audit.reason).toBe('Sengketa layanan tidak selesai.');
+
+    // Backend mengirim kode pesanan untuk target booking: dipakai sebagai label.
+    const withCode = fromApiAudit({
+      id: 'a-refund-2',
+      action: 'refund_booking',
+      target_type: 'booking',
+      target_id: '77777777-7777-4777-8777-000000000002',
+      target_code: 'DJC-48GKDX22',
+      note: null,
+      created_at: '2026-11-21T03:00:00.000Z',
+      admin: { id: 'u-admin', name: 'Admin PPSGHD' },
+    });
+    expect(withCode.target).toEqual({ kind: 'Pesanan', label: 'DJC-48GKDX22', known: true });
   });
 });

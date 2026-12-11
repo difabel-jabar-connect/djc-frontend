@@ -97,6 +97,8 @@ export default function ChatPanel({
     role === 'customer' ? disabilityNote(disabilityType ?? thread?.disabilityType) : null;
   const other = role === 'customer' ? 'provider' : 'customer';
   const [text, setText] = useState('');
+  const [dismissedNotes, setDismissedNotes] = useState(() => ({}));
+  const showNote = Boolean(note && !dismissedNotes[code]);
   const logRef = useRef(null);
   const inputRef = useRef(null);
   const lastTypingRef = useRef(0);
@@ -197,11 +199,19 @@ export default function ChatPanel({
         </span>
       </header>
 
-      {note && (
-        <p className="chat__note">
+      {showNote && (
+        <div className="chat__note">
           <InfoIcon size={18} aria-hidden="true" />
           <span>{note}</span>
-        </p>
+          <button
+            type="button"
+            className="chat__note-close"
+            aria-label="Tutup catatan"
+            onClick={() => setDismissedNotes((prev) => ({ ...prev, [code]: true }))}
+          >
+            ×
+          </button>
+        </div>
       )}
 
       {thread.error && (

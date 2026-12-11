@@ -273,8 +273,11 @@ export function fromApiAudit(row, names = new Map()) {
     targetType: row.target_type,
     target: {
       kind,
-      label: names.get(row.target_id) ?? `${kind} ${String(row.target_id ?? '').slice(0, 8)}`,
-      known: names.has(row.target_id),
+      label:
+        names.get(row.target_id) ??
+        row.target_code ??
+        `${kind} ${String(row.target_id ?? '').slice(0, 8)}`,
+      known: names.has(row.target_id) || Boolean(row.target_code),
     },
     reason: row.note ?? '',
     actor: { id: row.admin?.id, name, initials: initialsOf(name), color: avatarColor(name) },

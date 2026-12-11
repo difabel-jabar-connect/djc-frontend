@@ -588,6 +588,39 @@
     font-weight: 600;
   }
 
+  .earnings-table--history tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+  }
+
+  .earnings-table--history tbody td[data-label='Keterangan'] {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+
+  .earnings-table--history tbody td[data-label='Keterangan']::before,
+  .earnings-table--history tbody td[data-label='Aksi']::before {
+    content: none;
+  }
+
+  .earnings-table--history tbody td[data-label='Nominal'] {
+    justify-items: end;
+    text-align: right;
+  }
+
+  .earnings-table--history tbody td[data-label='Status'] {
+    grid-column: 1 / -1;
+  }
+
+  .earnings-table--history tbody td[data-label='Aksi'] {
+    grid-column: 1 / -1;
+    justify-items: end;
+  }
+
+  .earnings-table--history tbody td[data-label='Aksi'] .dash-btn {
+    width: auto;
+  }
+
   .earnings-banner__actions,
   .earnings-form__actions {
     width: 100%;

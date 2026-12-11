@@ -131,6 +131,17 @@ describe('ChatPanel tersambung ke backend', () => {
     expect(log.getByText('Saya sudah dekat.')).toBeInTheDocument();
   });
 
+  it('tombol Tutup catatan menyembunyikan catatan disabilitas', async () => {
+    const user = userEvent.setup();
+    renderRemote();
+
+    await screen.findByRole('log', { name: 'Siti Nurjanah' });
+    expect(screen.getByText(/mitra anda adalah teman tuli/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Tutup catatan' }));
+    expect(screen.queryByText(/mitra anda adalah teman tuli/i)).not.toBeInTheDocument();
+  });
+
   it('pesanan yang sudah tidak aktif di server hanya menampilkan riwayat', async () => {
     getBookingMessages.mockResolvedValueOnce({
       booking: { id: BOOKING, code: 'DJC-AAA111', status: 'completed', can_send: false },

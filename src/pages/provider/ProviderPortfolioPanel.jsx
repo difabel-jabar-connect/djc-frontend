@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { PanelHead } from '@/components/dashboard/DashboardWidgets';
+import FilePicker from '@/components/ui/FilePicker';
 import { PlusIcon, TrashIcon } from '@/components/ui/icons';
 import {
   PROVIDER_IMAGE_TYPES,
@@ -146,14 +147,14 @@ export default function ProviderPortfolioPanel({ portfolio, onCreate, onDelete }
               <label htmlFor={`${id}-file`} className="form-label">
                 Foto karya (maks 5 MB) *
               </label>
-              <input
-                ref={fileRef}
+              <FilePicker
                 id={`${id}-file`}
-                className="form-input"
-                type="file"
                 accept={PROVIDER_IMAGE_TYPES.join(',')}
                 disabled={busy}
-                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                file={file}
+                onChange={setFile}
+                buttonLabel="Pilih gambar"
+                inputRef={fileRef}
               />
             </div>
 

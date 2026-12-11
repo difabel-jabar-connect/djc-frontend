@@ -6,8 +6,8 @@ const EDGE_TOLERANCE = 1;
  * Untuk daftar navigasi yang bisa digeser mendatar di layar kecil:
  * - menandai `data-overflow-start` / `data-overflow-end` = "true" bila masih ada item tersembunyi
  *   di kiri/kanan, supaya CSS bisa menampilkan gradasi petunjuk geser;
- * - menggeser item aktif (`[aria-current]`) ke tengah setiap `activeKey` berubah, tanpa
- *   menggulir halaman.
+ * - menggeser item aktif (`[aria-current]` atau `[aria-selected="true"]`) ke tengah setiap
+ *   `activeKey` berubah, tanpa menggulir halaman.
  */
 export function useScrollOverflow(ref, activeKey) {
   useEffect(() => {
@@ -30,7 +30,7 @@ export function useScrollOverflow(ref, activeKey) {
 
   useEffect(() => {
     const el = ref.current;
-    const active = el?.querySelector('[aria-current]');
+    const active = el?.querySelector('[aria-current], [aria-selected="true"]');
     if (!active || el.scrollWidth <= el.clientWidth) return;
     const box = el.getBoundingClientRect();
     const item = active.getBoundingClientRect();

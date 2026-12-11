@@ -237,7 +237,32 @@
   gap: var(--space-2);
   margin-top: var(--space-5);
   overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
   border-bottom: 1px solid var(--color-border);
+}
+
+.section-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.section-tabs[data-overflow-end='true'] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+}
+
+.section-tabs[data-overflow-start='true'] {
+  mask-image: linear-gradient(to right, transparent, #000 32px);
+}
+
+.section-tabs[data-overflow-start='true'][data-overflow-end='true'] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 32px,
+    #000 calc(100% - 32px),
+    transparent
+  );
 }
 
 .section-tabs__link {

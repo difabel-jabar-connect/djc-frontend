@@ -22,6 +22,31 @@ const STATUS_OPTIONS = [
 ];
 
 const IMMEDIATE_TX_TYPES = new Set(['payout', 'payout_reversal', 'refund_clawback']);
+const SAME_TIME_RANK = { earning: -1, commission: 1 };
+
+function normalizeNoteText(value) {
+  return String(value ?? '')
+    .replace(/\s+/g, '')
+    .toLowerCase();
+}
+
+function orderSameTimestampRows(rows) {
+  const result = [];
+  let i = 0;
+  while (i < rows.length) {
+    let j = i + 1;
+    while (j < rows.length && rows[i].created_at && rows[j].created_at === rows[i].created_at) {
+      j += 1;
+    }
+    const group = rows.slice(i, j);
+    if (group.length > 1) {
+      group.sort((a, b) => (SAME_TIME_RANK[a.type] ?? 0) - (SAME_TIME_RANK[b.type] ?? 0));
+    }
+    result.push(...group);
+    i = j;
+  }
+  return result;
+}
 
 function formatTxStatus(tx, { includeAvailableAt = true } = {}) {
   if (IMMEDIATE_TX_TYPES.has(tx?.type)) return 'Berlaku';
@@ -295,7 +320,7 @@ export default function EarningsHistory({ type, status, onFilterChange }) {
       {!loading && items.length > 0 && (
         <>
           <div className="earnings-table-wrap">
-            <table className="earnings-table">
+            <table className="earnings-table earnings-table--history">
               <thead>
                 <tr>
                   <th scope="col">Tanggal</th>
@@ -306,19 +331,26 @@ export default function EarningsHistory({ type, status, onFilterChange }) {
                 </tr>
               </thead>
               <tbody>
-                {items.map((tx) => {
+                {orderSameTimestampRows(items).map((tx) => {
                   const amount = Number(tx.amount ?? 0);
                   const amountTone = amount >= 0 ? 'pos' : 'neg';
+                  const typeLabel = TRANSACTION_LABELS[tx.type] ?? tx.type;
                   const detailParts = [tx.booking_code, tx.service_title].filter(Boolean);
+                  const detailText = detailParts.join(' · ');
+                  const noteNorm = normalizeNoteText(tx.note);
+                  const showNote =
+                    Boolean(noteNorm) &&
+                    !normalizeNoteText(typeLabel).includes(noteNorm) &&
+                    noteNorm !== normalizeNoteText(detailText);
                   return (
                     <tr key={tx.id}>
                       <td data-label="Tanggal">{formatWib(tx.created_at)}</td>
                       <td data-label="Keterangan">
-                        <strong>{TRANSACTION_LABELS[tx.type] ?? tx.type}</strong>
+                        <strong>{typeLabel}</strong>
                         {detailParts.length > 0 && (
-                          <span className="earnings-tx-note">{detailParts.join(' · ')}</span>
+                          <span className="earnings-tx-note">{detailText}</span>
                         )}
-                        {tx.note && <span className="earnings-tx-note">{tx.note}</span>}
+                        {showNote && <span className="earnings-tx-note">{tx.note}</span>}
                       </td>
                       <td data-label="Nominal">
                         <span className={`earnings-amount earnings-amount--${amountTone}`}>

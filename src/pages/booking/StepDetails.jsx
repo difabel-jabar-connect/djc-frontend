@@ -375,7 +375,7 @@ export default function StepDetails({ profile, user, draft, update, errors }) {
           <div className="input-shell input-shell--area">
             <textarea
               id="catatan"
-              rows={3}
+              rows={5}
               maxLength={NOTE_MAX}
               className="input-shell__control"
               placeholder="Contoh: fokus bersihkan dapur dan kamar mandi, ada kucing di rumah."

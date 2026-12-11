@@ -25,12 +25,12 @@ export default function StarRatingInput({
   };
 
   const handleKeyDown = (event) => {
-    const current = value || 0;
+    const current = value || 1;
     const next = {
       ArrowRight: Math.min(current + 1, max),
       ArrowUp: Math.min(current + 1, max),
-      ArrowLeft: Math.max(current - 1, 1),
-      ArrowDown: Math.max(current - 1, 1),
+      ArrowLeft: value ? Math.max(value - 1, 1) : 1,
+      ArrowDown: value ? Math.max(value - 1, 1) : 1,
       Home: 1,
       End: max,
     }[event.key];

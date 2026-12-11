@@ -434,6 +434,47 @@ describe('Halaman Pendapatan Penyedia', () => {
     expect(screen.getByRole('tab', { name: 'Riwayat' })).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('riwayat tidak menduplikasi catatan yang sama dengan label dan mendahulukan earning pada waktu sama', async () => {
+    fakeApi.earnings.transactions = [
+      {
+        id: 'tx-comm',
+        type: 'commission',
+        amount: -15000,
+        available_at: '2026-12-13T05:00:00.000Z',
+        // Catatan asli backend (ledgerRepository) lebih pendek dari label "Komisi platform (10%)".
+        note: 'Komisi platform',
+        created_at: '2026-12-10T05:00:00.000Z',
+        booking_id: 'booking-earn-1',
+        booking_code: 'DJC-20261210-0001',
+        service_title: 'Servis Kipas Angin',
+        payout_id: null,
+        status: 'held',
+      },
+      {
+        id: 'tx-earn',
+        type: 'earning',
+        amount: 150000,
+        available_at: '2026-12-13T05:00:00.000Z',
+        note: 'DJC-20261210-0001 · Servis Kipas Angin',
+        created_at: '2026-12-10T05:00:00.000Z',
+        booking_id: 'booking-earn-1',
+        booking_code: 'DJC-20261210-0001',
+        service_title: 'Servis Kipas Angin',
+        payout_id: null,
+        status: 'held',
+      },
+    ];
+
+    renderAt('/dashboard/provider/pendapatan?tab=riwayat', { user: LIVE_PROVIDER });
+
+    await screen.findByText('+Rp150.000');
+    const rows = screen.getAllByRole('row').slice(1);
+    expect(within(rows[0]).getByText('Pendapatan pesanan')).toBeVisible();
+    expect(within(rows[0]).getAllByText('DJC-20261210-0001 · Servis Kipas Angin')).toHaveLength(1);
+    expect(within(rows[1]).getAllByText('Komisi platform (10%)')).toHaveLength(1);
+    expect(within(rows[1]).queryByText('Komisi platform')).not.toBeInTheDocument();
+  });
+
   it('akun demo lokal menampilkan pesan khusus tanpa memanggil API', () => {
     renderAt('/dashboard/provider/pendapatan', { user: DEMO_ACCOUNTS.provider });
 

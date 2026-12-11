@@ -606,6 +606,13 @@ html:has(.app-header) {
   .app-footer__col {
     grid-column: span 6;
   }
+
+  /* Cegah iOS memperbesar layar saat fokus input dengan ukuran font < 16 px. */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }
 
 /* ===== Tombol (Figma: Link/Button) ===== */
