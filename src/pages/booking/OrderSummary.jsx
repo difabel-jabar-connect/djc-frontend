@@ -109,9 +109,16 @@ export default function OrderSummary({
           <span>
             <strong>{provider.name}</strong>
             <span className="order-summary__muted">
-              <StarFilledIcon size={14} className="text-star" />
-              <span className="visually-hidden">Rating</span>
-              <strong>{formatRating(provider.rating)}</strong> · {provider.city}
+              {provider.reviewCount > 0 ? (
+                <>
+                  <StarFilledIcon size={14} className="text-star" />
+                  <span className="visually-hidden">Rating</span>
+                  <strong>{formatRating(provider.rating)}</strong>
+                </>
+              ) : (
+                'Belum ada ulasan'
+              )}{' '}
+              · {provider.city}
             </span>
           </span>
         </div>

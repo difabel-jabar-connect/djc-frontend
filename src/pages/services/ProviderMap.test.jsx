@@ -102,4 +102,29 @@ describe('ProviderMap: pin tanpa harga', () => {
     expect(cluster).toHaveTextContent('2');
     expect(cluster).not.toHaveTextContent(/Rp/);
   });
+
+  it('kartu terpilih memakai foto penyedia bila ada dan menampilkan Belum ada ulasan bila ulasan 0', async () => {
+    const user = userEvent.setup();
+    render(
+      <Harness
+        providers={[
+          {
+            ...PROVIDER,
+            photoUrl: 'https://res.cloudinary.test/siti.webp',
+            rating: 0,
+            reviewCount: 0,
+          },
+        ]}
+      />,
+    );
+    const pin = screen.getByRole('button', { name: /siti nurjanah, jahit/i });
+    pin.focus();
+    await user.keyboard('{Enter}');
+
+    const card = screen.getByRole('dialog', { name: 'Penyedia Siti Nurjanah' });
+    const img = card.querySelector('img.pm-card__avatar-img');
+    expect(img).toHaveAttribute('src', 'https://res.cloudinary.test/siti.webp');
+    expect(within(card).getByText('Belum ada ulasan')).toBeInTheDocument();
+    expect(card).not.toHaveTextContent(/0,0|\(0\)/);
+  });
 });

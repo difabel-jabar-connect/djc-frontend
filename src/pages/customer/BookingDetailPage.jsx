@@ -732,8 +732,15 @@ export default function BookingDetailPage() {
                 <div>
                   <p className="provider-mini__name">{provider.name}</p>
                   <p className="provider-mini__rating">
-                    <RatingStars value={provider.rating} />
-                    <strong>{formatRating(provider.rating)}</strong>({provider.reviewCount} ulasan)
+                    {provider.reviewCount > 0 ? (
+                      <>
+                        <RatingStars value={provider.rating} />
+                        <strong>{formatRating(provider.rating)}</strong>({provider.reviewCount}{' '}
+                        ulasan)
+                      </>
+                    ) : (
+                      'Belum ada ulasan'
+                    )}
                   </p>
                 </div>
               </div>

@@ -102,6 +102,7 @@ describe('Dashboard Penyedia', () => {
     renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
 
     expect(await ordersTable().findByText('Budi S.')).toBeVisible();
+    expect(ordersTable().getByText('10.00 WIB')).toBeVisible();
     expect(ordersTable().getByText('Baru dibayar')).toBeVisible();
 
     await user.click(
@@ -346,6 +347,7 @@ describe('Dashboard Penyedia', () => {
       await ordersTable().findByRole('button', { name: /^lihat pesanan budi s\., djc-/i }),
     );
     const detail = within(document.getElementById('pesanan-22222222-2222-4222-8222-222222222222'));
+    expect(detail.getByText(/10\.00 WIB/)).toBeVisible();
     expect(detail.getByText('Harga layanan')).toBeVisible();
     expect(detail.getByText('Rp150.000')).toBeVisible();
     expect(detail.getByText('Komisi platform (10%)')).toBeVisible();

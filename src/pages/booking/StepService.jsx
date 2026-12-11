@@ -26,10 +26,16 @@ export default function StepService({ profile, draft, update }) {
             <div>
               <p className="booking-provider__name">{profile.name}</p>
               <p className="booking-provider__meta">
-                <StarFilledIcon size={16} className="text-star" />
-                <span className="visually-hidden">Rating</span>
-                <strong>{formatRating(profile.rating)}</strong> ({profile.reviewCount} ulasan) ·{' '}
-                {profile.category}
+                {profile.reviewCount > 0 ? (
+                  <>
+                    <StarFilledIcon size={16} className="text-star" />
+                    <span className="visually-hidden">Rating</span>
+                    <strong>{formatRating(profile.rating)}</strong> ({profile.reviewCount} ulasan)
+                  </>
+                ) : (
+                  'Belum ada ulasan'
+                )}{' '}
+                · {profile.category}
               </p>
               <p className="booking-provider__meta">
                 <MapPinIcon size={16} />

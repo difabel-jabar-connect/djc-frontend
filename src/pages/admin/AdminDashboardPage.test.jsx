@@ -169,6 +169,17 @@ describe('Dashboard Admin', () => {
   });
 
   it('mode live API: memuat metrik database, verifikasi penyedia, kelola kategori, moderasi ulasan, dan suspensi user', async () => {
+    fakeApi.admin.audit = [
+      {
+        id: 'aud-1',
+        action: 'verify_provider',
+        target_type: 'provider_profile',
+        target_id: 'aaaa2222-2222-4222-8222-222222222222',
+        note: 'Dokumen lengkap.',
+        created_at: '2026-10-20T09:00:00.000Z',
+        admin: { id: LIVE_ADMIN.id, name: LIVE_ADMIN.name },
+      },
+    ];
     vi.stubGlobal('fetch', vi.fn(fakeFetch));
     const user = userEvent.setup();
     renderAt('/admin', { user: LIVE_ADMIN });
@@ -178,6 +189,11 @@ describe('Dashboard Admin', () => {
     const stats = within(screen.getByRole('region', { name: /ringkasan platform/i }));
     expect(stats.getByText('7')).toBeInTheDocument();
     expect(stats.getByText('Ditolak: 0')).toBeInTheDocument();
+    expect(stats.getByText(/rating 4,8/i)).toBeInTheDocument();
+    const activity = within(screen.getByRole('region', { name: /aktivitas terbaru/i }));
+    expect((await activity.findAllByRole('listitem'))[0]).toHaveTextContent(
+      /pengelola uptd ppsghd menyetujui deni setiawan sebagai penyedia/i,
+    );
     const breakdown = within(
       screen.getByRole('list', { name: /distribusi status pesanan database/i }),
     );
@@ -264,6 +280,7 @@ describe('Dashboard Admin', () => {
     expect(called).toEqual(
       expect.arrayContaining([
         'GET /admin/dashboard',
+        'GET /admin/audit',
         'GET /admin/providers',
         'GET /admin/providers/aaaa1111-1111-4111-8111-111111111111/nik',
         'POST /admin/providers',

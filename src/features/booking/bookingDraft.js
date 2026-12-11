@@ -22,7 +22,6 @@ export const BOOKING_STEPS = ['Pilih Layanan', 'Jadwal', 'Detail Pesanan', 'Tinj
 export const NOTE_MAX = 300;
 export const DEFAULT_DURATION = 2;
 export const DEFAULT_RADIUS_KM = 5;
-export const RESPONSE_HOURS = 24;
 export const PHONE_PATTERN = /^8\d{7,12}$/;
 
 const storageKey = (providerId) => `djc.booking.${providerId}`;
@@ -58,8 +57,13 @@ export const minHoursOf = (pkg) => (isHourly(pkg) ? Math.max(pkg.minHours ?? 1, 
 
 /** Jam mulai yang tersedia untuk tanggal & paket di draf (dari jadwal penyedia). */
 export function bookableSlots({ draft, profile, pkg, now }) {
+  const minHours = isHourly(pkg)
+    ? minHoursOf(pkg)
+    : Number.isFinite(pkg?.durationMin) && pkg.durationMin > 0
+      ? Math.max(1, Math.ceil(pkg.durationMin / 60))
+      : 1;
   return startSlotsFor(profile.availability, parseISODate(draft.date), {
-    minHours: minHoursOf(pkg),
+    minHours,
     ...(now ? { now } : {}),
   });
 }

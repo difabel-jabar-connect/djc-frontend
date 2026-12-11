@@ -210,6 +210,7 @@ describe('Pesan Layanan', () => {
     expect(bookingRequests()[0].body).not.toHaveProperty('payment_method');
     expect(payRequests()).toHaveLength(1);
     expect(openExternal).toHaveBeenCalledWith('https://pay.test/inv_booking-1');
+    expect(router.state.location.pathname).toBe('/bookings/DJC-TEST0001/pembayaran');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -228,7 +229,7 @@ describe('Pesan Layanan', () => {
     });
 
     const user = userEvent.setup();
-    renderAt('/pesan/rizki-maulana?tanggal=2026-10-21', customer);
+    const { router } = renderAt('/pesan/rizki-maulana?tanggal=2026-10-21', customer);
     await loaded();
     await next(user);
     await user.click(await screen.findByRole('button', { name: '10.00 WIB' }));
@@ -249,6 +250,7 @@ describe('Pesan Layanan', () => {
     releasePay();
     await vi.waitFor(() => expect(openExternal).toHaveBeenCalledTimes(1));
     expect(openExternal).toHaveBeenCalledWith('https://pay.test/inv_booking-1');
+    expect(router.state.location.pathname).toBe('/bookings/DJC-TEST0001/pembayaran');
     expect(payRequests()).toHaveLength(1);
   });
 

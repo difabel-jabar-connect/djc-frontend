@@ -96,6 +96,9 @@ const dateLabel = (date, today) =>
     ? 'Hari ini'
     : `${date.getDate()} ${MONTH[date.getMonth()]} ${date.getFullYear()}`;
 
+/** "10:00" → "10.00 WIB" (format tampilan jam pesanan). */
+const formatOrderTime = (time) => (time ? `${String(time).replace(':', '.')} WIB` : '');
+
 const NEVER_PAID_STATUSES = new Set(['pending_payment', 'expired']);
 const DEMO_PAID_STATUSES = new Set(['paid', 'in_progress', 'completed', 'refunded']);
 
@@ -776,12 +779,20 @@ export default function ProviderDashboardPage() {
             tone="amber"
             value={
               <span className="dash-stat__rating">
-                {formatRating(activeProfile.rating)}
-                <RatingStars value={activeProfile.rating} size={16} />
+                {activeProfile.reviewCount > 0 ? (
+                  <>
+                    {formatRating(activeProfile.rating)}
+                    <RatingStars value={activeProfile.rating} size={16} />
+                  </>
+                ) : (
+                  'Belum ada ulasan'
+                )}
               </span>
             }
           >
-            <span className="dash-muted">Dari {activeProfile.reviewCount} ulasan</span>
+            {activeProfile.reviewCount > 0 && (
+              <span className="dash-muted">Dari {activeProfile.reviewCount} ulasan</span>
+            )}
           </StatCard>
           <StatCard
             label="Pendapatan Bulan Ini"
@@ -865,7 +876,7 @@ export default function ProviderDashboardPage() {
                           </td>
                           <td data-label="Tanggal">
                             <strong className="dash-block">{dateLabel(order.date, today)}</strong>
-                            <span className="dash-muted">{order.startTime}</span>
+                            <span className="dash-muted">{formatOrderTime(order.startTime)}</span>
                           </td>
                           <td data-label="Status">
                             <StatusBadge tone={status.tone}>
@@ -935,7 +946,8 @@ export default function ProviderDashboardPage() {
                                 <dt>Jadwal & Kode</dt>
                                 <dd>
                                   {order.code} · {WEEKDAY_LONG[order.date.getDay()]},{' '}
-                                  {dateLabel(order.date, today)} · {order.startTime}
+                                  {dateLabel(order.date, today)} ·{' '}
+                                  {formatOrderTime(order.startTime)}
                                 </dd>
                               </div>
                               <div>

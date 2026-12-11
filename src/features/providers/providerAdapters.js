@@ -141,6 +141,7 @@ export function toPackage(service) {
     categorySlug: service.category?.slug ?? '',
     description: service.category?.name ?? '',
     estimate: estimateLabel(service.duration_estimate_min),
+    durationMin: service.duration_estimate_min ?? null,
   };
 }
 

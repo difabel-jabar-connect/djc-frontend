@@ -341,6 +341,7 @@ function BookingFlow({ profile, user }) {
       if (!payment?.pay_url) {
         throw new Error('Link pembayaran belum tersedia. Coba lagi di halaman pembayaran.');
       }
+      navigate(buildBookingPaymentPath(code), { replace: true });
       openExternal(payment.pay_url);
     } catch (error) {
       submittingRef.current = false;

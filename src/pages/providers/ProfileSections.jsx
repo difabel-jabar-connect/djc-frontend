@@ -52,7 +52,9 @@ export function StatsSection({ profile }) {
       icon: CircleCheckIcon,
     },
     profile.stats.onTime && { value: profile.stats.onTime, label: 'Tepat Waktu', icon: ClockIcon },
-    { value: formatRating(profile.rating), label: 'Rating Layanan', icon: StarOutlineIcon },
+    profile.reviewCount > 0
+      ? { value: formatRating(profile.rating), label: 'Rating Layanan', icon: StarOutlineIcon }
+      : { value: 'Belum ada', label: 'Ulasan pelanggan', icon: StarOutlineIcon },
   ].filter(Boolean);
 
   return (
@@ -138,7 +140,7 @@ export function ScheduleSection({ profile, days, selectedDate, onSelectDate }) {
         <div>
           <p className="info-note__title">Jam layanan: {profile.hours}</p>
           <p className="info-note__text">
-            Waktu dapat berubah, silakan konfirmasi terlebih dahulu.
+            Jam yang sudah dipesan orang lain tidak ditawarkan saat memesan.
           </p>
         </div>
       </div>

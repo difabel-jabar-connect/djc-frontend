@@ -125,7 +125,11 @@ function MapCard({ provider, onClose, style, below, focusOnOpen }) {
     >
       <div className="pm-card__banner" style={{ '--pm-accent': provider.avatarColor }}>
         <span className="pm-card__avatar" aria-hidden="true">
-          {provider.initials}
+          {provider.photoUrl ? (
+            <img className="pm-card__avatar-img" src={provider.photoUrl} alt="" />
+          ) : (
+            provider.initials
+          )}
         </span>
         {category && (
           <span className="pm-card__cat">
@@ -141,8 +145,14 @@ function MapCard({ provider, onClose, style, below, focusOnOpen }) {
         <div className="pm-card__title">
           <strong>{provider.name}</strong>
           <span className="pm-card__rating">
-            <StarFilledIcon size={14} aria-hidden="true" />
-            {formatRating(provider.rating)} <span>({provider.reviewCount})</span>
+            {provider.reviewCount > 0 ? (
+              <>
+                <StarFilledIcon size={14} aria-hidden="true" />
+                {formatRating(provider.rating)} <span>({provider.reviewCount})</span>
+              </>
+            ) : (
+              <span>Belum ada ulasan</span>
+            )}
           </span>
         </div>
         <p className="pm-card__address">

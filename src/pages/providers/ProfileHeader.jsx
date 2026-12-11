@@ -45,7 +45,8 @@ export default function ProfileHeader({ profile, selectedDate }) {
     profile.experience && { label: 'Pengalaman', value: profile.experience, icon: AwardIcon },
     {
       label: 'Pembayaran',
-      value: 'Langsung ke penyedia (tunai, transfer, atau QRIS sesuai yang disediakan)',
+      value:
+        'Bayar lewat platform saat memesan; dana diteruskan ke penyedia setelah layanan selesai.',
       icon: CreditCardIcon,
     },
   ].filter(Boolean);
@@ -96,9 +97,15 @@ export default function ProfileHeader({ profile, selectedDate }) {
             </div>
             <ul className="profile-card__meta">
               <li>
-                <StarFilledIcon size={18} className="text-star" />
-                <span className="visually-hidden">Rating</span>
-                <strong>{formatRating(profile.rating)}</strong>({profile.reviewCount} ulasan)
+                {profile.reviewCount > 0 ? (
+                  <>
+                    <StarFilledIcon size={18} className="text-star" />
+                    <span className="visually-hidden">Rating</span>
+                    <strong>{formatRating(profile.rating)}</strong>({profile.reviewCount} ulasan)
+                  </>
+                ) : (
+                  'Belum ada ulasan'
+                )}
               </li>
               <li>
                 {profile.categoryIcon && (
@@ -140,9 +147,12 @@ export default function ProfileHeader({ profile, selectedDate }) {
             </Link>
             <Link to={`${PATHS.about}#kontak`} className="btn btn--outline btn--md">
               <MessageIcon strokeWidth={2.25} />
-              Hubungi
+              Hubungi Pengelola
             </Link>
           </div>
+          <p className="profile-card__hint">
+            Chat dengan penyedia tersedia setelah pesanan dibayar.
+          </p>
         </div>
       </div>
 

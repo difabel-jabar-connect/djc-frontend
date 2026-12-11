@@ -65,9 +65,16 @@ export default function StepReview({
                 <span>
                   <strong>{profile.name}</strong>
                   <span className="review-provider__rating">
-                    <StarFilledIcon size={15} className="text-star" />
-                    <span className="visually-hidden">Rating</span>
-                    <strong>{formatRating(profile.rating)}</strong>({profile.reviewCount} ulasan)
+                    {profile.reviewCount > 0 ? (
+                      <>
+                        <StarFilledIcon size={15} className="text-star" />
+                        <span className="visually-hidden">Rating</span>
+                        <strong>{formatRating(profile.rating)}</strong>({profile.reviewCount}{' '}
+                        ulasan)
+                      </>
+                    ) : (
+                      'Belum ada ulasan'
+                    )}
                   </span>
                   <span>
                     {pkg.title} · {priceLabel(pkg)}

@@ -373,4 +373,41 @@ describe('Halaman Menunggu Pembayaran', () => {
       await screen.findByRole('heading', { level: 1, name: 'Pembayaran berhasil' }),
     ).toBeVisible();
   });
+
+  it('pengumuman pembaca layar memakai floor menit dan pesan kurang dari 1 menit', async () => {
+    fakeApi.bookings = [
+      apiBooking({
+        payment: {
+          due_at: '2026-12-10T07:27:01.000Z', // 27:01 tersisa
+          paid_at: null,
+          refunded_at: null,
+          pay_url: 'https://pay.test/inv_22222222-2222-4222-8222-222222222202',
+        },
+      }),
+    ];
+
+    const view = renderAt('/bookings/DJC-0002/pembayaran', backendCustomer);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Menunggu pembayaran' }),
+    ).toBeVisible();
+    expect(screen.getByText('Sisa waktu 27 menit')).toBeInTheDocument();
+    view.unmount();
+
+    fakeApi.bookings = [
+      apiBooking({
+        payment: {
+          due_at: '2026-12-10T07:00:45.000Z', // 00:45 tersisa (< 1 menit)
+          paid_at: null,
+          refunded_at: null,
+          pay_url: 'https://pay.test/inv_22222222-2222-4222-8222-222222222202',
+        },
+      }),
+    ];
+
+    renderAt('/bookings/DJC-0002/pembayaran', backendCustomer);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Menunggu pembayaran' }),
+    ).toBeVisible();
+    expect(screen.getByText('Sisa waktu kurang dari 1 menit')).toBeInTheDocument();
+  });
 });

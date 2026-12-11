@@ -1,5 +1,6 @@
 import { forwardRef } from 'react';
-import { BOOKING_STEPS, RESPONSE_HOURS } from '@/features/booking/bookingDraft';
+import { BOOKING_STEPS } from '@/features/booking/bookingDraft';
+import { PAYMENT_WINDOW_MINUTES } from '@/features/booking/payment';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -117,8 +118,10 @@ export function BookingAssurance() {
           <span className="icon-tile" aria-hidden="true">
             <ClockIcon size={20} />
           </span>
-          <strong>Respons maks. {RESPONSE_HOURS} jam</strong>
-          <span>Anda akan mendapat notifikasi saat penyedia merespons.</span>
+          <strong>Bayar dalam {PAYMENT_WINDOW_MINUTES} menit</strong>
+          <span>
+            Jadwal ditahan selama Anda membayar. Dana dikembalikan penuh bila pesanan dibatalkan.
+          </span>
         </div>
       </div>
     </>

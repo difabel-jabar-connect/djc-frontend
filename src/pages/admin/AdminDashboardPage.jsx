@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { StatCard, Trend } from '@/components/dashboard/DashboardWidgets';
 import {
@@ -13,6 +13,8 @@ import {
   UsersIcon,
 } from '@/components/ui/icons';
 import { useAdmin } from '@/context/useAdmin';
+import { fromApiAudit } from '@/features/admin/adminAdapters';
+import { listAdminAudit } from '@/features/admin/adminApi';
 import { AUDIT_ACTIONS, ORDER_TREND, PLATFORM_STATS } from '@/features/admin/adminData';
 import {
   formatDate,
@@ -23,6 +25,7 @@ import {
 } from '@/features/admin/adminFormat';
 import { BOOKING_STATUS } from '@/features/booking/customerBookings';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { formatRating } from '@/lib/format';
 import { PATHS, buildAdminPath } from '@/routes/paths';
 import { AuditActionIcon, Badge, CategoryIcon, FilterSelect, PersonCell } from './AdminParts';
 
@@ -227,9 +230,56 @@ function activitySentence(entry) {
 /** Dashboard Admin UPTD PPSGHD (desain Admin Dashboard). */
 export default function AdminDashboardPage() {
   useDocumentTitle('Dashboard Admin');
-  const { actor, verifications, reviews, categories, orders, audit, live, dashboardStats } =
+  const { actor, users, verifications, reviews, categories, orders, audit, live, dashboardStats } =
     useAdmin();
   const [range, setRange] = useState('30');
+  const [liveAudit, setLiveAudit] = useState(() => ({
+    status: live ? 'loading' : 'ready',
+    rows: [],
+  }));
+
+  useEffect(() => {
+    if (!live) return undefined;
+    const controller = new AbortController();
+    let ignore = false;
+    setLiveAudit((prev) => ({ ...prev, status: 'loading' }));
+    listAdminAudit({ limit: 4, signal: controller.signal })
+      .then((page) => {
+        if (ignore) return;
+        setLiveAudit({ status: 'ready', rows: page.items });
+      })
+      .catch((error) => {
+        if (ignore || error?.name === 'AbortError') return;
+        setLiveAudit({ status: 'error', rows: [] });
+      });
+    return () => {
+      ignore = true;
+      controller.abort();
+    };
+  }, [live]);
+
+  const names = useMemo(
+    () =>
+      new Map([
+        ...users.map((u) => [u.id, u.name]),
+        ...verifications.map((v) => [v.id, v.name]),
+        ...reviews.map((r) => [r.id, r.bookingCode]),
+        ...categories.map((c) => [c.id, c.name]),
+      ]),
+    [users, verifications, reviews, categories],
+  );
+
+  const recentAudit = useMemo(() => {
+    if (!live) return audit.filter((entry) => Boolean(AUDIT_ACTIONS[entry.action])).slice(0, 4);
+    return liveAudit.rows
+      .map((row) => fromApiAudit(row, names))
+      .filter((entry) => Boolean(AUDIT_ACTIONS[entry.action]))
+      .slice(0, 4);
+  }, [live, audit, liveAudit.rows, names]);
+
+  const reviewsStats = dashboardStats?.reviews;
+  const averageRating = Number(reviewsStats?.average_rating ?? 0);
+  const hasReviewRating = reviewsStats?.total !== 0 && averageRating > 0;
 
   const pending = verifications
     .filter((v) => v.status === 'menunggu')
@@ -348,8 +398,8 @@ export default function AdminDashboardPage() {
         >
           {live ? (
             <span className="dash-muted">
-              Selesai: {fmt(completedOrdersCount)} · Rating{' '}
-              {dashboardStats?.reviews?.average_rating ?? 0}
+              Selesai: {fmt(completedOrdersCount)} ·{' '}
+              {hasReviewRating ? `Rating ${formatRating(averageRating)}` : 'Belum ada ulasan'}
             </span>
           ) : (
             <Trend value={PLATFORM_STATS.ordersThisMonth.trend} />
@@ -446,9 +496,17 @@ export default function AdminDashboardPage() {
               <ArrowRightIcon size={18} />
             </Link>
           </div>
-          {audit.length ? (
+          {live && liveAudit.status === 'loading' ? (
+            <p className="ad-panel-empty" role="status">
+              Memuat aktivitas…
+            </p>
+          ) : live && liveAudit.status === 'error' ? (
+            <p className="ad-panel-empty" role="alert">
+              Aktivitas belum bisa dimuat.
+            </p>
+          ) : recentAudit.length ? (
             <ol className="ad-activity">
-              {audit.slice(0, 4).map((entry) => (
+              {recentAudit.map((entry) => (
                 <li key={entry.id}>
                   <span
                     className={`ad-activity__icon tone-${AUDIT_ACTIONS[entry.action].tone}`}
@@ -464,7 +522,7 @@ export default function AdminDashboardPage() {
               ))}
             </ol>
           ) : (
-            <p className="ad-panel-empty">Belum ada aktivitas pada sesi ini.</p>
+            <p className="ad-panel-empty">Belum ada aktivitas.</p>
           )}
         </section>
       </div>

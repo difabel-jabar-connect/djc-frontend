@@ -2,8 +2,15 @@
  * Data contoh Pengaturan Admin (desain Pengaturan: Profil, Keamanan, Notifikasi,
  * Informasi Platform, Aturan Sistem). Ganti dengan API pengaturan setelah tersedia.
  */
-import { RESPONSE_HOURS } from '@/features/booking/bookingDraft';
+import { PAYMENT_WINDOW_MINUTES } from '@/features/booking/payment';
+import { formatRupiah } from '@/lib/format';
 import { INVITE_HOURS } from './accountForm';
+
+export const CONFIRM_HOURS = 24;
+export const COMMISSION_PERCENT = 10;
+export const PAYOUT_MIN = 50000;
+export const PAYOUT_FEE = 2500;
+export const HOLD_HOURS = 72;
 
 export const AVATAR_COLOR_OPTIONS = [
   // Palet A: semua pilihan dari keluarga warna merek (navy, biru, slate, hijau, amber).
@@ -59,8 +66,8 @@ export const SAMPLE_NOTIFICATION_PREFS = [
   },
   {
     id: 'pesanan',
-    label: 'Pesanan Menunggu lebih dari 20 jam',
-    description: 'Sebelum dibatalkan otomatis oleh Sistem.',
+    label: 'Pencairan dana gagal atau macet',
+    description: 'Saat transfer ke rekening penyedia gagal atau tertahan lebih dari 24 jam.',
     app: true,
     email: false,
   },
@@ -125,15 +132,21 @@ export const PLATFORM_FIELDS = {
 export const SYSTEM_RULES = [
   {
     icon: 'clock',
-    label: 'Batas respons pesanan',
-    value: `${RESPONSE_HOURS} jam`,
-    note: 'Pesanan Menunggu dibatalkan otomatis oleh Sistem.',
+    label: 'Batas pembayaran',
+    value: `${PAYMENT_WINDOW_MINUTES} menit`,
+    note: 'Pesanan yang belum dibayar kedaluwarsa otomatis dan jadwalnya dilepas.',
+  },
+  {
+    icon: 'clock',
+    label: 'Konfirmasi pelanggan',
+    value: `${CONFIRM_HOURS} jam`,
+    note: 'Setelah penyedia menandai selesai. Bila tidak dikonfirmasi, pesanan selesai otomatis.',
   },
   {
     icon: 'phone',
     label: 'Kontak & alamat penyedia',
-    value: 'Diterima / Berjalan',
-    note: 'Terbuka hanya saat pesanan berstatus Diterima atau Berjalan.',
+    value: 'Setelah dibayar',
+    note: 'Terbuka setelah pembayaran diterima dan ditutup lagi setelah layanan selesai.',
   },
   {
     icon: 'review',
@@ -144,8 +157,14 @@ export const SYSTEM_RULES = [
   {
     icon: 'wallet',
     label: 'Pembayaran',
-    value: 'Langsung ke penyedia',
-    note: 'Dilakukan di luar platform.',
+    value: 'Lewat platform',
+    note: `Pelanggan membayar di muka. Komisi platform ${COMMISSION_PERCENT}%.`,
+  },
+  {
+    icon: 'wallet',
+    label: 'Pencairan dana',
+    value: `Min. ${formatRupiah(PAYOUT_MIN)}`,
+    note: `Dana bisa dicairkan ${HOLD_HOURS} jam setelah pesanan selesai. Biaya transfer ${formatRupiah(PAYOUT_FEE)}; pencairan otomatis tiap Senin 08.00 WIB.`,
   },
   {
     icon: 'mail',

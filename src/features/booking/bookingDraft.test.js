@@ -1,5 +1,6 @@
 import {
   BOOKING_STEPS,
+  bookableSlots,
   createDraft,
   draftToApiPayload,
   draftToBooking,
@@ -226,5 +227,53 @@ describe('Alur bayar dulu (bookingDraft)', () => {
     expect(mapped.allowedActions).toEqual(['pay', 'cancel']);
     expect(mapped).not.toHaveProperty('autoCancelHours');
     expect(mapped).not.toHaveProperty('payment');
+  });
+});
+
+describe('bookableSlots sesuai estimasi durasi paket non-per-jam', () => {
+  const schedProfile = {
+    availability: [{ day_of_week: 3, start_time: '09:00', end_time: '17:00' }],
+  };
+  const schedDraft = { date: '2026-10-21' };
+  const now = new Date(2026, 9, 19, 8, 0);
+
+  it('paket non-per-jam estimasi 240 menit pada jadwal 09:00–17:00 → jam mulai terakhir 13.00', () => {
+    const slots = bookableSlots({
+      draft: schedDraft,
+      profile: schedProfile,
+      pkg: { id: 'p-fixed', priceUnit: null, durationMin: 240 },
+      now,
+    });
+    expect(slots.at(-1)?.slot).toBe('13.00');
+  });
+
+  it('paket non-per-jam estimasi 90 menit pada jadwal 09:00–17:00 → jam mulai terakhir 15.00', () => {
+    const slots = bookableSlots({
+      draft: schedDraft,
+      profile: schedProfile,
+      pkg: { id: 'p-90', priceUnit: null, durationMin: 90 },
+      now,
+    });
+    expect(slots.at(-1)?.slot).toBe('15.00');
+  });
+
+  it('paket non-per-jam tanpa estimasi → jam mulai terakhir 16.00', () => {
+    const slots = bookableSlots({
+      draft: schedDraft,
+      profile: schedProfile,
+      pkg: { id: 'p-none', priceUnit: null, durationMin: null },
+      now,
+    });
+    expect(slots.at(-1)?.slot).toBe('16.00');
+  });
+
+  it('paket per jam tetap memakai minHoursOf(pkg)', () => {
+    const slots = bookableSlots({
+      draft: schedDraft,
+      profile: schedProfile,
+      pkg: { id: 'p-hourly', priceUnit: 'jam', minHours: 2, durationMin: 240 },
+      now,
+    });
+    expect(slots.at(-1)?.slot).toBe('15.00');
   });
 });

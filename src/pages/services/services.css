@@ -418,12 +418,12 @@
 }
 
 /* Tombol Filter hanya di HP: kelima filter dilipat supaya hasil pencarian langsung terlihat. */
-.search-panel__filters-toggle {
+.btn.search-panel__filters-toggle {
   display: none;
 }
 
 @media (max-width: 640px) {
-  .search-panel__filters-toggle {
+  .btn.search-panel__filters-toggle {
     display: inline-flex;
     width: 100%;
     justify-content: center;

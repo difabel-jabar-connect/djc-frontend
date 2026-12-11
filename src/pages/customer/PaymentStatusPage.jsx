@@ -327,7 +327,7 @@ export default function PaymentStatusPage() {
   const providerId = booking.providerId || provider.id;
   const routePayError = !dismissedRouteError ? location.state?.payError : null;
   const remainingMs = payDueAt ? new Date(payDueAt).getTime() - serverNowMs(booking, now) : 0;
-  const remainingMinutes = remainingMs > 0 ? Math.ceil(remainingMs / 60000) : 0;
+  const remainingMinutes = remainingMs > 0 ? Math.floor(remainingMs / 60000) : 0;
 
   if (PAID_STATUSES.includes(booking.status)) {
     return (
@@ -520,9 +520,11 @@ export default function PaymentStatusPage() {
             <p className="payment-status__deadline">Bayar sebelum {formatWib(payDueAt)}</p>
           </div>
 
-          {remainingMinutes > 0 && (
+          {remainingMs > 0 && (
             <p className="visually-hidden" aria-live="polite" aria-atomic="true">
-              Sisa waktu {remainingMinutes} menit
+              {remainingMinutes >= 1
+                ? `Sisa waktu ${remainingMinutes} menit`
+                : 'Sisa waktu kurang dari 1 menit'}
             </p>
           )}
 
