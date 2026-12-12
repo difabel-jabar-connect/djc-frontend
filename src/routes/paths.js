@@ -24,6 +24,7 @@ export const PATHS = {
   bookingChat: '/bookings/:code/chat',
   providerDashboard: '/dashboard/provider',
   providerOrders: '/dashboard/provider/pesanan',
+  providerSchedule: '/dashboard/provider/jadwal',
   providerChat: '/dashboard/provider/chat',
   providerChatThread: '/dashboard/provider/chat/:code',
   providerEarnings: '/dashboard/provider/pendapatan',

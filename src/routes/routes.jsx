@@ -129,6 +129,7 @@ export const routes = [
             children: [
               { path: PATHS.providerDashboard, element: <ProviderDashboardPage /> },
               { path: PATHS.providerOrders, element: <ProviderDashboardPage view="orders" /> },
+              { path: PATHS.providerSchedule, element: <ProviderDashboardPage view="schedule" /> },
               {
                 path: PATHS.providerChat,
                 element: <ProviderChatPage />,

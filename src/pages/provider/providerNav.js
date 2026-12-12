@@ -52,7 +52,7 @@ export function providerNavItems({ page, activeHash = '', newCount = 0, chatUnre
       to: PATHS.providerEarnings,
       current: page === 'earnings',
     },
-    { label: 'Jadwal', icon: CalendarIcon, ...section('#jadwal') },
+    { label: 'Jadwal', icon: CalendarIcon, to: PATHS.providerSchedule },
     { label: 'Ulasan', icon: StarOutlineIcon, ...section('#ulasan') },
     { label: 'Pengaturan', icon: SettingsIcon, ...section('#pengaturan') },
   ];
@@ -68,7 +68,7 @@ export function providerTabItems({ newCount = 0, chatUnread = 0 } = {}) {
       badge: newCount,
       badgeLabel: 'baru',
     },
-    { label: 'Jadwal', icon: CalendarIcon, to: `${PATHS.providerDashboard}#jadwal`, plain: true },
+    { label: 'Jadwal', icon: CalendarIcon, to: PATHS.providerSchedule },
     {
       label: 'Chat',
       icon: ChatIcon,
