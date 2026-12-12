@@ -848,6 +848,33 @@
   display: none;
 }
 
+.detail-quick-contact {
+  display: none;
+}
+
+/* Selektor ganda: .link-button di global.css bisa termuat setelah file ini. */
+.link-button.link-button--danger {
+  color: var(--color-danger);
+}
+
+.detail-help {
+  display: grid;
+  gap: 4px;
+  padding: var(--space-3) 4px 0;
+}
+
+.detail-help__title {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+
+.detail-help__text {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
 .detail-aside__actions .btn {
   min-height: 52px;
   font-weight: 700;
@@ -1036,6 +1063,34 @@
 
   .detail-actions--desktop {
     display: none;
+  }
+
+  .detail-quick-contact {
+    display: flex;
+    gap: 8px;
+  }
+
+  /* Chat sudah ada di bawah status (kontak cepat): jangan diulang di kartu Kontak & Lokasi. */
+  .booking-detail:has(.detail-quick-contact) .detail-aside .chat-button,
+  .booking-detail:has(.detail-quick-contact) .detail-aside .chat-button + .detail-aside__hint {
+    display: none;
+  }
+
+  .detail-quick-contact .chat-button {
+    flex: 1;
+  }
+
+  /* Selektor ganda: padding bawaan .btn tidak boleh menyusutkan ikon di tombol 52px. */
+  .detail-quick-contact .detail-quick-contact__phone {
+    flex: none;
+    width: 52px;
+    min-height: 52px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .detail-quick-contact__phone svg {
+    flex: none;
   }
 }
 

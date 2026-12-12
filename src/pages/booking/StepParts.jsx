@@ -1,14 +1,7 @@
 import { forwardRef } from 'react';
 import { BOOKING_STEPS } from '@/features/booking/bookingDraft';
 import { PAYMENT_WINDOW_MINUTES } from '@/features/booking/payment';
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  ClipboardCheckIcon,
-  ClockIcon,
-  LogInIcon,
-  ShieldIcon,
-} from '@/components/ui/icons';
+import { ArrowLeftIcon, ArrowRightIcon, ClockIcon, LogInIcon } from '@/components/ui/icons';
 
 /** Judul langkah ("Langkah 2 dari 4"); difokuskan setiap pindah langkah. */
 export function StepHeading({ step, title, description }) {
@@ -53,18 +46,24 @@ export const ErrorSummary = forwardRef(function ErrorSummary({ errors }, ref) {
 });
 
 /** Tombol Kembali + Lanjut di bawah setiap langkah (`back` = elemen kembali kustom). */
-export function StepNav({ back, onBack, backLabel = 'Kembali', next }) {
+export function StepNav({ back, onBack, backLabel = 'Kembali', summary, next }) {
   return (
     <div className="step-nav">
       {back ??
         (onBack ? (
           <button type="button" className="btn btn--outline step-nav__back" onClick={onBack}>
             <ArrowLeftIcon />
-            {backLabel}
+            <span className="step-nav__label">{backLabel}</span>
           </button>
         ) : (
           <span />
         ))}
+      {summary && (
+        <p className="step-nav__summary">
+          <span>Total</span>
+          <strong>{summary}</strong>
+        </p>
+      )}
       {next ?? (
         <button type="submit" className="btn btn--primary step-nav__next">
           Lanjut
@@ -96,34 +95,16 @@ export function GuestLoginNote() {
 /** Info di bawah ringkasan (langkah 1–3). */
 export function BookingAssurance() {
   return (
-    <>
-      <div className="booking-note">
-        <span className="icon-tile icon-tile--primary" aria-hidden="true">
-          <ClipboardCheckIcon size={22} />
+    <div className="booking-perks">
+      <div>
+        <span className="icon-tile" aria-hidden="true">
+          <ClockIcon size={20} />
         </span>
+        <strong>Bayar dalam {PAYMENT_WINDOW_MINUTES} menit</strong>
         <span>
-          <strong>Form sederhana dan mudah diisi</strong>
-          <span className="booking-note__text">Bisa diisi dengan keyboard atau pembaca layar.</span>
+          Jadwal ditahan selama Anda membayar. Dana dikembalikan penuh bila pesanan dibatalkan.
         </span>
       </div>
-      <div className="booking-perks">
-        <div>
-          <span className="icon-tile" aria-hidden="true">
-            <ShieldIcon size={20} />
-          </span>
-          <strong>Data aman</strong>
-          <span>Data Anda terenkripsi.</span>
-        </div>
-        <div>
-          <span className="icon-tile" aria-hidden="true">
-            <ClockIcon size={20} />
-          </span>
-          <strong>Bayar dalam {PAYMENT_WINDOW_MINUTES} menit</strong>
-          <span>
-            Jadwal ditahan selama Anda membayar. Dana dikembalikan penuh bila pesanan dibatalkan.
-          </span>
-        </div>
-      </div>
-    </>
+    </div>
   );
 }

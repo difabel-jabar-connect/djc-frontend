@@ -78,7 +78,7 @@ function bannerCopy(booking, provider) {
     case 'dibayar':
       return {
         title: 'Pembayaran diterima',
-        text: `${provider.name} ${comesToCustomer(booking) ? 'akan datang' : 'siap melayani'} sesuai jadwal. Kontak dan alamat penyedia sudah bisa dilihat.`,
+        text: `${provider.name} ${comesToCustomer(booking) ? 'akan datang' : 'siap melayani'} sesuai jadwal. ${booking.contact?.address ? 'Kontak dan alamat penyedia' : 'Kontak penyedia'} sudah bisa dilihat.`,
       };
     case 'berjalan':
       if (booking.providerDoneAt) {
@@ -198,7 +198,7 @@ function StatusTimeline({ history }) {
 }
 
 /** Chat real-time dengan penyedia (pengganti WhatsApp); setelah pesanan ditutup = riwayat. */
-function ChatButton({ booking, provider }) {
+function ChatButton({ booking, provider, hint = true }) {
   useChatStore();
   const unread = unreadCount(getThread(booking.code), 'customer');
   const open = CHAT_OPEN_STATUSES.includes(booking.status);
@@ -217,13 +217,52 @@ function ChatButton({ booking, provider }) {
           </span>
         )}
       </Link>
-      {open && (
+      {open && hint && (
         <p className="detail-aside__hint">
           Tanya jadwal, lokasi, atau detail pekerjaan langsung lewat chat. Pesan masuk secara
           real-time.
         </p>
       )}
     </>
+  );
+}
+
+function QuickContact({ booking, provider }) {
+  if (!CHAT_OPEN_STATUSES.includes(booking.status)) return null;
+  const phone = CONTACT_VISIBLE.includes(booking.status) ? booking.contact?.phone : null;
+  return (
+    <div className="detail-quick-contact">
+      <ChatButton booking={booking} provider={provider} hint={false} />
+      {phone && (
+        <a
+          href={`tel:${phone}`}
+          className="btn btn--outline detail-quick-contact__phone"
+          aria-label={`Telepon ${provider.name}, ${phone}`}
+        >
+          <PhoneIcon />
+        </a>
+      )}
+    </div>
+  );
+}
+
+function CancelHelp({ booking, onCancel }) {
+  return (
+    <section className="detail-help" aria-labelledby="detail-help-title">
+      <h2 id="detail-help-title" className="detail-help__title">
+        Perlu membatalkan?
+      </h2>
+      <p className="detail-help__text">{cancelHint(booking)}</p>
+      <button
+        type="button"
+        className="link-button link-button--flush link-button--danger"
+        aria-label={`Batalkan pesanan ${booking.code}`}
+        onClick={onCancel}
+      >
+        <XCircleIcon size={18} />
+        Batalkan pesanan
+      </button>
+    </section>
   );
 }
 
@@ -353,7 +392,6 @@ function BookingActions({
   provider,
   canPay,
   canConfirm,
-  canCancel,
   canReview,
   onOpenDialog,
   className = '',
@@ -362,7 +400,7 @@ function BookingActions({
     booking.status,
   );
   const showReviewedNote = booking.status === 'selesai' && booking.reviewed;
-  if (!canPay && !canConfirm && !canCancel && !canReview && !canReorder && !showReviewedNote) {
+  if (!canPay && !canConfirm && !canReview && !canReorder && !showReviewedNote) {
     return null;
   }
   return (
@@ -388,20 +426,6 @@ function BookingActions({
               Otomatis selesai pada {formatWib(booking.confirmDueAt)}.
             </p>
           )}
-        </>
-      )}
-      {canCancel && (
-        <>
-          <button
-            type="button"
-            className="btn btn--danger btn--block"
-            aria-label={`Batalkan pesanan ${booking.code}`}
-            onClick={() => onOpenDialog('cancel')}
-          >
-            <XCircleIcon />
-            Batalkan Pesanan
-          </button>
-          <p className="detail-aside__hint">{cancelHint(booking)}</p>
         </>
       )}
       {canReview && (
@@ -644,11 +668,12 @@ export default function BookingDetailPage() {
               provider={provider}
               canPay={canPay}
               canConfirm={canConfirm}
-              canCancel={canCancel}
               canReview={canReview}
               onOpenDialog={openDialog}
               className="detail-actions--mobile"
             />
+
+            <QuickContact booking={booking} provider={provider} />
 
             <section className="detail-card detail-card--tight" aria-labelledby="detail-service">
               <h2 id="detail-service" className="detail-card__title">
@@ -667,6 +692,12 @@ export default function BookingDetailPage() {
                 <DetailRow icon={RouteIcon} label="Mode layanan">
                   {booking.mode}
                 </DetailRow>
+                {booking.serviceMode === 'at_customer' &&
+                  (booking.serviceLocation?.address || booking.serviceLocation?.area) && (
+                    <DetailRow icon={MapPinIcon} label="Alamat layanan">
+                      {booking.serviceLocation.address ?? booking.serviceLocation.area}
+                    </DetailRow>
+                  )}
                 <DetailRow icon={CalendarIcon} label="Tanggal & jam">
                   {formatBookingLong(booking)}
                 </DetailRow>
@@ -765,11 +796,12 @@ export default function BookingDetailPage() {
               provider={provider}
               canPay={canPay}
               canConfirm={canConfirm}
-              canCancel={canCancel}
               canReview={canReview}
               onOpenDialog={openDialog}
               className="detail-actions--desktop"
             />
+
+            {canCancel && <CancelHelp booking={booking} onCancel={() => openDialog('cancel')} />}
           </aside>
         </div>
       </div>

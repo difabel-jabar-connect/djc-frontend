@@ -16,7 +16,7 @@ export function colorOf(name = '') {
 /** Status pesanan pada Dashboard Penyedia mengikuti status resmi backend. */
 export const PROVIDER_ORDER_STATUS = {
   pending_payment: { label: 'Menunggu pembayaran', tone: 'neutral' },
-  paid: { label: 'Baru dibayar', tone: 'danger' },
+  paid: { label: 'Baru dibayar', tone: 'info' },
   in_progress: { label: 'Dikerjakan', tone: 'info' },
   completed: { label: 'Selesai', tone: 'success' },
   expired: { label: 'Kedaluwarsa', tone: 'neutral' },

@@ -3,6 +3,7 @@ import { Outlet } from 'react-router';
 import SkipLink from '@/components/common/SkipLink';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
+import MobileTabBar from '@/components/layout/MobileTabBar';
 import { useRouteFocus } from '@/hooks/useRouteFocus';
 import { useNavigationTrail } from '@/hooks/useNavigationTrail';
 
@@ -19,6 +20,7 @@ export default function RootLayout() {
         <Outlet />
       </main>
       <Footer />
+      <MobileTabBar />
     </div>
   );
 }

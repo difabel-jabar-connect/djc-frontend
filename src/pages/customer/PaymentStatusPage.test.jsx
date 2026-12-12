@@ -138,14 +138,15 @@ describe('Halaman Menunggu Pembayaran', () => {
     const heading = await screen.findByRole('heading', { level: 1, name: 'Pembayaran berhasil' });
     expect(heading).toBeVisible();
     expect(heading).toHaveFocus();
-    expect(screen.getByRole('link', { name: 'Lihat Detail Pesanan' })).toHaveAttribute(
-      'href',
-      '/bookings/DJC-0002',
-    );
-    expect(screen.getByRole('link', { name: 'Chat Penyedia' })).toHaveAttribute(
-      'href',
-      '/bookings/DJC-0002/chat',
-    );
+    expect(screen.getByRole('heading', { level: 2, name: 'Selanjutnya' })).toBeInTheDocument();
+    expect(document.querySelector('.payment-status__lead')).toHaveTextContent(/pada/i);
+    const chatLink = screen.getByRole('link', { name: 'Chat Penyedia' });
+    const detailLink = screen.getByRole('link', { name: 'Lihat Detail Pesanan' });
+    expect(detailLink).toHaveAttribute('href', '/bookings/DJC-0002');
+    expect(chatLink).toHaveAttribute('href', '/bookings/DJC-0002/chat');
+    expect(
+      chatLink.compareDocumentPosition(detailLink) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
 
     // Polling berhenti setelah status berubah.
     const detailCallsAfterPaid = fakeApi.calls.filter(

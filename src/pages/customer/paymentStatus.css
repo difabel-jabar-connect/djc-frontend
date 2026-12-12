@@ -192,6 +192,25 @@
 }
 
 /* ----- Aksi ----- */
+.payment-status__next {
+  display: grid;
+  gap: 8px;
+}
+
+.payment-status__next h2 {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+
+.payment-status__next ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 1.25rem;
+  color: var(--color-text-body);
+}
+
 .payment-status__actions {
   display: flex;
   flex-direction: column;

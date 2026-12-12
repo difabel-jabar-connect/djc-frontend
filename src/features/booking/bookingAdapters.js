@@ -190,6 +190,10 @@ export function fromApiBooking(row, nowMs = Date.now()) {
     confirmDueAt: row.confirm_due_at ?? null,
     completedAt: row.completed_at ?? null,
     allowedActions: Array.isArray(row.allowed_actions) ? row.allowed_actions : [],
+    serviceLocation: {
+      area: row.location?.area ?? null,
+      address: row.location?.address ?? null,
+    },
     note: row.customer_note ?? '',
     contact,
     reviewed: status === 'selesai' ? !row.can_review : false,

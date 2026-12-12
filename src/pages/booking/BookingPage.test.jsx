@@ -376,6 +376,64 @@ describe('Pesan Layanan', () => {
     expect(await screen.findByRole('region', { name: 'Ringkasan pesanan' })).toBeVisible();
   });
 
+  it('alamat di luar radius wajib mencentang pernyataan jarak', async () => {
+    fakeApi.account.addresses = [
+      {
+        id: 'jauh',
+        label: 'Rumah Jauh',
+        address: 'Jl. Raya Lembang No. 99, Bandung Barat',
+        detail: null,
+        area: 'Bandung Barat',
+        lat: -6.75,
+        lng: 107.634,
+        is_primary: true,
+      },
+    ];
+    const user = userEvent.setup();
+    renderAt('/pesan/rizki-maulana?tanggal=2026-10-21', customer);
+    await loaded();
+    await next(user);
+    await user.click(await screen.findByRole('button', { name: '10.00 WIB' }));
+    await next(user);
+    await screen.findByRole('heading', { level: 2, name: /detail pesanan/i });
+
+    const checkbox = await screen.findByRole('checkbox', {
+      name: /saya mengerti lokasi saya di luar area layanan penyedia/i,
+    });
+    expect(checkbox).not.toBeChecked();
+
+    await next(user);
+    expect(screen.getByRole('heading', { level: 2, name: /detail pesanan/i })).toBeVisible();
+    const alert = screen.getByRole('alert');
+    expect(within(alert).getByRole('link', { name: /centang pernyataan jarak/i })).toHaveAttribute(
+      'href',
+      '#booking-distance',
+    );
+    expect(checkbox).toHaveAttribute('aria-invalid', 'true');
+    expect(checkbox).toHaveAccessibleDescription(/centang pernyataan jarak/i);
+
+    await user.click(checkbox);
+    await next(user);
+    expect(
+      await screen.findByRole('heading', { level: 2, name: /periksa kembali pesanan anda/i }),
+    ).toBeVisible();
+  });
+
+  it('alamat dalam radius tidak menampilkan pernyataan jarak', async () => {
+    const user = userEvent.setup();
+    renderAt('/pesan/rizki-maulana?tanggal=2026-10-21', customer);
+    await loaded();
+    await next(user);
+    await user.click(await screen.findByRole('button', { name: '10.00 WIB' }));
+    await next(user);
+    await screen.findByRole('heading', { level: 2, name: /detail pesanan/i });
+
+    expect(await screen.findByRole('status')).toHaveTextContent(/dalam area layanan penyedia/i);
+    expect(
+      screen.queryByRole('checkbox', { name: /saya mengerti lokasi saya/i }),
+    ).not.toBeInTheDocument();
+  });
+
   it('error backend titik lokasi (lat/lng) mengarah ke Detail Pesanan dengan pesan tetap tampil', async () => {
     const user = userEvent.setup();
     fakeApi.bookingResponse = [
@@ -577,5 +635,22 @@ describe('Pesan Layanan', () => {
     fakeApi.offline = false;
     await user.click(screen.getByRole('button', { name: 'Coba Lagi' }));
     expect(await loaded()).toBeVisible();
+  });
+
+  it('bar langkah menampilkan total untuk pelanggan', async () => {
+    renderAt('/pesan/rizki-maulana?tanggal=2026-10-21&langkah=2', customer);
+
+    expect(await screen.findByRole('heading', { level: 2, name: /pilih jadwal/i })).toBeVisible();
+    const navSummary = document.querySelector('.step-nav__summary');
+    expect(navSummary).not.toBeNull();
+    expect(navSummary).toHaveTextContent('Total');
+    expect(navSummary).toHaveTextContent(/Rp[\d.]+/);
+  });
+
+  it('tamu di langkah jadwal tidak mendapat ringkasan total', async () => {
+    renderAt('/pesan/rizki-maulana?tanggal=2026-10-21&langkah=2');
+
+    expect(await screen.findByRole('heading', { level: 2, name: /pilih jadwal/i })).toBeVisible();
+    expect(document.querySelector('.step-nav__summary')).toBeNull();
   });
 });

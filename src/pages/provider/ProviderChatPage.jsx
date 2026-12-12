@@ -18,7 +18,7 @@ import { PROVIDER_ID, sampleOrders } from '@/features/dashboard/providerDashboar
 import { getProviderProfile } from '@/features/providers/providerProfiles';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { buildProviderChatPath, buildProviderPath } from '@/routes/paths';
-import { providerNavItems } from './providerNav';
+import { providerNavItems, providerTabItems } from './providerNav';
 import './providerChat.css';
 
 const COLORS = ['#0b3c6e', '#1d5a9e', '#26324a', '#3d5a80', '#3d5a80', '#0b3c6e'];
@@ -98,6 +98,7 @@ export default function ProviderChatPage() {
       subtitle="Talenta Difabel, Jabar Inklusif"
       navLabel="Menu penyedia"
       navItems={providerNavItems({ page: 'chat', newCount, chatUnread })}
+      tabItems={providerTabItems({ newCount, chatUnread })}
       user={{
         name: displayName,
         initials: live ? user.initials : profile.initials,

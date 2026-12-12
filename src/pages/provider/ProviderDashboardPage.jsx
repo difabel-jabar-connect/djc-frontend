@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import DashboardShell from '@/components/dashboard/DashboardShell';
 import { LineChart } from '@/components/dashboard/charts';
 import { PanelHead, StatCard, StatusBadge, Trend } from '@/components/dashboard/DashboardWidgets';
@@ -19,6 +19,7 @@ import { useAuth } from '@/context/useAuth';
 import { remoteThreads, threadsForProvider, unreadCount } from '@/features/chat/chatStore';
 import { isBackendId, useChatInbox } from '@/features/chat/chatSync';
 import { useChatStore } from '@/features/chat/useChat';
+import { distanceKm } from '@/features/booking/addressBook';
 import { cancelBooking, finishBooking, startBooking } from '@/features/booking/bookingApi';
 import { formatWib } from '@/features/booking/payment';
 import {
@@ -63,14 +64,14 @@ import { addDays, startOfDay, toISODate } from '@/features/booking/schedule';
 import { apiErrorMessage } from '@/lib/api/client';
 import { formatRating, formatRupiah } from '@/lib/format';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
-import { buildProviderPath } from '@/routes/paths';
+import { PATHS, buildProviderPath } from '@/routes/paths';
 import CustomerLocationMap from './CustomerLocationMap';
 import { ProviderConfirmModal, ProviderReasonModal } from './ProviderOrderModals';
 import ProviderPortfolioPanel from './ProviderPortfolioPanel';
 import ProviderReviewsPanel from './ProviderReviewsPanel';
 import ProviderProfileSchedulePanel from './ProviderProfileSchedulePanel';
 import ProviderServicesPanel from './ProviderServicesPanel';
-import { providerNavItems } from './providerNav';
+import { providerNavItems, providerTabItems } from './providerNav';
 import './providerDashboard.css';
 
 const WEEKDAY = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
@@ -101,6 +102,17 @@ const formatOrderTime = (time) => (time ? `${String(time).replace(':', '.')} WIB
 
 const NEVER_PAID_STATUSES = new Set(['pending_payment', 'expired']);
 const DEMO_PAID_STATUSES = new Set(['paid', 'in_progress', 'completed', 'refunded']);
+
+const ORDER_FILTERS = [
+  { key: 'paid', label: 'Baru', match: (o) => o.status === 'paid' },
+  { key: 'in_progress', label: 'Dikerjakan', match: (o) => o.status === 'in_progress' },
+  { key: 'completed', label: 'Selesai', match: (o) => o.status === 'completed' },
+  {
+    key: 'closed',
+    label: 'Dibatalkan',
+    match: (o) => o.status === 'refunded' || o.status === 'cancelled',
+  },
+];
 
 /** Pesanan yang pernah dibayar (live: punya `paidAt`; demo: status pasca-bayar). */
 function isPaidOrder(order, live) {
@@ -257,8 +269,8 @@ function buildDemoCategories() {
  * - Akun penyedia backend (id UUID) memuat & menyimpan data riil via `/provider/*` dan `/bookings/*`.
  * - Akun demo lokal tetap menampilkan data contoh agar mode offline/unit test berjalan mulus.
  */
-export default function ProviderDashboardPage() {
-  useDocumentTitle('Dashboard Penyedia');
+export default function ProviderDashboardPage({ view = 'dashboard' }) {
+  useDocumentTitle(view === 'orders' ? 'Pesanan Penyedia' : 'Dashboard Penyedia');
   const location = useLocation();
   const [activeHash, setActiveHash] = useState(() => location.hash || '#ringkasan');
   const { user, signIn } = useAuth();
@@ -300,6 +312,7 @@ export default function ProviderDashboardPage() {
   const [categories, setCategories] = useState(() => (live ? [] : buildDemoCategories()));
 
   const [expanded, setExpanded] = useState('');
+  const [orderFilter, setOrderFilter] = useState('paid');
   const [busyOrderId, setBusyOrderId] = useState('');
   const [cancelModal, setCancelModal] = useState(null); // order
   const [finishModal, setFinishModal] = useState(null); // order
@@ -645,82 +658,21 @@ export default function ProviderDashboardPage() {
   const threads = live ? remoteThreads() : threadsForProvider(PROVIDER_ID);
   const chatUnread = threads.reduce((sum, thread) => sum + unreadCount(thread, 'provider'), 0);
   const navItems = providerNavItems({
-    page: 'dashboard',
+    page: view === 'orders' ? 'orders' : 'dashboard',
     activeHash,
     newCount,
     chatUnread,
   });
 
-  const statsMonthOrders = live ? liveMetrics.monthOrderCount : MONTH_STATS.orders.value;
-  const statsActiveServices = live
-    ? liveMetrics.activeServices
-    : services.filter((s) => s.is_active).length;
-  const statsTotalServices = live ? liveMetrics.totalServices : services.length;
-  const statsMonthIncome = live ? liveMetrics.monthIncome : MONTH_STATS.income.value;
-  const statsTotalOrders = live ? liveMetrics.totalOrderCount : TREND_TOTALS.orders.value;
-  const statsTotalIncome = live ? liveMetrics.totalIncome : TREND_TOTALS.income.value;
+  const activeFilter = ORDER_FILTERS.find((f) => f.key === orderFilter) ?? ORDER_FILTERS[0];
 
-  return (
-    <DashboardShell
-      subtitle="Talenta Difabel, Jabar Inklusif"
-      navLabel="Menu penyedia"
-      navItems={navItems}
-      user={{
-        name: activeProfile.name,
-        initials: activeProfile.initials,
-        role: 'Penyedia Layanan',
-        color: '#0b3c6e',
-      }}
-      userMenuItems={[{ label: 'Lihat Profil Publik', to: buildProviderPath(activeProfile.id) }]}
-      notifications={{ count: needsAction, href: '#pesanan' }}
-      sidebarNote={{
-        text: 'Bersama Mewujudkan Jawa Barat yang Lebih Inklusif',
-        art: <SidebarArt />,
-      }}
-    >
-      <section id="ringkasan" className="welcome" aria-labelledby="welcome-title">
-        <div className="welcome__text">
-          <h1 id="welcome-title">
-            <span>Selamat Datang,</span>
-            {activeProfile.name}
-          </h1>
-          <p>
-            Terima kasih sudah melayani pelanggan dengan sepenuh hati.{' '}
-            {needsAction > 0
-              ? `Ada ${needsAction} pesanan yang menunggu tindak lanjut Anda.`
-              : 'Semua pesanan sudah Anda tanggapi.'}
-          </p>
-        </div>
-        <div className="welcome__aside">
-          <BannerArt />
-          <figure className="welcome__quote">
-            <blockquote>“Karya terbaik lahir dari ketekunan, bukan dari kesempurnaan.”</blockquote>
-          </figure>
-        </div>
-      </section>
-
+  const statusAlerts = (
+    <>
       {loadState === 'loading' && (
         <p className="provider-feedback" role="status">
           Memuat data dashboard penyedia dari server...
         </p>
       )}
-
-      {live && apiProfile?.verification_status === 'pending' && (
-        <div className="provider-feedback provider-feedback--warning" role="status">
-          <span>
-            Profil Anda sedang menunggu verifikasi admin UPTD PPSGHD. Lengkapi alamat, lokasi, dan
-            layanan agar profil segera tampil di pencarian publik.
-          </span>
-        </div>
-      )}
-
-      {live && apiProfile?.verification_status === 'rejected' && (
-        <RejectedVerificationBanner
-          note={apiProfile.rejection_note}
-          onResubmit={handleResubmitVerification}
-        />
-      )}
-
       {loadState === 'error' && (
         <div className="provider-feedback provider-feedback--error" role="alert">
           <span>{loadError}</span>
@@ -733,7 +685,6 @@ export default function ProviderDashboardPage() {
           </button>
         </div>
       )}
-
       {feedback && (
         <div
           className={`provider-feedback${feedback.tone === 'error' ? ' provider-feedback--error' : ''}`}
@@ -750,480 +701,614 @@ export default function ProviderDashboardPage() {
           </button>
         </div>
       )}
+    </>
+  );
 
-      <section aria-label="Ringkasan bulan ini">
-        <div className="provider-stats">
-          <StatCard label="Pesanan Bulan Ini" icon={BagIcon} value={statsMonthOrders}>
-            {!live && <Trend value={MONTH_STATS.orders.trend} />}
-            {live && <span className="dash-muted">Total tercatat: {statsTotalOrders} pesanan</span>}
-          </StatCard>
-          <StatCard
-            label="Layanan Aktif"
-            icon={BriefcaseIcon}
-            tone="teal"
-            value={
-              <>
-                {statsActiveServices}{' '}
-                <span className="dash-stat__unit">dari {statsTotalServices} layanan</span>
-              </>
-            }
-          >
-            <a href="#layanan" className="dash-panel__link">
-              Kelola layanan saya
-              <ArrowRightIcon size={16} />
-            </a>
-          </StatCard>
-          <StatCard
-            label="Rating Rata-rata"
-            icon={StarOutlineIcon}
-            tone="amber"
-            value={
-              <span className="dash-stat__rating">
-                {activeProfile.reviewCount > 0 ? (
-                  <>
-                    {formatRating(activeProfile.rating)}
-                    <RatingStars value={activeProfile.rating} size={16} />
-                  </>
-                ) : (
-                  'Belum ada ulasan'
-                )}
-              </span>
-            }
-          >
-            {activeProfile.reviewCount > 0 && (
-              <span className="dash-muted">Dari {activeProfile.reviewCount} ulasan</span>
-            )}
-          </StatCard>
-          <StatCard
-            label="Pendapatan Bulan Ini"
-            icon={WalletIcon}
-            tone="green"
-            value={<span className="dash-stat__money">{formatRupiah(statsMonthIncome)}</span>}
-          >
-            {!live && <Trend value={MONTH_STATS.income.trend} />}
-            {live && <span className="dash-muted">Dari pesanan selesai bulan ini</span>}
-          </StatCard>
-        </div>
-      </section>
-
-      <div className="provider-grid">
-        <section
-          id="pesanan"
-          className="dash-card dash-panel dash-panel--table"
-          aria-labelledby="pesanan-title"
-        >
-          <PanelHead
-            id="pesanan-title"
-            title={
-              <>Pesanan Masuk {newCount > 0 && <span className="dash-new">{newCount} baru</span>}</>
-            }
-          />
-          {incomingOrders.length ? (
-            <div className="dash-table-wrap">
-              <table className="dash-table orders-table orders-table--cards">
-                <thead>
-                  <tr>
-                    <th scope="col">Pelanggan</th>
-                    <th scope="col">Layanan</th>
-                    <th scope="col">Tanggal</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {incomingOrders.map((order) => {
-                    const status = PROVIDER_ORDER_STATUS[order.status] ?? {
-                      label: order.status,
-                      tone: 'neutral',
-                    };
-                    const detailId = `pesanan-${order.id}`;
-                    const open = expanded === order.id;
-                    const busy = busyOrderId === order.id;
-                    const actions = Array.isArray(order.allowedActions) ? order.allowedActions : [];
-                    const totalAmount = Math.round(order.price?.total ?? order.estimatedTotal ?? 0);
-                    const commissionAmount = Math.round(
-                      order.price?.commission ?? Math.round(totalAmount * 0.1),
-                    );
-                    const netAmount = Math.round(
-                      order.price?.net ?? totalAmount - commissionAmount,
-                    );
-                    return (
-                      <Fragment key={order.id}>
-                        <tr>
-                          <td data-label="Pelanggan">
-                            <span className="dash-person">
-                              <span
-                                className="dash-avatar dash-avatar--md"
-                                style={{ backgroundColor: order.color }}
-                                aria-hidden="true"
-                              >
-                                {order.initials}
-                              </span>
-                              <span>
-                                <strong>{order.customer}</strong>
-                                <span className="dash-muted">{order.city}</span>
-                              </span>
+  const renderOrdersPanel = (list, { titleId, title, headAction, emptyText }) => {
+    const providerPoint = { lat: apiProfile?.lat ?? null, lng: apiProfile?.lng ?? null };
+    const radiusKm = apiProfile?.service_radius_km ?? null;
+    return (
+      <section
+        id={titleId === 'pesanan-title' ? 'pesanan' : undefined}
+        className="dash-card dash-panel dash-panel--table"
+        aria-labelledby={titleId}
+      >
+        <PanelHead id={titleId} title={title}>
+          {headAction}
+        </PanelHead>
+        {list.length ? (
+          <div className="dash-table-wrap">
+            <table className="dash-table orders-table orders-table--cards">
+              <thead>
+                <tr>
+                  <th scope="col">Pelanggan</th>
+                  <th scope="col">Layanan</th>
+                  <th scope="col">Tanggal</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((order) => {
+                  const status = PROVIDER_ORDER_STATUS[order.status] ?? {
+                    label: order.status,
+                    tone: 'neutral',
+                  };
+                  const detailId = `pesanan-${order.id}`;
+                  const open = expanded === order.id;
+                  const busy = busyOrderId === order.id;
+                  const actions = Array.isArray(order.allowedActions) ? order.allowedActions : [];
+                  const totalAmount = Math.round(order.price?.total ?? order.estimatedTotal ?? 0);
+                  const commissionAmount = Math.round(
+                    order.price?.commission ?? Math.round(totalAmount * 0.1),
+                  );
+                  const netAmount = Math.round(order.price?.net ?? totalAmount - commissionAmount);
+                  const km =
+                    order.serviceMode === 'at_customer' && radiusKm != null
+                      ? distanceKm(providerPoint, order)
+                      : null;
+                  const outside = km != null && km > radiusKm;
+                  return (
+                    <Fragment key={order.id}>
+                      <tr>
+                        <td data-label="Pelanggan">
+                          <span className="dash-person">
+                            <span
+                              className="dash-avatar dash-avatar--md"
+                              style={{ backgroundColor: order.color }}
+                              aria-hidden="true"
+                            >
+                              {order.initials}
                             </span>
-                          </td>
-                          <td data-label="Layanan">
-                            <span className="dash-person">
-                              <img src={activeProfile.categoryIcon} alt="" width="18" height="18" />
-                              <span className="orders-table__service">
-                                <strong>{order.service}</strong>
-                                <span className="dash-muted">{formatRupiah(totalAmount)}</span>
-                              </span>
+                            <span>
+                              <strong>{order.customer}</strong>
+                              <span className="dash-muted">{order.city}</span>
                             </span>
-                          </td>
-                          <td data-label="Tanggal">
-                            <strong className="dash-block">{dateLabel(order.date, today)}</strong>
-                            <span className="dash-muted">{formatOrderTime(order.startTime)}</span>
-                          </td>
-                          <td data-label="Status">
-                            <StatusBadge tone={status.tone}>
-                              {providerOrderLabel(order)}
-                            </StatusBadge>
-                            {order.status === 'in_progress' &&
-                              order.providerDoneAt &&
-                              order.confirmDueAt && (
-                                <span className="dash-muted orders-table__substatus">
-                                  Otomatis selesai {formatWib(order.confirmDueAt)}
+                          </span>
+                        </td>
+                        <td data-label="Layanan">
+                          <span className="dash-person">
+                            <img src={activeProfile.categoryIcon} alt="" width="18" height="18" />
+                            <span className="orders-table__service">
+                              <strong>{order.service}</strong>
+                              <span className="dash-muted">{formatRupiah(totalAmount)}</span>
+                              {outside && (
+                                <span className="orders-table__distance">
+                                  ±{km.toLocaleString('id-ID')} km · di luar radius {radiusKm} km
                                 </span>
                               )}
-                          </td>
-                          <td data-label="Aksi">
-                            <div className="orders-table__actions">
+                            </span>
+                          </span>
+                        </td>
+                        <td data-label="Tanggal">
+                          <strong className="dash-block">{dateLabel(order.date, today)}</strong>
+                          <span className="dash-muted">{formatOrderTime(order.startTime)}</span>
+                        </td>
+                        <td data-label="Status">
+                          <StatusBadge tone={status.tone}>{providerOrderLabel(order)}</StatusBadge>
+                          {order.status === 'in_progress' &&
+                            order.providerDoneAt &&
+                            order.confirmDueAt && (
+                              <span className="dash-muted orders-table__substatus">
+                                Otomatis selesai {formatWib(order.confirmDueAt)}
+                              </span>
+                            )}
+                        </td>
+                        <td data-label="Aksi">
+                          <div className="orders-table__actions">
+                            <button
+                              type="button"
+                              className="dash-btn dash-btn--outline"
+                              aria-expanded={open}
+                              aria-controls={detailId}
+                              aria-label={`Lihat pesanan ${order.customer}, ${order.code}`}
+                              onClick={() => setExpanded(open ? '' : order.id)}
+                            >
+                              Lihat
+                            </button>
+                            {actions.includes('start') && (
                               <button
                                 type="button"
-                                className="dash-btn dash-btn--outline"
-                                aria-expanded={open}
-                                aria-controls={detailId}
-                                aria-label={`Lihat pesanan ${order.customer}, ${order.code}`}
-                                onClick={() => setExpanded(open ? '' : order.id)}
+                                className="dash-btn dash-btn--primary"
+                                aria-label={`Mulai pesanan ${order.customer}, ${order.code}`}
+                                disabled={busy}
+                                aria-busy={busy}
+                                onClick={() => handleStart(order)}
                               >
-                                Lihat
+                                Mulai
                               </button>
-                              {actions.includes('start') && (
-                                <button
-                                  type="button"
-                                  className="dash-btn dash-btn--primary"
-                                  aria-label={`Mulai pesanan ${order.customer}, ${order.code}`}
-                                  disabled={busy}
-                                  aria-busy={busy}
-                                  onClick={() => handleStart(order)}
-                                >
-                                  Mulai
-                                </button>
-                              )}
-                              {actions.includes('finish') && (
-                                <button
-                                  type="button"
-                                  className="dash-btn dash-btn--primary"
-                                  aria-label={`Selesai pesanan ${order.customer}, ${order.code}`}
-                                  disabled={busy}
-                                  onClick={() => setFinishModal(order)}
-                                >
-                                  Selesai
-                                </button>
-                              )}
-                              {actions.includes('cancel') && (
-                                <button
-                                  type="button"
-                                  className="dash-btn dash-btn--danger"
-                                  aria-label={`Batalkan pesanan ${order.customer}, ${order.code}`}
-                                  disabled={busy}
-                                  onClick={() => setCancelModal(order)}
-                                >
-                                  Batalkan
-                                </button>
-                              )}
+                            )}
+                            {actions.includes('finish') && (
+                              <button
+                                type="button"
+                                className="dash-btn dash-btn--primary"
+                                aria-label={`Selesai pesanan ${order.customer}, ${order.code}`}
+                                disabled={busy}
+                                onClick={() => setFinishModal(order)}
+                              >
+                                Selesai
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                      <tr id={detailId} className="orders-table__detail" hidden={!open}>
+                        <td colSpan={5}>
+                          <dl>
+                            <div>
+                              <dt>Jadwal & Kode</dt>
+                              <dd>
+                                {order.code} · {WEEKDAY_LONG[order.date.getDay()]},{' '}
+                                {dateLabel(order.date, today)} · {formatOrderTime(order.startTime)}
+                              </dd>
                             </div>
-                          </td>
-                        </tr>
-                        <tr id={detailId} className="orders-table__detail" hidden={!open}>
-                          <td colSpan={5}>
-                            <dl>
+                            <div>
+                              <dt>Alamat & Kontak</dt>
+                              <dd>
+                                {order.address}
+                                {order.customerPhone ? ` · ${order.customerPhone}` : ''}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt>Catatan</dt>
+                              <dd>
+                                {order.note || 'Tidak ada catatan.'}
+                                {order.statusReason ? ` (Alasan: ${order.statusReason})` : ''}
+                              </dd>
+                            </div>
+                          </dl>
+                          <div className="orders-table__cost">
+                            <dl className="orders-table__cost-list">
                               <div>
-                                <dt>Jadwal & Kode</dt>
-                                <dd>
-                                  {order.code} · {WEEKDAY_LONG[order.date.getDay()]},{' '}
-                                  {dateLabel(order.date, today)} ·{' '}
-                                  {formatOrderTime(order.startTime)}
-                                </dd>
+                                <dt>Harga layanan</dt>
+                                <dd>{formatRupiah(totalAmount)}</dd>
                               </div>
                               <div>
-                                <dt>Alamat & Kontak</dt>
-                                <dd>
-                                  {order.address}
-                                  {order.customerPhone ? ` · ${order.customerPhone}` : ''}
-                                </dd>
+                                <dt>Komisi platform (10%)</dt>
+                                <dd>−{formatRupiah(commissionAmount)}</dd>
                               </div>
-                              <div>
-                                <dt>Catatan</dt>
-                                <dd>
-                                  {order.note || 'Tidak ada catatan.'}
-                                  {order.statusReason ? ` (Alasan: ${order.statusReason})` : ''}
-                                </dd>
+                              <div className="orders-table__cost-net">
+                                <dt>Perkiraan pendapatan bersih</dt>
+                                <dd>{formatRupiah(netAmount)}</dd>
                               </div>
                             </dl>
-                            <div className="orders-table__cost">
-                              <dl className="orders-table__cost-list">
-                                <div>
-                                  <dt>Harga layanan</dt>
-                                  <dd>{formatRupiah(totalAmount)}</dd>
-                                </div>
-                                <div>
-                                  <dt>Komisi platform (10%)</dt>
-                                  <dd>−{formatRupiah(commissionAmount)}</dd>
-                                </div>
-                                <div className="orders-table__cost-net">
-                                  <dt>Perkiraan pendapatan bersih</dt>
-                                  <dd>{formatRupiah(netAmount)}</dd>
-                                </div>
-                              </dl>
-                              {order.paidAt && (
-                                <p className="dash-muted orders-table__paid-at">
-                                  Dibayar {formatWib(order.paidAt)}
-                                </p>
-                              )}
+                            {order.paidAt && (
+                              <p className="dash-muted orders-table__paid-at">
+                                Dibayar {formatWib(order.paidAt)}
+                              </p>
+                            )}
+                          </div>
+                          {open &&
+                            order.serviceMode === 'at_customer' &&
+                            order.lat != null &&
+                            order.lng != null && (
+                              <CustomerLocationMap
+                                lat={order.lat}
+                                lng={order.lng}
+                                address={order.address}
+                                customer={order.customer}
+                                navigationUrl={order.navigationUrl}
+                              />
+                            )}
+                          {actions.includes('cancel') && (
+                            <div className="orders-table__detail-actions">
+                              <button
+                                type="button"
+                                className="dash-btn dash-btn--danger"
+                                aria-label={`Batalkan pesanan ${order.customer}, ${order.code}`}
+                                disabled={busy}
+                                onClick={() => setCancelModal(order)}
+                              >
+                                Batalkan pesanan
+                              </button>
+                              <span className="dash-muted">
+                                Dana dikembalikan penuh ke pelanggan.
+                              </span>
                             </div>
-                            {open &&
-                              order.serviceMode === 'at_customer' &&
-                              order.lat != null &&
-                              order.lng != null && (
-                                <CustomerLocationMap
-                                  lat={order.lat}
-                                  lng={order.lng}
-                                  address={order.address}
-                                  customer={order.customer}
-                                  navigationUrl={order.navigationUrl}
-                                />
-                              )}
-                          </td>
-                        </tr>
-                      </Fragment>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="agenda__empty">Belum ada pesanan masuk saat ini.</p>
-          )}
-        </section>
-
-        <section id="jadwal" className="dash-card dash-panel" aria-labelledby="jadwal-title">
-          <PanelHead id="jadwal-title" title="Jadwal Minggu Ini" />
-          <div className="week-nav">
-            <button
-              type="button"
-              className="calendar__nav"
-              aria-label="Minggu sebelumnya"
-              onClick={() => shiftWeek(-1)}
-            >
-              <ChevronLeftIcon strokeWidth={2.25} />
-            </button>
-            <p aria-live="polite">{weekLabel(weekStart)}</p>
-            <button
-              type="button"
-              className="calendar__nav"
-              aria-label="Minggu berikutnya"
-              onClick={() => shiftWeek(1)}
-            >
-              <ChevronRightIcon strokeWidth={2.25} />
-            </button>
+                          )}
+                        </td>
+                      </tr>
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-          <div role="group" aria-label="Hari dalam minggu ini" className="week-strip">
-            {days.map((day) => {
-              const iso = toISODate(day);
-              const busy = ordersOn(iso).length > 0;
-              const isToday = iso === toISODate(today);
-              const notes = [isToday && 'hari ini', busy && 'ada jadwal']
-                .filter(Boolean)
-                .join(', ');
+        ) : (
+          <p className="agenda__empty">{emptyText}</p>
+        )}
+      </section>
+    );
+  };
+
+  const statsMonthOrders = live ? liveMetrics.monthOrderCount : MONTH_STATS.orders.value;
+  const statsActiveServices = live
+    ? liveMetrics.activeServices
+    : services.filter((s) => s.is_active).length;
+  const statsTotalServices = live ? liveMetrics.totalServices : services.length;
+  const statsMonthIncome = live ? liveMetrics.monthIncome : MONTH_STATS.income.value;
+  const statsTotalOrders = live ? liveMetrics.totalOrderCount : TREND_TOTALS.orders.value;
+  const statsTotalIncome = live ? liveMetrics.totalIncome : TREND_TOTALS.income.value;
+
+  return (
+    <DashboardShell
+      subtitle="Talenta Difabel, Jabar Inklusif"
+      navLabel="Menu penyedia"
+      navItems={navItems}
+      tabItems={providerTabItems({ newCount, chatUnread })}
+      user={{
+        name: activeProfile.name,
+        initials: activeProfile.initials,
+        role: 'Penyedia Layanan',
+        color: '#0b3c6e',
+      }}
+      userMenuItems={[{ label: 'Lihat Profil Publik', to: buildProviderPath(activeProfile.id) }]}
+      notifications={{ count: needsAction, to: PATHS.providerOrders }}
+      sidebarNote={{
+        text: 'Bersama Mewujudkan Jawa Barat yang Lebih Inklusif',
+        art: <SidebarArt />,
+      }}
+    >
+      {view === 'orders' ? (
+        <>
+          {statusAlerts}
+          <h1 className="orders-page__title">Pesanan</h1>
+          <div className="orders-filter" role="group" aria-label="Filter status pesanan">
+            {ORDER_FILTERS.map((f) => {
+              const count = incomingOrders.filter(f.match).length;
               return (
                 <button
-                  key={iso}
+                  key={f.key}
                   type="button"
-                  className={`week-strip__day${isToday ? ' week-strip__day--today' : ''}`}
-                  aria-pressed={selectedDay === iso}
-                  aria-current={isToday ? 'date' : undefined}
-                  onClick={() => setSelectedDay(iso)}
+                  className="orders-filter__btn"
+                  aria-pressed={orderFilter === f.key}
+                  onClick={() => setOrderFilter(f.key)}
                 >
-                  {/* Nama aksesibel dari isi tombol, sehingga memuat teks yang terlihat (2.5.3). */}
-                  <span className="week-strip__name">{WEEKDAY[day.getDay()]}</span>{' '}
-                  <span className="week-strip__date">{day.getDate()}</span>
-                  <span className="visually-hidden">
-                    {' '}
-                    {MONTH[day.getMonth()]}
-                    {notes && `, ${notes}`}
-                  </span>
-                  <span
-                    className={`week-strip__dot${busy ? ' week-strip__dot--on' : ''}`}
-                    aria-hidden="true"
-                  />
+                  {`${f.label} (${count})`}
                 </button>
               );
             })}
           </div>
-          <p className="week-legend">
-            <span className="week-strip__dot week-strip__dot--on" aria-hidden="true" />
-            Titik = ada jadwal
-          </p>
-          <h3 className="agenda__title">
-            Agenda {WEEKDAY_LONG[selectedDate.getDay()]}, {selectedDate.getDate()}{' '}
-            {MONTH[selectedDate.getMonth()]}
-          </h3>
-          {agenda.length ? (
-            <ul className="agenda">
-              {agenda.map((order) => {
-                const state = agendaState(order, now);
-                return (
-                  <li key={order.id} className={`agenda__item agenda__item--${state.tone}`}>
-                    <span className="icon-tile icon-tile--soft-teal" aria-hidden="true">
-                      <img src={activeProfile.categoryIcon} alt="" width="20" height="20" />
-                    </span>
-                    <span className="agenda__text">
-                      <span className="agenda__time">
-                        {pad(order.start)}.00 – {pad(order.start + order.hours)}.00
-                      </span>
-                      <strong>{order.service}</strong>
-                      <span className="dash-muted">{order.customer}</span>
-                    </span>
-                    <StatusBadge tone={state.tone}>{state.label}</StatusBadge>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="agenda__empty">Tidak ada jadwal pada hari ini.</p>
+          {renderOrdersPanel(incomingOrders.filter(activeFilter.match), {
+            titleId: 'pesanan-list-title',
+            title: `Pesanan ${activeFilter.label.toLowerCase()}`,
+            emptyText: 'Tidak ada pesanan dengan status ini.',
+          })}
+        </>
+      ) : (
+        <>
+          <section id="ringkasan" className="welcome" aria-labelledby="welcome-title">
+            <div className="welcome__text">
+              <h1 id="welcome-title">
+                <span>Selamat Datang,</span>
+                {activeProfile.name}
+              </h1>
+              <p>
+                Terima kasih sudah melayani pelanggan dengan sepenuh hati.{' '}
+                {needsAction > 0
+                  ? `Ada ${needsAction} pesanan yang menunggu tindak lanjut Anda.`
+                  : 'Semua pesanan sudah Anda tanggapi.'}
+              </p>
+            </div>
+            <div className="welcome__aside">
+              <BannerArt />
+              <figure className="welcome__quote">
+                <blockquote>
+                  “Karya terbaik lahir dari ketekunan, bukan dari kesempurnaan.”
+                </blockquote>
+              </figure>
+            </div>
+          </section>
+
+          {statusAlerts}
+
+          {live && apiProfile?.verification_status === 'pending' && (
+            <div className="provider-feedback provider-feedback--warning" role="status">
+              <span>
+                Profil Anda sedang menunggu verifikasi admin UPTD PPSGHD. Lengkapi alamat, lokasi,
+                dan layanan agar profil segera tampil di pencarian publik.
+              </span>
+            </div>
           )}
-        </section>
-      </div>
 
-      <ProviderServicesPanel
-        services={services}
-        categories={categories}
-        availability={availability}
-        onSave={handleSaveService}
-        onToggleActive={handleToggleService}
-        onToggleAll={handleToggleAllServices}
-      />
+          {live && apiProfile?.verification_status === 'rejected' && (
+            <RejectedVerificationBanner
+              note={apiProfile.rejection_note}
+              onResubmit={handleResubmitVerification}
+            />
+          )}
 
-      <div className="provider-grid provider-grid--stretch">
-        <section className="dash-card dash-panel" aria-labelledby="tren-title">
-          <PanelHead id="tren-title" title="Tren Pesanan">
-            <span className="dash-chip">
-              <CalendarIcon size={18} />7 Hari Terakhir
-            </span>
-          </PanelHead>
-          <div className="trend">
-            <figure className="dash-chart trend__chart">
-              <LineChart
-                data={chartData}
-                min={0}
-                max={chartMax}
-                ticks={chartTicks}
-                left={44}
-                width={440}
-                height={250}
-                labels={trendLabels.map((d, i) =>
-                  i === 0 || i === 6
-                    ? `${d.getDate()} ${MONTH[d.getMonth()]}`
-                    : String(d.getDate()),
+          <section aria-label="Ringkasan bulan ini">
+            <div className="provider-stats">
+              <StatCard label="Pesanan Bulan Ini" icon={BagIcon} value={statsMonthOrders}>
+                {!live && <Trend value={MONTH_STATS.orders.trend} />}
+                {live && (
+                  <span className="dash-muted">Total tercatat: {statsTotalOrders} pesanan</span>
                 )}
-                ariaLabel={`Pesanan harian ${trendLabels[0].getDate()} sampai ${trendLabels[6].getDate()} ${MONTH[trendLabels[6].getMonth()]}: ${chartData.join(', ')} pesanan`}
-              />
-              <figcaption>
-                Total 7 hari terakhir: <strong>{trendTotal} pesanan</strong>, tertinggi {trendMax}{' '}
-                pesanan pada {peakDay.getDate()} {MONTH[peakDay.getMonth()]}.
-              </figcaption>
-            </figure>
-            <div className="trend__totals">
-              <div>
-                <span>Total Pesanan</span>
-                <strong>{statsTotalOrders}</strong>
-                {!live && <Trend value={TREND_TOTALS.orders.trend} note="" />}
-              </div>
-              <div>
-                <span>Pendapatan Total</span>
-                <strong className="trend__money">{formatRupiah(statsTotalIncome)}</strong>
-                {!live && <Trend value={TREND_TOTALS.income.trend} note="" />}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="dash-card dash-panel profile-progress" aria-labelledby="profil-title">
-          <PanelHead id="profil-title" title="Lengkapi Profil Anda" />
-          <div className="profile-progress__bar">
-            <div className="profile-progress__meta">
-              <span>Kelengkapan profil</span>
-              <strong>{completeness}%</strong>
-            </div>
-            <div
-              role="progressbar"
-              aria-valuenow={completeness}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label="Kelengkapan profil"
-              className="progress"
-            >
-              <span style={{ width: `${completeness}%` }} />
-            </div>
-          </div>
-          <p className="dash-panel__note">
-            Profil lengkap membuat pelanggan lebih percaya dan peluang dipesan lebih besar.
-          </p>
-          <ul className="checklist">
-            {checklistItems.map((item) => (
-              <li key={item.label}>
-                {item.done ? (
-                  <CheckBadgeIcon className="checklist__done" />
-                ) : (
-                  <span className="checklist__todo" aria-hidden="true" />
+              </StatCard>
+              <StatCard
+                label="Layanan Aktif"
+                icon={BriefcaseIcon}
+                tone="teal"
+                value={
+                  <>
+                    {statsActiveServices}{' '}
+                    <span className="dash-stat__unit">dari {statsTotalServices} layanan</span>
+                  </>
+                }
+              >
+                <a href="#layanan" className="dash-panel__link">
+                  Kelola layanan saya
+                  <ArrowRightIcon size={16} />
+                </a>
+              </StatCard>
+              <StatCard
+                label="Rating Rata-rata"
+                icon={StarOutlineIcon}
+                tone="amber"
+                value={
+                  <span className="dash-stat__rating">
+                    {activeProfile.reviewCount > 0 ? (
+                      <>
+                        {formatRating(activeProfile.rating)}
+                        <RatingStars value={activeProfile.rating} size={16} />
+                      </>
+                    ) : (
+                      'Belum ada ulasan'
+                    )}
+                  </span>
+                }
+              >
+                {activeProfile.reviewCount > 0 && (
+                  <span className="dash-muted">Dari {activeProfile.reviewCount} ulasan</span>
                 )}
-                <span className="checklist__label">
-                  {item.label}
-                  {!item.done && <span className="dash-muted"> (belum)</span>}
+              </StatCard>
+              <StatCard
+                label="Pendapatan Bulan Ini"
+                icon={WalletIcon}
+                tone="green"
+                value={<span className="dash-stat__money">{formatRupiah(statsMonthIncome)}</span>}
+              >
+                {!live && <Trend value={MONTH_STATS.income.trend} />}
+                {live && <span className="dash-muted">Dari pesanan selesai bulan ini</span>}
+              </StatCard>
+            </div>
+          </section>
+
+          <div className="provider-grid">
+            {renderOrdersPanel(incomingOrders, {
+              titleId: 'pesanan-title',
+              title: (
+                <>
+                  Pesanan Masuk {newCount > 0 && <span className="dash-new">{newCount} baru</span>}
+                </>
+              ),
+              headAction: (
+                <Link to={PATHS.providerOrders} className="link-arrow">
+                  Lihat semua pesanan
+                </Link>
+              ),
+              emptyText: 'Belum ada pesanan masuk saat ini.',
+            })}
+
+            <section id="jadwal" className="dash-card dash-panel" aria-labelledby="jadwal-title">
+              <PanelHead id="jadwal-title" title="Jadwal Minggu Ini" />
+              <div className="week-nav">
+                <button
+                  type="button"
+                  className="calendar__nav"
+                  aria-label="Minggu sebelumnya"
+                  onClick={() => shiftWeek(-1)}
+                >
+                  <ChevronLeftIcon strokeWidth={2.25} />
+                </button>
+                <p aria-live="polite">{weekLabel(weekStart)}</p>
+                <button
+                  type="button"
+                  className="calendar__nav"
+                  aria-label="Minggu berikutnya"
+                  onClick={() => shiftWeek(1)}
+                >
+                  <ChevronRightIcon strokeWidth={2.25} />
+                </button>
+              </div>
+              <div role="group" aria-label="Hari dalam minggu ini" className="week-strip">
+                {days.map((day) => {
+                  const iso = toISODate(day);
+                  const busy = ordersOn(iso).length > 0;
+                  const isToday = iso === toISODate(today);
+                  const notes = [isToday && 'hari ini', busy && 'ada jadwal']
+                    .filter(Boolean)
+                    .join(', ');
+                  return (
+                    <button
+                      key={iso}
+                      type="button"
+                      className={`week-strip__day${isToday ? ' week-strip__day--today' : ''}`}
+                      aria-pressed={selectedDay === iso}
+                      aria-current={isToday ? 'date' : undefined}
+                      onClick={() => setSelectedDay(iso)}
+                    >
+                      {/* Nama aksesibel dari isi tombol, sehingga memuat teks yang terlihat (2.5.3). */}
+                      <span className="week-strip__name">{WEEKDAY[day.getDay()]}</span>{' '}
+                      <span className="week-strip__date">{day.getDate()}</span>
+                      <span className="visually-hidden">
+                        {' '}
+                        {MONTH[day.getMonth()]}
+                        {notes && `, ${notes}`}
+                      </span>
+                      <span
+                        className={`week-strip__dot${busy ? ' week-strip__dot--on' : ''}`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="week-legend">
+                <span className="week-strip__dot week-strip__dot--on" aria-hidden="true" />
+                Titik = ada jadwal
+              </p>
+              <h3 className="agenda__title">
+                Agenda {WEEKDAY_LONG[selectedDate.getDay()]}, {selectedDate.getDate()}{' '}
+                {MONTH[selectedDate.getMonth()]}
+              </h3>
+              {agenda.length ? (
+                <ul className="agenda">
+                  {agenda.map((order) => {
+                    const state = agendaState(order, now);
+                    return (
+                      <li key={order.id} className={`agenda__item agenda__item--${state.tone}`}>
+                        <span className="icon-tile icon-tile--soft-teal" aria-hidden="true">
+                          <img src={activeProfile.categoryIcon} alt="" width="20" height="20" />
+                        </span>
+                        <span className="agenda__text">
+                          <span className="agenda__time">
+                            {pad(order.start)}.00 – {pad(order.start + order.hours)}.00
+                          </span>
+                          <strong>{order.service}</strong>
+                          <span className="dash-muted">{order.customer}</span>
+                        </span>
+                        <StatusBadge tone={state.tone}>{state.label}</StatusBadge>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="agenda__empty">Tidak ada jadwal pada hari ini.</p>
+              )}
+            </section>
+          </div>
+
+          <ProviderServicesPanel
+            services={services}
+            categories={categories}
+            availability={availability}
+            onSave={handleSaveService}
+            onToggleActive={handleToggleService}
+            onToggleAll={handleToggleAllServices}
+          />
+
+          <div className="provider-grid provider-grid--stretch">
+            <section className="dash-card dash-panel" aria-labelledby="tren-title">
+              <PanelHead id="tren-title" title="Tren Pesanan">
+                <span className="dash-chip">
+                  <CalendarIcon size={18} />7 Hari Terakhir
                 </span>
-                {item.done ? (
-                  <span className="checklist__status">Lengkap</span>
-                ) : (
-                  <a
-                    href={item.href ?? '#profil'}
-                    className="dash-soon"
-                    aria-label={`Lengkapi ${item.label}`}
-                  >
-                    Lengkapi
-                  </a>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
+              </PanelHead>
+              <div className="trend">
+                <figure className="dash-chart trend__chart">
+                  <LineChart
+                    data={chartData}
+                    min={0}
+                    max={chartMax}
+                    ticks={chartTicks}
+                    left={44}
+                    width={440}
+                    height={250}
+                    labels={trendLabels.map((d, i) =>
+                      i === 0 || i === 6
+                        ? `${d.getDate()} ${MONTH[d.getMonth()]}`
+                        : String(d.getDate()),
+                    )}
+                    ariaLabel={`Pesanan harian ${trendLabels[0].getDate()} sampai ${trendLabels[6].getDate()} ${MONTH[trendLabels[6].getMonth()]}: ${chartData.join(', ')} pesanan`}
+                  />
+                  <figcaption>
+                    Total 7 hari terakhir: <strong>{trendTotal} pesanan</strong>, tertinggi{' '}
+                    {trendMax} pesanan pada {peakDay.getDate()} {MONTH[peakDay.getMonth()]}.
+                  </figcaption>
+                </figure>
+                <div className="trend__totals">
+                  <div>
+                    <span>Total Pesanan</span>
+                    <strong>{statsTotalOrders}</strong>
+                    {!live && <Trend value={TREND_TOTALS.orders.trend} note="" />}
+                  </div>
+                  <div>
+                    <span>Pendapatan Total</span>
+                    <strong className="trend__money">{formatRupiah(statsTotalIncome)}</strong>
+                    {!live && <Trend value={TREND_TOTALS.income.trend} note="" />}
+                  </div>
+                </div>
+              </div>
+            </section>
 
-      <ProviderReviewsPanel
-        key={`ulasan-${live ? user.id : 'demo'}`}
-        live={live}
-        profile={activeProfile}
-      />
+            <section
+              className="dash-card dash-panel profile-progress"
+              aria-labelledby="profil-title"
+            >
+              <PanelHead id="profil-title" title="Lengkapi Profil Anda" />
+              <div className="profile-progress__bar">
+                <div className="profile-progress__meta">
+                  <span>Kelengkapan profil</span>
+                  <strong>{completeness}%</strong>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-valuenow={completeness}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label="Kelengkapan profil"
+                  className="progress"
+                >
+                  <span style={{ width: `${completeness}%` }} />
+                </div>
+              </div>
+              <p className="dash-panel__note">
+                Profil lengkap membuat pelanggan lebih percaya dan peluang dipesan lebih besar.
+              </p>
+              <ul className="checklist">
+                {checklistItems.map((item) => (
+                  <li key={item.label}>
+                    {item.done ? (
+                      <CheckBadgeIcon className="checklist__done" />
+                    ) : (
+                      <span className="checklist__todo" aria-hidden="true" />
+                    )}
+                    <span className="checklist__label">
+                      {item.label}
+                      {!item.done && <span className="dash-muted"> (belum)</span>}
+                    </span>
+                    {item.done ? (
+                      <span className="checklist__status">Lengkap</span>
+                    ) : (
+                      <a
+                        href={item.href ?? '#profil'}
+                        className="dash-soon"
+                        aria-label={`Lengkapi ${item.label}`}
+                      >
+                        Lengkapi
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
 
-      <ProviderPortfolioPanel
-        portfolio={portfolio}
-        onCreate={handleCreatePortfolio}
-        onDelete={handleDeletePortfolio}
-      />
+          <ProviderReviewsPanel
+            key={`ulasan-${live ? user.id : 'demo'}`}
+            live={live}
+            profile={activeProfile}
+          />
 
-      <ProviderProfileSchedulePanel
-        key={`${activeProfile.id}-${loadState}`}
-        profile={activeProfile.raw}
-        availability={availability}
-        onSaveProfile={handleSaveProfile}
-        onSavePhoto={handleSavePhoto}
-        onSaveNik={handleSaveNik}
-        onSaveAvailability={handleSaveAvailability}
-      />
+          <ProviderPortfolioPanel
+            portfolio={portfolio}
+            onCreate={handleCreatePortfolio}
+            onDelete={handleDeletePortfolio}
+          />
+
+          <ProviderProfileSchedulePanel
+            key={`${activeProfile.id}-${loadState}`}
+            profile={activeProfile.raw}
+            availability={availability}
+            onSaveProfile={handleSaveProfile}
+            onSavePhoto={handleSavePhoto}
+            onSaveNik={handleSaveNik}
+            onSaveAvailability={handleSaveAvailability}
+          />
+        </>
+      )}
 
       <ProviderConfirmModal
         open={Boolean(finishModal)}
