@@ -128,6 +128,7 @@ export const routes = [
             element: <RequirePasswordChange />,
             children: [
               { path: PATHS.providerDashboard, element: <ProviderDashboardPage /> },
+              { path: PATHS.providerOrders, element: <ProviderDashboardPage view="orders" /> },
               {
                 path: PATHS.providerChat,
                 element: <ProviderChatPage />,

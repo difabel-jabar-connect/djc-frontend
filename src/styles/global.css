@@ -488,6 +488,12 @@ html:has(.app-header) {
   display: none;
 }
 
+/* Panel & kontrol Leaflet memakai z-index 400–1000: kurung di dalam peta supaya tidak menutupi
+   tab bawah (z-index 50) dan header saat digulir. */
+.leaflet-container {
+  isolation: isolate;
+}
+
 @media (max-width: 640px) {
   :root {
     --header-height: 64px;

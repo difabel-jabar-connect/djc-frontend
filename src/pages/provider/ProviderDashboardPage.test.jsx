@@ -73,9 +73,9 @@ describe('Dashboard Penyedia', () => {
     ).toBeVisible();
     expect(screen.queryByRole('navigation', { name: /navigasi utama/i })).not.toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: /menu penyedia/i });
-    expect(within(nav).getByRole('link', { name: 'Pesanan Masuk, 4 baru' })).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: 'Pesanan, 4 baru' })).toHaveAttribute(
       'href',
-      '#pesanan',
+      '/dashboard/provider/pesanan',
     );
     expect(within(nav).queryByRole('link', { name: /pembayaran/i })).not.toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: /profil saya/i })).toHaveAttribute(
@@ -179,6 +179,7 @@ describe('Dashboard Penyedia', () => {
     renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
     await ordersTable().findByText('Ani W.');
 
+    await user.click(ordersTable().getByRole('button', { name: /^lihat pesanan ani w\., djc-/i }));
     await user.click(
       ordersTable().getByRole('button', { name: /^batalkan pesanan ani w\., djc-/i }),
     );
@@ -376,6 +377,7 @@ describe('Dashboard Penyedia', () => {
     ];
     vi.stubGlobal('fetch', vi.fn(fakeFetch));
 
+    const user = userEvent.setup();
     renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
     await ordersTable().findByText('Tanpa Aksi');
 
@@ -392,6 +394,9 @@ describe('Dashboard Penyedia', () => {
       ordersTable().queryByRole('button', { name: /batalkan pesanan tanpa aksi/i }),
     ).not.toBeInTheDocument();
 
+    await user.click(
+      ordersTable().getByRole('button', { name: 'Lihat pesanan Hanya Batal, DJC-CANCEL-ONLY' }),
+    );
     expect(
       ordersTable().getByRole('button', { name: 'Batalkan pesanan Hanya Batal, DJC-CANCEL-ONLY' }),
     ).toBeVisible();
@@ -692,6 +697,7 @@ describe('Dashboard Penyedia', () => {
   it('dialog batalkan: error terhubung ke kolom, dan Escape mengembalikan fokus ke tombol pembuka', async () => {
     const user = userEvent.setup();
     renderAt('/dashboard/provider', { user: DEMO_ACCOUNTS.provider });
+    await user.click(ordersTable().getAllByRole('button', { name: /^lihat pesanan/i })[0]);
     const opener = ordersTable().getAllByRole('button', { name: /^batalkan pesanan/i })[0];
     opener.focus();
     await user.click(opener);
@@ -839,5 +845,112 @@ describe('Dashboard Penyedia', () => {
     await user.click(within(nav).getByRole('button', { name: 'Keluar' }));
     expect(fetchMock.mock.calls[0][0]).toBe('http://api.test/api/v1/auth/logout');
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+  });
+
+  it('panel Pesanan Masuk punya tautan Lihat semua pesanan', () => {
+    renderAt('/dashboard/provider', { user: DEMO_ACCOUNTS.provider });
+    expect(ordersTable().getByRole('link', { name: 'Lihat semua pesanan' })).toHaveAttribute(
+      'href',
+      '/dashboard/provider/pesanan',
+    );
+  });
+});
+
+describe('Halaman Pesanan penyedia', () => {
+  it('menampilkan judul Pesanan dan filter Baru aktif', () => {
+    renderAt('/dashboard/provider/pesanan', { user: DEMO_ACCOUNTS.provider });
+    expect(screen.getByRole('heading', { level: 1, name: 'Pesanan' })).toBeVisible();
+    const filterGroup = within(screen.getByRole('group', { name: 'Filter status pesanan' }));
+    expect(filterGroup.getByRole('button', { name: /^Baru \(/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.queryByRole('heading', { name: /selamat datang/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /ringkasan bulan ini/i })).not.toBeInTheDocument();
+  });
+
+  it('filter Selesai hanya menampilkan pesanan selesai', async () => {
+    fakeApi.bookings = [
+      baseBooking({
+        id: '77777777-7777-4777-8777-777777777701',
+        code: 'DJC-BARU-1',
+        status: 'paid',
+        customer: { name: 'Pelanggan Baru', phone: '+6281200000001' },
+      }),
+      baseBooking({
+        id: '77777777-7777-4777-8777-777777777702',
+        code: 'DJC-SELESAI-1',
+        status: 'completed',
+        customer: { name: 'Pelanggan Selesai 1', phone: null },
+        allowed_actions: [],
+      }),
+      baseBooking({
+        id: '77777777-7777-4777-8777-777777777703',
+        code: 'DJC-SELESAI-2',
+        status: 'completed',
+        customer: { name: 'Pelanggan Selesai 2', phone: null },
+        allowed_actions: [],
+      }),
+    ];
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+
+    const user = userEvent.setup();
+    renderAt('/dashboard/provider/pesanan', { user: LIVE_PROVIDER });
+    await screen.findByText('Pelanggan Baru');
+
+    const filterGroup = within(screen.getByRole('group', { name: 'Filter status pesanan' }));
+    await user.click(filterGroup.getByRole('button', { name: 'Selesai (2)' }));
+
+    const panel = within(screen.getByRole('region', { name: 'Pesanan selesai' }));
+    expect(panel.queryByText('Pelanggan Baru')).not.toBeInTheDocument();
+    const badges = [...panel.getByRole('table').querySelectorAll('.dash-status')];
+    expect(badges).toHaveLength(2);
+    badges.forEach((badge) => expect(badge).toHaveTextContent('Selesai'));
+  });
+
+  it('tombol Batalkan hanya muncul di rincian setelah Lihat', async () => {
+    fakeApi.bookings = [baseBooking()];
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+
+    const user = userEvent.setup();
+    renderAt('/dashboard/provider/pesanan', { user: LIVE_PROVIDER });
+    await screen.findByText('Budi S.');
+
+    expect(
+      screen.queryByRole('button', { name: 'Batalkan pesanan Budi S., DJC-20261019-0001' }),
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Lihat pesanan Budi S., DJC-20261019-0001' }),
+    );
+    expect(
+      screen.getByRole('button', { name: 'Batalkan pesanan Budi S., DJC-20261019-0001' }),
+    ).toBeVisible();
+  });
+
+  it('menu Pesanan dan lonceng mengarah ke halaman Pesanan', () => {
+    renderAt('/dashboard/provider/pesanan', { user: DEMO_ACCOUNTS.provider });
+    const nav = screen.getByRole('navigation', { name: /menu penyedia/i });
+    expect(within(nav).getByRole('link', { name: /^Pesanan/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.getByRole('link', { name: /^Notifikasi,/ })).toHaveAttribute(
+      'href',
+      '/dashboard/provider/pesanan',
+    );
+  });
+
+  it('tab bawah penyedia berisi Beranda, Pesanan, Jadwal, Chat, Dana', () => {
+    renderAt('/dashboard/provider/pesanan', { user: DEMO_ACCOUNTS.provider });
+    const tabbar = within(screen.getByRole('navigation', { name: 'Menu bawah' }));
+    const links = tabbar.getAllByRole('link');
+    expect(links.map((el) => el.querySelector('.dash-tabbar__label')?.textContent)).toEqual([
+      'Beranda',
+      'Pesanan',
+      'Jadwal',
+      'Chat',
+      'Dana',
+    ]);
   });
 });

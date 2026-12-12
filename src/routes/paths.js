@@ -23,6 +23,7 @@ export const PATHS = {
   bookingPayment: '/bookings/:code/pembayaran',
   bookingChat: '/bookings/:code/chat',
   providerDashboard: '/dashboard/provider',
+  providerOrders: '/dashboard/provider/pesanan',
   providerChat: '/dashboard/provider/chat',
   providerChatThread: '/dashboard/provider/chat/:code',
   providerEarnings: '/dashboard/provider/pendapatan',

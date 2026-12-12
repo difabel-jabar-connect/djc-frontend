@@ -46,6 +46,7 @@ export default function DashboardShell({
   subtitle,
   navLabel,
   navItems,
+  tabItems,
   user,
   userMenuItems = [],
   notifications,
@@ -177,6 +178,38 @@ export default function DashboardShell({
           {children}
         </main>
       </div>
+
+      {tabItems?.length > 0 && (
+        <nav className="dash-tabbar" aria-label="Menu bawah">
+          <ul className="dash-tabbar__list">
+            {tabItems.map(({ label, icon: Icon, to, end, plain, badge, badgeLabel }) => {
+              const content = (
+                <>
+                  <span className="dash-tabbar__icon" aria-hidden="true">
+                    <Icon size={22} />
+                    {badge > 0 && <span className="dash-tabbar__badge">{badge}</span>}
+                  </span>
+                  <span className="dash-tabbar__label">{label}</span>
+                </>
+              );
+              const ariaLabel = badge > 0 ? `${label}, ${badge} ${badgeLabel}` : undefined;
+              return (
+                <li key={label}>
+                  {plain ? (
+                    <Link to={to} className="dash-tabbar__link" aria-label={ariaLabel}>
+                      {content}
+                    </Link>
+                  ) : (
+                    <NavLink to={to} end={end} className="dash-tabbar__link" aria-label={ariaLabel}>
+                      {content}
+                    </NavLink>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      )}
 
       {footer}
     </div>

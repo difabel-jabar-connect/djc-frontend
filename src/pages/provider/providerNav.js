@@ -33,9 +33,9 @@ export function providerNavItems({ page, activeHash = '', newCount = 0, chatUnre
     { label: 'Profil Saya', icon: UserIcon, ...section('#profil') },
     { label: 'Layanan Saya', icon: BriefcaseIcon, ...section('#layanan') },
     {
-      label: 'Pesanan Masuk',
+      label: 'Pesanan',
       icon: InboxIcon,
-      ...section('#pesanan'),
+      to: PATHS.providerOrders,
       badge: newCount,
       badgeLabel: 'baru',
     },
@@ -55,5 +55,27 @@ export function providerNavItems({ page, activeHash = '', newCount = 0, chatUnre
     { label: 'Jadwal', icon: CalendarIcon, ...section('#jadwal') },
     { label: 'Ulasan', icon: StarOutlineIcon, ...section('#ulasan') },
     { label: 'Pengaturan', icon: SettingsIcon, ...section('#pengaturan') },
+  ];
+}
+
+export function providerTabItems({ newCount = 0, chatUnread = 0 } = {}) {
+  return [
+    { label: 'Beranda', icon: DashboardIcon, to: PATHS.providerDashboard, end: true },
+    {
+      label: 'Pesanan',
+      icon: InboxIcon,
+      to: PATHS.providerOrders,
+      badge: newCount,
+      badgeLabel: 'baru',
+    },
+    { label: 'Jadwal', icon: CalendarIcon, to: `${PATHS.providerDashboard}#jadwal`, plain: true },
+    {
+      label: 'Chat',
+      icon: ChatIcon,
+      to: PATHS.providerChat,
+      badge: chatUnread,
+      badgeLabel: 'belum dibaca',
+    },
+    { label: 'Dana', icon: WalletIcon, to: PATHS.providerEarnings },
   ];
 }

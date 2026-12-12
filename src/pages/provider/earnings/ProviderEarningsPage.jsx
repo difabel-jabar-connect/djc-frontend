@@ -10,7 +10,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useScrollOverflow } from '@/hooks/useScrollOverflow';
 import { apiErrorMessage } from '@/lib/api/client';
 import { buildProviderPath } from '@/routes/paths';
-import { providerNavItems } from '../providerNav';
+import { providerNavItems, providerTabItems } from '../providerNav';
 import BankAccountPanel from './BankAccountPanel';
 import EarningsHistory from './EarningsHistory';
 import EarningsSummary from './EarningsSummary';
@@ -182,6 +182,7 @@ export default function ProviderEarningsPage() {
       subtitle="Talenta Difabel, Jabar Inklusif"
       navLabel="Menu penyedia"
       navItems={providerNavItems({ page: 'earnings', newCount: 0, chatUnread: 0 })}
+      tabItems={providerTabItems({ newCount: 0, chatUnread: 0 })}
       user={{
         name: displayName,
         initials,
