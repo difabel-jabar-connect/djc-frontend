@@ -575,6 +575,19 @@
     outline-offset: 3px;
   }
 
+  /* Tab bawah hanya tampil ≤ 640 px: di sana pil peta/daftar melayang tepat di atasnya (tidak
+     menutupi tab Cari) dan peta dikurangi setinggi tab bar. */
+  @media (max-width: 640px) {
+    .app-shell:has(.tab-bar) .search-split__toggle {
+      bottom: calc(64px + 12px + env(safe-area-inset-bottom));
+      box-shadow: 0 8px 20px -8px rgb(15 26 42 / 45%); /* taste-skill-ignore: tombol melayang */
+    }
+
+    .app-shell:has(.tab-bar) .search-split.is-map-view .search-split__map {
+      height: calc(100vh - var(--header-height) - 96px - 64px);
+    }
+  }
+
   .pm__controls [aria-label='Perluas peta'],
   .pm__controls [aria-label='Tampilkan daftar'] {
     display: none;
