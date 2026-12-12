@@ -1070,6 +1070,12 @@
     gap: 8px;
   }
 
+  /* Chat sudah ada di bawah status (kontak cepat): jangan diulang di kartu Kontak & Lokasi. */
+  .booking-detail:has(.detail-quick-contact) .detail-aside .chat-button,
+  .booking-detail:has(.detail-quick-contact) .detail-aside .chat-button + .detail-aside__hint {
+    display: none;
+  }
+
   .detail-quick-contact .chat-button {
     flex: 1;
   }
