@@ -854,6 +854,48 @@ describe('Dashboard Penyedia', () => {
       '/dashboard/provider/pesanan',
     );
   });
+
+  it('pesanan di luar radius menampilkan chip jarak', async () => {
+    fakeApi.provider.profile.lat = -6.2383;
+    fakeApi.provider.profile.lng = 106.9756;
+    fakeApi.provider.profile.service_radius_km = 5;
+    fakeApi.bookings = [
+      baseBooking({
+        id: '88888888-8888-4888-8888-888888888801',
+        code: 'DJC-JAUH',
+        customer: { name: 'Pelanggan Jauh', phone: '+6281200000021' },
+        service_mode: 'at_customer',
+        location: {
+          area: 'Tambun Selatan',
+          address: 'Jl. Sultan Hasanudin No. 10, Bekasi',
+          lat: -6.3283,
+          lng: 106.9756,
+        },
+      }),
+      baseBooking({
+        id: '88888888-8888-4888-8888-888888888802',
+        code: 'DJC-DEKAT',
+        customer: { name: 'Pelanggan Dekat', phone: '+6281200000022' },
+        service_mode: 'at_customer',
+        location: {
+          area: 'Bekasi Selatan',
+          address: 'Jl. Ahmad Yani No. 20, Bekasi',
+          lat: -6.245,
+          lng: 106.9756,
+        },
+      }),
+    ];
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+    expect(await ordersTable().findByText('Pelanggan Jauh')).toBeVisible();
+    expect(ordersTable().getByText('Pelanggan Dekat')).toBeVisible();
+
+    const farRow = ordersTable().getByText('Pelanggan Jauh').closest('tr');
+    const nearRow = ordersTable().getByText('Pelanggan Dekat').closest('tr');
+    expect(within(farRow).getByText(/di luar radius 5 km/)).toBeVisible();
+    expect(within(nearRow).queryByText(/di luar radius/)).not.toBeInTheDocument();
+  });
 });
 
 describe('Halaman Pesanan penyedia', () => {

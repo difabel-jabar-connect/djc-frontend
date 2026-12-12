@@ -19,6 +19,7 @@ import { useAuth } from '@/context/useAuth';
 import { remoteThreads, threadsForProvider, unreadCount } from '@/features/chat/chatStore';
 import { isBackendId, useChatInbox } from '@/features/chat/chatSync';
 import { useChatStore } from '@/features/chat/useChat';
+import { distanceKm } from '@/features/booking/addressBook';
 import { cancelBooking, finishBooking, startBooking } from '@/features/booking/bookingApi';
 import { formatWib } from '@/features/booking/payment';
 import {
@@ -703,208 +704,222 @@ export default function ProviderDashboardPage({ view = 'dashboard' }) {
     </>
   );
 
-  const renderOrdersPanel = (list, { titleId, title, headAction, emptyText }) => (
-    <section
-      id={titleId === 'pesanan-title' ? 'pesanan' : undefined}
-      className="dash-card dash-panel dash-panel--table"
-      aria-labelledby={titleId}
-    >
-      <PanelHead id={titleId} title={title}>
-        {headAction}
-      </PanelHead>
-      {list.length ? (
-        <div className="dash-table-wrap">
-          <table className="dash-table orders-table orders-table--cards">
-            <thead>
-              <tr>
-                <th scope="col">Pelanggan</th>
-                <th scope="col">Layanan</th>
-                <th scope="col">Tanggal</th>
-                <th scope="col">Status</th>
-                <th scope="col">Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((order) => {
-                const status = PROVIDER_ORDER_STATUS[order.status] ?? {
-                  label: order.status,
-                  tone: 'neutral',
-                };
-                const detailId = `pesanan-${order.id}`;
-                const open = expanded === order.id;
-                const busy = busyOrderId === order.id;
-                const actions = Array.isArray(order.allowedActions) ? order.allowedActions : [];
-                const totalAmount = Math.round(order.price?.total ?? order.estimatedTotal ?? 0);
-                const commissionAmount = Math.round(
-                  order.price?.commission ?? Math.round(totalAmount * 0.1),
-                );
-                const netAmount = Math.round(order.price?.net ?? totalAmount - commissionAmount);
-                return (
-                  <Fragment key={order.id}>
-                    <tr>
-                      <td data-label="Pelanggan">
-                        <span className="dash-person">
-                          <span
-                            className="dash-avatar dash-avatar--md"
-                            style={{ backgroundColor: order.color }}
-                            aria-hidden="true"
-                          >
-                            {order.initials}
-                          </span>
-                          <span>
-                            <strong>{order.customer}</strong>
-                            <span className="dash-muted">{order.city}</span>
-                          </span>
-                        </span>
-                      </td>
-                      <td data-label="Layanan">
-                        <span className="dash-person">
-                          <img src={activeProfile.categoryIcon} alt="" width="18" height="18" />
-                          <span className="orders-table__service">
-                            <strong>{order.service}</strong>
-                            <span className="dash-muted">{formatRupiah(totalAmount)}</span>
-                          </span>
-                        </span>
-                      </td>
-                      <td data-label="Tanggal">
-                        <strong className="dash-block">{dateLabel(order.date, today)}</strong>
-                        <span className="dash-muted">{formatOrderTime(order.startTime)}</span>
-                      </td>
-                      <td data-label="Status">
-                        <StatusBadge tone={status.tone}>{providerOrderLabel(order)}</StatusBadge>
-                        {order.status === 'in_progress' &&
-                          order.providerDoneAt &&
-                          order.confirmDueAt && (
-                            <span className="dash-muted orders-table__substatus">
-                              Otomatis selesai {formatWib(order.confirmDueAt)}
+  const renderOrdersPanel = (list, { titleId, title, headAction, emptyText }) => {
+    const providerPoint = { lat: apiProfile?.lat ?? null, lng: apiProfile?.lng ?? null };
+    const radiusKm = apiProfile?.service_radius_km ?? null;
+    return (
+      <section
+        id={titleId === 'pesanan-title' ? 'pesanan' : undefined}
+        className="dash-card dash-panel dash-panel--table"
+        aria-labelledby={titleId}
+      >
+        <PanelHead id={titleId} title={title}>
+          {headAction}
+        </PanelHead>
+        {list.length ? (
+          <div className="dash-table-wrap">
+            <table className="dash-table orders-table orders-table--cards">
+              <thead>
+                <tr>
+                  <th scope="col">Pelanggan</th>
+                  <th scope="col">Layanan</th>
+                  <th scope="col">Tanggal</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((order) => {
+                  const status = PROVIDER_ORDER_STATUS[order.status] ?? {
+                    label: order.status,
+                    tone: 'neutral',
+                  };
+                  const detailId = `pesanan-${order.id}`;
+                  const open = expanded === order.id;
+                  const busy = busyOrderId === order.id;
+                  const actions = Array.isArray(order.allowedActions) ? order.allowedActions : [];
+                  const totalAmount = Math.round(order.price?.total ?? order.estimatedTotal ?? 0);
+                  const commissionAmount = Math.round(
+                    order.price?.commission ?? Math.round(totalAmount * 0.1),
+                  );
+                  const netAmount = Math.round(order.price?.net ?? totalAmount - commissionAmount);
+                  const km =
+                    order.serviceMode === 'at_customer' && radiusKm != null
+                      ? distanceKm(providerPoint, order)
+                      : null;
+                  const outside = km != null && km > radiusKm;
+                  return (
+                    <Fragment key={order.id}>
+                      <tr>
+                        <td data-label="Pelanggan">
+                          <span className="dash-person">
+                            <span
+                              className="dash-avatar dash-avatar--md"
+                              style={{ backgroundColor: order.color }}
+                              aria-hidden="true"
+                            >
+                              {order.initials}
                             </span>
-                          )}
-                      </td>
-                      <td data-label="Aksi">
-                        <div className="orders-table__actions">
-                          <button
-                            type="button"
-                            className="dash-btn dash-btn--outline"
-                            aria-expanded={open}
-                            aria-controls={detailId}
-                            aria-label={`Lihat pesanan ${order.customer}, ${order.code}`}
-                            onClick={() => setExpanded(open ? '' : order.id)}
-                          >
-                            Lihat
-                          </button>
-                          {actions.includes('start') && (
+                            <span>
+                              <strong>{order.customer}</strong>
+                              <span className="dash-muted">{order.city}</span>
+                            </span>
+                          </span>
+                        </td>
+                        <td data-label="Layanan">
+                          <span className="dash-person">
+                            <img src={activeProfile.categoryIcon} alt="" width="18" height="18" />
+                            <span className="orders-table__service">
+                              <strong>{order.service}</strong>
+                              <span className="dash-muted">{formatRupiah(totalAmount)}</span>
+                              {outside && (
+                                <span className="orders-table__distance">
+                                  ±{km.toLocaleString('id-ID')} km · di luar radius {radiusKm} km
+                                </span>
+                              )}
+                            </span>
+                          </span>
+                        </td>
+                        <td data-label="Tanggal">
+                          <strong className="dash-block">{dateLabel(order.date, today)}</strong>
+                          <span className="dash-muted">{formatOrderTime(order.startTime)}</span>
+                        </td>
+                        <td data-label="Status">
+                          <StatusBadge tone={status.tone}>{providerOrderLabel(order)}</StatusBadge>
+                          {order.status === 'in_progress' &&
+                            order.providerDoneAt &&
+                            order.confirmDueAt && (
+                              <span className="dash-muted orders-table__substatus">
+                                Otomatis selesai {formatWib(order.confirmDueAt)}
+                              </span>
+                            )}
+                        </td>
+                        <td data-label="Aksi">
+                          <div className="orders-table__actions">
                             <button
                               type="button"
-                              className="dash-btn dash-btn--primary"
-                              aria-label={`Mulai pesanan ${order.customer}, ${order.code}`}
-                              disabled={busy}
-                              aria-busy={busy}
-                              onClick={() => handleStart(order)}
+                              className="dash-btn dash-btn--outline"
+                              aria-expanded={open}
+                              aria-controls={detailId}
+                              aria-label={`Lihat pesanan ${order.customer}, ${order.code}`}
+                              onClick={() => setExpanded(open ? '' : order.id)}
                             >
-                              Mulai
+                              Lihat
                             </button>
-                          )}
-                          {actions.includes('finish') && (
-                            <button
-                              type="button"
-                              className="dash-btn dash-btn--primary"
-                              aria-label={`Selesai pesanan ${order.customer}, ${order.code}`}
-                              disabled={busy}
-                              onClick={() => setFinishModal(order)}
-                            >
-                              Selesai
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                    <tr id={detailId} className="orders-table__detail" hidden={!open}>
-                      <td colSpan={5}>
-                        <dl>
-                          <div>
-                            <dt>Jadwal & Kode</dt>
-                            <dd>
-                              {order.code} · {WEEKDAY_LONG[order.date.getDay()]},{' '}
-                              {dateLabel(order.date, today)} · {formatOrderTime(order.startTime)}
-                            </dd>
+                            {actions.includes('start') && (
+                              <button
+                                type="button"
+                                className="dash-btn dash-btn--primary"
+                                aria-label={`Mulai pesanan ${order.customer}, ${order.code}`}
+                                disabled={busy}
+                                aria-busy={busy}
+                                onClick={() => handleStart(order)}
+                              >
+                                Mulai
+                              </button>
+                            )}
+                            {actions.includes('finish') && (
+                              <button
+                                type="button"
+                                className="dash-btn dash-btn--primary"
+                                aria-label={`Selesai pesanan ${order.customer}, ${order.code}`}
+                                disabled={busy}
+                                onClick={() => setFinishModal(order)}
+                              >
+                                Selesai
+                              </button>
+                            )}
                           </div>
-                          <div>
-                            <dt>Alamat & Kontak</dt>
-                            <dd>
-                              {order.address}
-                              {order.customerPhone ? ` · ${order.customerPhone}` : ''}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt>Catatan</dt>
-                            <dd>
-                              {order.note || 'Tidak ada catatan.'}
-                              {order.statusReason ? ` (Alasan: ${order.statusReason})` : ''}
-                            </dd>
-                          </div>
-                        </dl>
-                        <div className="orders-table__cost">
-                          <dl className="orders-table__cost-list">
+                        </td>
+                      </tr>
+                      <tr id={detailId} className="orders-table__detail" hidden={!open}>
+                        <td colSpan={5}>
+                          <dl>
                             <div>
-                              <dt>Harga layanan</dt>
-                              <dd>{formatRupiah(totalAmount)}</dd>
+                              <dt>Jadwal & Kode</dt>
+                              <dd>
+                                {order.code} · {WEEKDAY_LONG[order.date.getDay()]},{' '}
+                                {dateLabel(order.date, today)} · {formatOrderTime(order.startTime)}
+                              </dd>
                             </div>
                             <div>
-                              <dt>Komisi platform (10%)</dt>
-                              <dd>−{formatRupiah(commissionAmount)}</dd>
+                              <dt>Alamat & Kontak</dt>
+                              <dd>
+                                {order.address}
+                                {order.customerPhone ? ` · ${order.customerPhone}` : ''}
+                              </dd>
                             </div>
-                            <div className="orders-table__cost-net">
-                              <dt>Perkiraan pendapatan bersih</dt>
-                              <dd>{formatRupiah(netAmount)}</dd>
+                            <div>
+                              <dt>Catatan</dt>
+                              <dd>
+                                {order.note || 'Tidak ada catatan.'}
+                                {order.statusReason ? ` (Alasan: ${order.statusReason})` : ''}
+                              </dd>
                             </div>
                           </dl>
-                          {order.paidAt && (
-                            <p className="dash-muted orders-table__paid-at">
-                              Dibayar {formatWib(order.paidAt)}
-                            </p>
-                          )}
-                        </div>
-                        {open &&
-                          order.serviceMode === 'at_customer' &&
-                          order.lat != null &&
-                          order.lng != null && (
-                            <CustomerLocationMap
-                              lat={order.lat}
-                              lng={order.lng}
-                              address={order.address}
-                              customer={order.customer}
-                              navigationUrl={order.navigationUrl}
-                            />
-                          )}
-                        {actions.includes('cancel') && (
-                          <div className="orders-table__detail-actions">
-                            <button
-                              type="button"
-                              className="dash-btn dash-btn--danger"
-                              aria-label={`Batalkan pesanan ${order.customer}, ${order.code}`}
-                              disabled={busy}
-                              onClick={() => setCancelModal(order)}
-                            >
-                              Batalkan pesanan
-                            </button>
-                            <span className="dash-muted">
-                              Dana dikembalikan penuh ke pelanggan.
-                            </span>
+                          <div className="orders-table__cost">
+                            <dl className="orders-table__cost-list">
+                              <div>
+                                <dt>Harga layanan</dt>
+                                <dd>{formatRupiah(totalAmount)}</dd>
+                              </div>
+                              <div>
+                                <dt>Komisi platform (10%)</dt>
+                                <dd>−{formatRupiah(commissionAmount)}</dd>
+                              </div>
+                              <div className="orders-table__cost-net">
+                                <dt>Perkiraan pendapatan bersih</dt>
+                                <dd>{formatRupiah(netAmount)}</dd>
+                              </div>
+                            </dl>
+                            {order.paidAt && (
+                              <p className="dash-muted orders-table__paid-at">
+                                Dibayar {formatWib(order.paidAt)}
+                              </p>
+                            )}
                           </div>
-                        )}
-                      </td>
-                    </tr>
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p className="agenda__empty">{emptyText}</p>
-      )}
-    </section>
-  );
+                          {open &&
+                            order.serviceMode === 'at_customer' &&
+                            order.lat != null &&
+                            order.lng != null && (
+                              <CustomerLocationMap
+                                lat={order.lat}
+                                lng={order.lng}
+                                address={order.address}
+                                customer={order.customer}
+                                navigationUrl={order.navigationUrl}
+                              />
+                            )}
+                          {actions.includes('cancel') && (
+                            <div className="orders-table__detail-actions">
+                              <button
+                                type="button"
+                                className="dash-btn dash-btn--danger"
+                                aria-label={`Batalkan pesanan ${order.customer}, ${order.code}`}
+                                disabled={busy}
+                                onClick={() => setCancelModal(order)}
+                              >
+                                Batalkan pesanan
+                              </button>
+                              <span className="dash-muted">
+                                Dana dikembalikan penuh ke pelanggan.
+                              </span>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="agenda__empty">{emptyText}</p>
+        )}
+      </section>
+    );
+  };
 
   const statsMonthOrders = live ? liveMetrics.monthOrderCount : MONTH_STATS.orders.value;
   const statsActiveServices = live

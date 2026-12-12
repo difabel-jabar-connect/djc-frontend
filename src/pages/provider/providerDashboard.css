@@ -373,6 +373,18 @@
   font-size: var(--font-size-xs);
 }
 
+.orders-table__distance {
+  display: inline-block;
+  justify-self: start;
+  margin-top: 4px;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: #fff4e0;
+  color: #7a4a00;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
 .orders-table__cost {
   margin-top: var(--space-2);
   padding: 12px;

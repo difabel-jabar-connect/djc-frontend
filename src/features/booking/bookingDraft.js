@@ -1,4 +1,4 @@
-import { addressLine, addressesFor } from './addressBook';
+import { addressLine, addressesFor, distanceKm } from './addressBook';
 import { providerSnapshot } from './bookingProvider';
 import { formatRupiah } from '@/lib/format';
 import {
@@ -89,6 +89,7 @@ export function createDraft({ profile, user, packageId, date }) {
     note: '',
     phone: '',
     agree: false,
+    distanceAck: false,
   };
 }
 
@@ -180,6 +181,13 @@ export function validateStep(step, { draft, profile, user, today, now }) {
       const label = address.label?.trim();
       errors['booking-address'] =
         `${label ? `Alamat "${label}"` : 'Alamat terpilih'} belum memiliki titik lokasi di peta. Tambahkan alamat dengan titik peta, atau atur titiknya di Profil Saya.`;
+    } else if (serviceModeOf(pkg) === 'at_customer' && hasPin(address)) {
+      const km = distanceKm({ lat: profile.lat, lng: profile.lng }, address);
+      const radius = profile.serviceRadiusKm ?? DEFAULT_RADIUS_KM;
+      if (km != null && km > radius && !draft.distanceAck) {
+        errors['booking-distance'] =
+          'Centang pernyataan jarak untuk melanjutkan, atau pilih alamat lain.';
+      }
     }
   }
   if (step === 4) {

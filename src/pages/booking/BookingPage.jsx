@@ -237,6 +237,9 @@ function BookingFlow({ profile, user }) {
     setDraft((current) => {
       const changes = typeof patch === 'function' ? patch(current) : patch;
       const next = { ...current, ...changes };
+      if ('addressId' in changes && changes.addressId !== current.addressId) {
+        next.distanceAck = false;
+      }
       if (changes.date instanceof Date) next.date = toISODate(changes.date);
       return next;
     });

@@ -38,12 +38,13 @@ const iconOf = (address) => ADDRESS_ICONS[address.label] ?? ADDRESS_ICONS[addres
 const PIN_PATH = 'M0 0 C-2 -7 -14 -14 -14 -26 A14 14 0 1 1 14 -26 C14 -14 2 -7 0 0 Z';
 
 /** Peta mini: titik penyedia + radius layanan, dan alamat terpilih (ilustrasi, bukan peta asli). */
-function AreaMap({ providerName, address, radiusKm }) {
+function AreaMap({ providerName, address, radiusKm, ack, onAck, ackError }) {
   const center = { x: 309, y: 100 };
   const radius = 74;
   const offset = (Math.min(address.distanceKm, radiusKm * 1.6) / radiusKm) * radius;
   const pin = { x: center.x + offset * 0.83, y: center.y + offset * 0.56 };
   const inside = address.distanceKm <= radiusKm;
+  const kmText = address.distanceKm.toLocaleString('id-ID');
   const label = `${address.label} (Anda)`;
   const labelWidth = label.length * 8 + 24;
 
@@ -53,7 +54,7 @@ function AreaMap({ providerName, address, radiusKm }) {
         className="area-map"
         viewBox="0 0 736 200"
         role="img"
-        aria-label={`Peta mini: alamat ${address.label} Anda berada ${inside ? 'di dalam' : 'di luar'} radius layanan penyedia, sekitar ${address.distanceKm} km.`}
+        aria-label={`Peta mini: alamat ${address.label} Anda berada ${inside ? 'di dalam' : 'di luar'} radius layanan penyedia, sekitar ${kmText} km.`}
       >
         <rect width="736" height="200" rx="12" fill="#eaeff5" />
         <g fill="none" stroke="#fff" strokeWidth="10" strokeLinecap="round">
@@ -135,9 +136,32 @@ function AreaMap({ providerName, address, radiusKm }) {
       <p className={`area-status${inside ? '' : ' area-status--outside'}`} role="status">
         <MapPinIcon size={18} strokeWidth={2.25} />
         {inside
-          ? `Dalam area layanan penyedia (±${address.distanceKm} km)`
-          : `Di luar area layanan penyedia (±${address.distanceKm} km). Penyedia bisa membatalkan bila tidak sanggup datang, dan dana kembali penuh.`}
+          ? `Dalam area layanan penyedia (±${kmText} km)`
+          : `Di luar area layanan penyedia (±${kmText} km, radius ${radiusKm} km).`}
       </p>
+      {!inside && (
+        <>
+          <div className="distance-ack">
+            <input
+              id="booking-distance"
+              type="checkbox"
+              checked={ack}
+              onChange={(e) => onAck(e.target.checked)}
+              aria-invalid={ackError ? true : undefined}
+              aria-describedby={ackError ? 'booking-distance-error' : undefined}
+            />
+            <label htmlFor="booking-distance">
+              Saya mengerti lokasi saya di luar area layanan penyedia. Penyedia bisa membatalkan
+              pesanan, dan dana kembali penuh.
+            </label>
+          </div>
+          {ackError && (
+            <p id="booking-distance-error" className="field-error">
+              {ackError}
+            </p>
+          )}
+        </>
+      )}
     </>
   );
 }
@@ -354,6 +378,9 @@ export default function StepDetails({ profile, user, draft, update, errors }) {
             providerName={profile.name.split(' ')[0]}
             address={{ ...saved, distanceKm: savedDistance }}
             radiusKm={radiusKm}
+            ack={Boolean(draft.distanceAck)}
+            onAck={(value) => update({ distanceAck: value })}
+            ackError={errors['booking-distance']}
           />
         )}
         <AddressDialog
