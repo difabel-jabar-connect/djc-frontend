@@ -4,7 +4,12 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useCustomer } from '@/context/useCustomer';
 import { getBookingDetail, payBooking } from '@/features/booking/bookingApi';
 import { isBackendBooking, isPayable, serverNowMs } from '@/features/booking/bookingAdapters';
-import { BOOKING_STATUS, bookingTotal, findBooking } from '@/features/booking/customerBookings';
+import {
+  BOOKING_STATUS,
+  bookingTotal,
+  findBooking,
+  formatBookingLong,
+} from '@/features/booking/customerBookings';
 import { bookingProvider } from '@/features/booking/bookingProvider';
 import { formatCountdown, formatWib } from '@/features/booking/payment';
 import { isBackendId } from '@/features/chat/chatSync';
@@ -48,6 +53,10 @@ function BookingSummary({ booking, provider }) {
       <div>
         <dt>Layanan</dt>
         <dd>{booking.service}</dd>
+      </div>
+      <div>
+        <dt>Jadwal</dt>
+        <dd>{formatBookingLong(booking)}</dd>
       </div>
       <div>
         <dt>Penyedia</dt>
@@ -345,21 +354,34 @@ export default function PaymentStatusPage() {
                 Pembayaran berhasil
               </h1>
               <p className="payment-status__lead">
-                Pembayaran sudah dikonfirmasi. Jadwal layanan Anda bersama {provider.name} telah
-                diamankan.
+                Pembayaran sudah dikonfirmasi. {provider.name}{' '}
+                {booking.mode?.startsWith('Penyedia datang') ? 'akan datang' : 'menunggumu'} pada{' '}
+                {formatBookingLong(booking)}.
               </p>
             </div>
 
             <BookingSummary booking={booking} provider={provider} />
 
+            <section className="payment-status__next" aria-labelledby="payment-next-title">
+              <h2 id="payment-next-title">Selanjutnya</h2>
+              <ol>
+                <li>{provider.name} sudah menerima pesananmu di dasbornya.</li>
+                <li>Ada yang perlu dijelaskan? Kirim lewat chat.</li>
+                <li>
+                  Setelah layanan selesai, tekan Konfirmasi Selesai di detail pesanan. Dana baru
+                  diteruskan ke penyedia.
+                </li>
+              </ol>
+            </section>
+
             <div className="payment-status__actions">
-              <Link to={buildBookingDetailPath(booking.code)} className="btn btn--primary">
-                <ReceiptIcon />
-                Lihat Detail Pesanan
-              </Link>
-              <Link to={buildBookingChatPath(booking.code)} className="btn btn--teal">
+              <Link to={buildBookingChatPath(booking.code)} className="btn btn--primary">
                 <ChatIcon />
                 Chat Penyedia
+              </Link>
+              <Link to={buildBookingDetailPath(booking.code)} className="btn btn--outline">
+                <ReceiptIcon />
+                Lihat Detail Pesanan
               </Link>
             </div>
           </section>

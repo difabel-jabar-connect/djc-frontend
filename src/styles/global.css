@@ -484,6 +484,94 @@ html:has(.app-header) {
   }
 }
 
+.tab-bar {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --header-height: 64px;
+  }
+
+  .app-header__inner {
+    padding-block: 8px;
+  }
+
+  .app-header__nav {
+    display: none;
+  }
+
+  .app-header .brand__logo {
+    width: 40px;
+    height: 40px;
+  }
+
+  .app-header .brand__name,
+  .app-header .brand__tagline {
+    font-size: 1rem;
+  }
+
+  .tab-bar {
+    display: block;
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 50;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+    background: var(--color-bg);
+    box-shadow: 0 -6px 18px -12px rgb(15 26 42 / 30%); /* taste-skill-ignore: bar melayang */
+  }
+
+  .tab-bar__list {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .tab-bar__link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 56px;
+    border-radius: 12px;
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .tab-bar__icon {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 28px;
+    border-radius: var(--radius-pill);
+  }
+
+  .tab-bar__link.active {
+    color: var(--color-primary);
+    font-weight: 700;
+  }
+
+  .tab-bar__link.active .tab-bar__icon {
+    background: var(--color-accent-soft);
+  }
+
+  .tab-bar__link:focus-visible {
+    outline: 3px solid var(--color-focus-outline);
+    outline-offset: -3px;
+  }
+
+  .app-shell:has(.tab-bar) {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+}
+
 /* ----- Footer: navy merek, ringkas ----- */
 .app-footer {
   padding-block: clamp(2.5rem, 1.5rem + 3vw, 4rem) 2rem;

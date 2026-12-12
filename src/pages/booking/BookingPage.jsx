@@ -438,13 +438,15 @@ function BookingFlow({ profile, user }) {
               back={
                 <Link to={origin} className="btn btn--outline step-nav__back">
                   <ArrowLeftIcon />
-                  Kembali
+                  <span className="step-nav__label">Kembali</span>
                 </Link>
               }
+              summary={pkg && step < 4 && (user || step === 1) ? formatRupiah(total) : undefined}
             />
           ) : (
             <StepNav
               onBack={() => goTo(step - 1)}
+              summary={pkg && step < 4 && (user || step === 1) ? formatRupiah(total) : undefined}
               next={
                 !user ? (
                   <button type="submit" className="btn btn--primary step-nav__next">

@@ -59,6 +59,22 @@
   font-size: 1.0625rem;
 }
 
+.step-nav__summary {
+  display: none;
+  margin: 0;
+}
+
+.step-nav__summary span {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.step-nav__summary strong {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
 .text-action {
   display: inline-flex;
   align-items: center;
@@ -881,6 +897,44 @@ p.selection-note {
 }
 
 @media (max-width: 640px) {
+  .booking-hero {
+    padding: 12px 0;
+  }
+
+  .booking-hero__content {
+    gap: 0;
+  }
+
+  .booking-hero__intro {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    border: 0;
+    white-space: nowrap;
+  }
+
+  .step-heading__eyebrow {
+    display: none;
+  }
+
+  .step-heading__title {
+    font-size: 1.375rem;
+    line-height: 1.25;
+  }
+
+  .booking-aside {
+    display: none;
+  }
+
+  .time-slots--3 .time-slot {
+    min-height: 48px;
+  }
+
   .stepper {
     position: relative;
     padding: 12px var(--space-3);
@@ -946,8 +1000,66 @@ p.selection-note {
     gap: 4px;
   }
 
-  .step-nav .btn {
-    flex: 1 1 100%;
+  .step-nav {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    flex-wrap: nowrap;
+    gap: 12px;
+    margin-inline: calc(-1 * var(--gutter));
+    margin-top: 0;
+    padding: 12px var(--gutter) calc(12px + env(safe-area-inset-bottom));
+    border-top: 0;
+    background: var(--color-bg);
+    box-shadow: 0 -6px 18px -10px rgb(15 26 42 / 30%); /* taste-skill-ignore: bar melayang */
+  }
+
+  /* .step-nav .btn (padding 20px) lebih spesifik dari .step-nav__back: tombol ikon perlu padding 0. */
+  .step-nav .step-nav__back {
+    flex: none;
+    width: 48px;
+    min-width: 48px;
+    padding-inline: 0;
+    justify-content: center;
+  }
+
+  .step-nav .step-nav__back svg {
+    flex: none;
+  }
+
+  .step-nav__back .step-nav__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    border: 0;
+    white-space: nowrap;
+  }
+
+  .step-nav__summary {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .step-nav .step-nav__next,
+  .step-nav .step-nav__send {
+    flex: none;
+  }
+
+  .step-nav .btn.btn--xl {
+    min-height: 52px;
+    padding-inline: 24px;
+    font-size: 1rem;
+  }
+
+  .step-nav:not(:has(.step-nav__summary)) .step-nav__next,
+  .step-nav:not(:has(.step-nav__summary)) .step-nav__send {
+    flex: 1;
   }
 
   .booking-success__details > div {

@@ -11,7 +11,7 @@ describe('providerDashboardAdapters', () => {
   it('menyediakan label dan nada status resmi backend serta providerOrderLabel', () => {
     expect(PROVIDER_ORDER_STATUS).toEqual({
       pending_payment: { label: 'Menunggu pembayaran', tone: 'neutral' },
-      paid: { label: 'Baru dibayar', tone: 'danger' },
+      paid: { label: 'Baru dibayar', tone: 'info' },
       in_progress: { label: 'Dikerjakan', tone: 'info' },
       completed: { label: 'Selesai', tone: 'success' },
       expired: { label: 'Kedaluwarsa', tone: 'neutral' },

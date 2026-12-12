@@ -136,7 +136,7 @@ function AreaMap({ providerName, address, radiusKm }) {
         <MapPinIcon size={18} strokeWidth={2.25} />
         {inside
           ? `Dalam area layanan penyedia (±${address.distanceKm} km)`
-          : `Di luar area layanan penyedia (±${address.distanceKm} km). Penyedia akan mengonfirmasi apakah bisa melayani.`}
+          : `Di luar area layanan penyedia (±${address.distanceKm} km). Penyedia bisa membatalkan bila tidak sanggup datang, dan dana kembali penuh.`}
       </p>
     </>
   );

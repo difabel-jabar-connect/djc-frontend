@@ -345,13 +345,14 @@ describe('Halaman Detail Pesanan', () => {
 
   it('blok aksi utama untuk HP dirender tepat di bawah banner status sebelum Rincian Layanan', () => {
     renderAt('/bookings/BK-0011', customer);
-    const mobileActions = document.querySelector('.detail-actions--mobile');
-    expect(mobileActions).not.toBeNull();
+    expect(document.querySelector('.detail-actions--mobile')).toBeNull();
+    const quickContact = document.querySelector('.detail-quick-contact');
+    expect(quickContact).not.toBeNull();
     expect(
-      within(mobileActions).getByRole('button', { name: 'Batalkan pesanan BK-0011' }),
-    ).toBeInTheDocument();
-    expect(mobileActions.previousElementSibling).toHaveAttribute('aria-label', 'Status pesanan');
-    expect(mobileActions.nextElementSibling).toHaveAttribute('aria-labelledby', 'detail-service');
+      within(quickContact).getByRole('link', { name: /^chat penyedia deni setiawan/i }),
+    ).toHaveAttribute('href', '/bookings/BK-0011/chat');
+    expect(quickContact.previousElementSibling).toHaveAttribute('aria-label', 'Status pesanan');
+    expect(quickContact.nextElementSibling).toHaveAttribute('aria-labelledby', 'detail-service');
   });
 
   it('konfirmasi selesai lewat dialog: gagal menampilkan alert, sukses memanggil POST /confirm dan muncul Beri Ulasan', async () => {
@@ -599,5 +600,43 @@ describe('Halaman Detail Pesanan', () => {
       'Pembayaran tidak berhasil. Jadwal sudah dilepas; kamu bisa memesan ulang.',
     );
     expect(screen.queryByText('Pembayaran kedaluwarsa')).not.toBeInTheDocument();
+  });
+
+  it('menampilkan alamat layanan dari lokasi pesanan', async () => {
+    fakeApi.bookings = [
+      apiBooking({
+        service_mode: 'at_customer',
+        location: {
+          area: 'Cimahi Tengah',
+          address: 'Jl. Kebon Kopi No. 12',
+          lat: -6.872,
+          lng: 107.542,
+          navigation_url: null,
+        },
+      }),
+    ];
+
+    renderAt('/bookings/DJC-0002', backendCustomer);
+    const serviceSection = within(await screen.findByRole('region', { name: 'Rincian Layanan' }));
+    expect(serviceSection.getByText('Alamat layanan')).toBeInTheDocument();
+    expect(serviceSection.getByText('Jl. Kebon Kopi No. 12')).toBeInTheDocument();
+  });
+
+  it('banner dibayar tidak menyebut alamat penyedia bila tidak ada', async () => {
+    fakeApi.bookings = [
+      apiBooking({
+        status: 'paid',
+        provider: {
+          ...apiBooking().provider,
+          phone: '+6281234567891',
+          address_detail: null,
+        },
+      }),
+    ];
+
+    renderAt('/bookings/DJC-0002', backendCustomer);
+    const banner = await screen.findByLabelText('Status pesanan');
+    expect(banner).toHaveTextContent('Kontak penyedia sudah bisa dilihat.');
+    expect(banner).not.toHaveTextContent(/alamat penyedia/i);
   });
 });

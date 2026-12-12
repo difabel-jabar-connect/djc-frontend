@@ -578,4 +578,21 @@ describe('Pesan Layanan', () => {
     await user.click(screen.getByRole('button', { name: 'Coba Lagi' }));
     expect(await loaded()).toBeVisible();
   });
+
+  it('bar langkah menampilkan total untuk pelanggan', async () => {
+    renderAt('/pesan/rizki-maulana?tanggal=2026-10-21&langkah=2', customer);
+
+    expect(await screen.findByRole('heading', { level: 2, name: /pilih jadwal/i })).toBeVisible();
+    const navSummary = document.querySelector('.step-nav__summary');
+    expect(navSummary).not.toBeNull();
+    expect(navSummary).toHaveTextContent('Total');
+    expect(navSummary).toHaveTextContent(/Rp[\d.]+/);
+  });
+
+  it('tamu di langkah jadwal tidak mendapat ringkasan total', async () => {
+    renderAt('/pesan/rizki-maulana?tanggal=2026-10-21&langkah=2');
+
+    expect(await screen.findByRole('heading', { level: 2, name: /pilih jadwal/i })).toBeVisible();
+    expect(document.querySelector('.step-nav__summary')).toBeNull();
+  });
 });
