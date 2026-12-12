@@ -996,3 +996,32 @@ describe('Halaman Pesanan penyedia', () => {
     ]);
   });
 });
+
+describe('Halaman Jadwal penyedia', () => {
+  it('menampilkan judul Jadwal, agenda mingguan, dan pengaturan jam operasional', () => {
+    renderAt('/dashboard/provider/jadwal', { user: DEMO_ACCOUNTS.provider });
+    expect(screen.getByRole('heading', { level: 1, name: 'Jadwal' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Jadwal Minggu Ini' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Pengaturan Jadwal Operasional' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: /selamat datang/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /profil penyedia/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /profil penyedia/i })).not.toBeInTheDocument();
+  });
+
+  it('tab bawah Jadwal aktif dan mengarah ke halaman Jadwal', () => {
+    renderAt('/dashboard/provider/jadwal', { user: DEMO_ACCOUNTS.provider });
+    const tabbar = within(screen.getByRole('navigation', { name: 'Menu bawah' }));
+    const jadwalTab = tabbar.getByRole('link', { name: 'Jadwal' });
+    expect(jadwalTab).toHaveAttribute('href', '/dashboard/provider/jadwal');
+    expect(jadwalTab).toHaveAttribute('aria-current', 'page');
+    expect(tabbar.getByRole('link', { name: 'Beranda' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('menu samping Jadwal mengarah ke halaman Jadwal', () => {
+    renderAt('/dashboard/provider/jadwal', { user: DEMO_ACCOUNTS.provider });
+    const nav = screen.getByRole('navigation', { name: /menu penyedia/i });
+    const jadwalLink = within(nav).getByRole('link', { name: 'Jadwal' });
+    expect(jadwalLink).toHaveAttribute('href', '/dashboard/provider/jadwal');
+    expect(jadwalLink).toHaveAttribute('aria-current', 'page');
+  });
+});

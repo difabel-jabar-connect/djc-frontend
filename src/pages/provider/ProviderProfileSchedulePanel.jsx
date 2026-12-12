@@ -49,6 +49,7 @@ export default function ProviderProfileSchedulePanel({
   onSavePhoto,
   onSaveNik,
   onSaveAvailability,
+  parts = 'all',
 }) {
   const id = useId();
   const photoInputRef = useRef(null);
@@ -295,318 +296,322 @@ export default function ProviderProfileSchedulePanel({
   };
 
   return (
-    <div className="provider-grid provider-grid--stretch">
-      <section id="profil" className="dash-card dash-panel" aria-labelledby="profil-form-title">
-        <PanelHead id="profil-form-title" title="Profil Penyedia" />
-        <form
-          id="foto-profil"
-          className="provider-settings-form provider-photo-box"
-          noValidate
-          onSubmit={handlePhotoSubmit}
-        >
-          <div className="provider-photo-box__preview">
-            {profile?.photo_url ? (
-              <img
-                src={profile.photo_url}
-                alt={profile.photo_alt || 'Foto profil penyedia'}
-                className="provider-photo-box__img"
-              />
-            ) : (
-              <span className="provider-photo-box__empty" aria-hidden="true">
-                Belum ada foto
-              </span>
-            )}
-            <div className="provider-form-grid provider-photo-box__fields">
-              <div className="form-field">
-                <label htmlFor={`${id}-photo-file`} className="form-label">
-                  Foto/Avatar profil (JPG/PNG/WebP, maks 5 MB)
-                </label>
-                <FilePicker
-                  id={`${id}-photo-file`}
-                  accept={PROVIDER_IMAGE_TYPES.join(',')}
-                  disabled={photoBusy}
-                  file={photoFile}
-                  onChange={setPhotoFile}
-                  buttonLabel="Pilih foto"
-                  inputRef={photoInputRef}
+    <div
+      className={`provider-grid provider-grid--stretch${parts === 'schedule' ? ' provider-grid--single' : ''}`}
+    >
+      {parts !== 'schedule' && (
+        <section id="profil" className="dash-card dash-panel" aria-labelledby="profil-form-title">
+          <PanelHead id="profil-form-title" title="Profil Penyedia" />
+          <form
+            id="foto-profil"
+            className="provider-settings-form provider-photo-box"
+            noValidate
+            onSubmit={handlePhotoSubmit}
+          >
+            <div className="provider-photo-box__preview">
+              {profile?.photo_url ? (
+                <img
+                  src={profile.photo_url}
+                  alt={profile.photo_alt || 'Foto profil penyedia'}
+                  className="provider-photo-box__img"
                 />
+              ) : (
+                <span className="provider-photo-box__empty" aria-hidden="true">
+                  Belum ada foto
+                </span>
+              )}
+              <div className="provider-form-grid provider-photo-box__fields">
+                <div className="form-field">
+                  <label htmlFor={`${id}-photo-file`} className="form-label">
+                    Foto/Avatar profil (JPG/PNG/WebP, maks 5 MB)
+                  </label>
+                  <FilePicker
+                    id={`${id}-photo-file`}
+                    accept={PROVIDER_IMAGE_TYPES.join(',')}
+                    disabled={photoBusy}
+                    file={photoFile}
+                    onChange={setPhotoFile}
+                    buttonLabel="Pilih foto"
+                    inputRef={photoInputRef}
+                  />
+                </div>
+                <div className="form-field">
+                  <label htmlFor={`${id}-photo-alt`} className="form-label">
+                    Teks alternatif foto (alt text) *
+                  </label>
+                  <input
+                    id={`${id}-photo-alt`}
+                    className="form-input"
+                    type="text"
+                    maxLength={250}
+                    placeholder="Mis. Foto Deni tersenyum di bengkel"
+                    value={photoAlt}
+                    disabled={photoBusy}
+                    onChange={(event) => setPhotoAlt(event.target.value)}
+                  />
+                </div>
               </div>
+            </div>
+            {photoError && (
+              <p className="form-field__error" role="alert">
+                {photoError}
+              </p>
+            )}
+            {photoNotice && (
+              <p className="dash-muted" role="status">
+                {photoNotice}
+              </p>
+            )}
+            <div>
+              <button type="submit" className="dash-btn dash-btn--outline" disabled={photoBusy}>
+                {photoBusy ? 'Mengunggah...' : profile?.photo_url ? 'Ganti Foto' : 'Simpan Foto'}
+              </button>
+            </div>
+          </form>
+
+          <form className="provider-settings-form" noValidate onSubmit={handleProfileSubmit}>
+            <div className="provider-form-grid">
               <div className="form-field">
-                <label htmlFor={`${id}-photo-alt`} className="form-label">
-                  Teks alternatif foto (alt text) *
+                <label htmlFor={`${id}-name`} className="form-label">
+                  Nama tampil *
                 </label>
                 <input
-                  id={`${id}-photo-alt`}
+                  id={`${id}-name`}
                   className="form-input"
                   type="text"
-                  maxLength={250}
-                  placeholder="Mis. Foto Deni tersenyum di bengkel"
-                  value={photoAlt}
-                  disabled={photoBusy}
-                  onChange={(event) => setPhotoAlt(event.target.value)}
+                  required
+                  value={form.display_name}
+                  disabled={profileBusy}
+                  onChange={(event) => setField('display_name', event.target.value)}
                 />
               </div>
-            </div>
-          </div>
-          {photoError && (
-            <p className="form-field__error" role="alert">
-              {photoError}
-            </p>
-          )}
-          {photoNotice && (
-            <p className="dash-muted" role="status">
-              {photoNotice}
-            </p>
-          )}
-          <div>
-            <button type="submit" className="dash-btn dash-btn--outline" disabled={photoBusy}>
-              {photoBusy ? 'Mengunggah...' : profile?.photo_url ? 'Ganti Foto' : 'Simpan Foto'}
-            </button>
-          </div>
-        </form>
 
-        <form className="provider-settings-form" noValidate onSubmit={handleProfileSubmit}>
-          <div className="provider-form-grid">
+              <div className="form-field">
+                <label htmlFor={`${id}-phone`} className="form-label">
+                  Nomor telepon (+62)
+                </label>
+                <input
+                  id={`${id}-phone`}
+                  className="form-input"
+                  type="tel"
+                  placeholder="+6281234567890"
+                  value={form.phone}
+                  disabled={profileBusy}
+                  onChange={(event) => setField('phone', event.target.value)}
+                />
+              </div>
+
+              <div className="form-field">
+                <label htmlFor={`${id}-city`} className="form-label">
+                  Kota / Kabupaten *
+                </label>
+                <input
+                  id={`${id}-city`}
+                  className="form-input"
+                  type="text"
+                  required
+                  value={form.city}
+                  disabled={profileBusy}
+                  onChange={(event) => setField('city', event.target.value)}
+                />
+              </div>
+
+              <div className="form-field">
+                <label htmlFor={`${id}-district`} className="form-label">
+                  Kecamatan
+                </label>
+                <input
+                  id={`${id}-district`}
+                  className="form-input"
+                  type="text"
+                  value={form.district}
+                  disabled={profileBusy}
+                  onChange={(event) => setField('district', event.target.value)}
+                />
+              </div>
+
+              <div className="form-field">
+                <label htmlFor={`${id}-radius`} className="form-label">
+                  Radius layanan (km)
+                </label>
+                <input
+                  id={`${id}-radius`}
+                  className="form-input"
+                  type="number"
+                  min="1"
+                  max="500"
+                  value={form.service_radius_km}
+                  disabled={profileBusy}
+                  onChange={(event) => setField('service_radius_km', event.target.value)}
+                />
+              </div>
+
+              <div className="form-field">
+                <label htmlFor={`${id}-disability`} className="form-label">
+                  Catatan aksesibilitas (opsional)
+                </label>
+                <input
+                  id={`${id}-disability`}
+                  className="form-input"
+                  type="text"
+                  maxLength={50}
+                  placeholder="Mis. tunarungu / komunikasi via chat"
+                  aria-describedby={`${id}-disability-hint`}
+                  value={form.disability_type}
+                  disabled={profileBusy}
+                  onChange={(event) => setField('disability_type', event.target.value)}
+                />
+                <p id={`${id}-disability-hint`} className="field-hint">
+                  Tampil di profil publik dan chat, mis. cara berkomunikasi yang nyaman.{' '}
+                  {form.disability_type.length}/50 karakter.
+                </p>
+              </div>
+            </div>
+
             <div className="form-field">
-              <label htmlFor={`${id}-name`} className="form-label">
-                Nama tampil *
+              <label htmlFor={`${id}-address`} className="form-label">
+                Alamat lengkap (privat, tidak tampil publik)
               </label>
               <input
-                id={`${id}-name`}
+                id={`${id}-address`}
                 className="form-input"
                 type="text"
-                required
-                value={form.display_name}
+                maxLength={500}
+                value={form.address_detail}
                 disabled={profileBusy}
-                onChange={(event) => setField('display_name', event.target.value)}
+                onChange={(event) => setField('address_detail', event.target.value)}
               />
             </div>
 
-            <div className="form-field">
-              <label htmlFor={`${id}-phone`} className="form-label">
-                Nomor telepon (+62)
-              </label>
-              <input
-                id={`${id}-phone`}
-                className="form-input"
-                type="tel"
-                placeholder="+6281234567890"
-                value={form.phone}
+            <div className="provider-location-picker">
+              <div className="provider-location-picker__status">
+                <MapPinIcon size={18} />
+                <span>
+                  <strong>
+                    {hasPoint
+                      ? `Titik peta terpasang (${form.lat.toFixed(4)}, ${form.lng.toFixed(4)}).`
+                      : 'Titik lokasi peta belum ditentukan (wajib dipilih agar admin dapat memverifikasi akun Anda).'}
+                  </strong>{' '}
+                  <span id={`${id}-location-hint`}>
+                    Alamat dan titik asli bersifat privat. Publik hanya melihat titik yang
+                    dibulatkan ±1 km.
+                  </span>
+                </span>
+              </div>
+              <button
+                type="button"
+                className="dash-btn dash-btn--outline"
+                aria-describedby={`${id}-location-hint`}
                 disabled={profileBusy}
-                onChange={(event) => setField('phone', event.target.value)}
-              />
+                onClick={() => setMapOpen(true)}
+              >
+                {hasPoint ? 'Ubah Titik di Peta' : 'Pilih Titik di Peta'}
+              </button>
             </div>
 
             <div className="form-field">
-              <label htmlFor={`${id}-city`} className="form-label">
-                Kota / Kabupaten *
+              <label htmlFor={`${id}-bio`} className="form-label">
+                Bio singkat
+              </label>
+              <textarea
+                id={`${id}-bio`}
+                className="form-textarea"
+                rows={3}
+                maxLength={500}
+                value={form.bio}
+                disabled={profileBusy}
+                onChange={(event) => setField('bio', event.target.value)}
+              />
+            </div>
+
+            <fieldset className="provider-prefs">
+              <legend className="form-label">Preferensi komunikasi</legend>
+              <div className="provider-prefs__list">
+                {COMMUNICATION_PREF_OPTIONS.map((opt) => (
+                  <label key={opt.value} className="provider-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={form.communication_prefs.includes(opt.value)}
+                      disabled={profileBusy}
+                      onChange={() => togglePref(opt.value)}
+                    />
+                    <span>{opt.label}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            {profileError && (
+              <p className="form-field__error" role="alert">
+                {profileError}
+              </p>
+            )}
+            {profileSuccess && (
+              <p className="dash-success" role="status">
+                {profileSuccess}
+              </p>
+            )}
+
+            <div>
+              <button type="submit" className="dash-btn dash-btn--primary" disabled={profileBusy}>
+                {profileBusy ? 'Menyimpan...' : 'Simpan Profil'}
+              </button>
+            </div>
+          </form>
+
+          <form
+            className="provider-settings-form provider-nik-box"
+            noValidate
+            onSubmit={handleNikSubmit}
+          >
+            <div className="form-field">
+              <label htmlFor={`${id}-nik`} className="form-label">
+                NIK (16 digit angka, untuk verifikasi admin)
               </label>
               <input
-                id={`${id}-city`}
+                id={`${id}-nik`}
                 className="form-input"
                 type="text"
-                required
-                value={form.city}
-                disabled={profileBusy}
-                onChange={(event) => setField('city', event.target.value)}
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={16}
+                placeholder="Contoh: 3275011205950001"
+                value={nik}
+                disabled={nikBusy || nikLocked}
+                onChange={(event) => setNik(event.target.value.replace(/\D/g, '').slice(0, 16))}
               />
-            </div>
-
-            <div className="form-field">
-              <label htmlFor={`${id}-district`} className="form-label">
-                Kecamatan
-              </label>
-              <input
-                id={`${id}-district`}
-                className="form-input"
-                type="text"
-                value={form.district}
-                disabled={profileBusy}
-                onChange={(event) => setField('district', event.target.value)}
-              />
-            </div>
-
-            <div className="form-field">
-              <label htmlFor={`${id}-radius`} className="form-label">
-                Radius layanan (km)
-              </label>
-              <input
-                id={`${id}-radius`}
-                className="form-input"
-                type="number"
-                min="1"
-                max="500"
-                value={form.service_radius_km}
-                disabled={profileBusy}
-                onChange={(event) => setField('service_radius_km', event.target.value)}
-              />
-            </div>
-
-            <div className="form-field">
-              <label htmlFor={`${id}-disability`} className="form-label">
-                Catatan aksesibilitas (opsional)
-              </label>
-              <input
-                id={`${id}-disability`}
-                className="form-input"
-                type="text"
-                maxLength={50}
-                placeholder="Mis. tunarungu / komunikasi via chat"
-                aria-describedby={`${id}-disability-hint`}
-                value={form.disability_type}
-                disabled={profileBusy}
-                onChange={(event) => setField('disability_type', event.target.value)}
-              />
-              <p id={`${id}-disability-hint`} className="field-hint">
-                Tampil di profil publik dan chat, mis. cara berkomunikasi yang nyaman.{' '}
-                {form.disability_type.length}/50 karakter.
+              <p className="field-hint">
+                {nikLocked
+                  ? `NIK sudah terverifikasi${profile?.nik_masked ? ` (${profile.nik_masked})` : ''} dan tidak dapat diubah.`
+                  : profile?.has_nik
+                    ? `NIK sudah tersimpan${profile.nik_masked ? ` (${profile.nik_masked})` : ''}. Isi lagi hanya jika ingin mengganti NIK.`
+                    : 'Wajib diisi agar admin dapat memverifikasi akun Anda. Disimpan terenkripsi dan tidak tampil di profil publik.'}
               </p>
             </div>
-          </div>
 
-          <div className="form-field">
-            <label htmlFor={`${id}-address`} className="form-label">
-              Alamat lengkap (privat, tidak tampil publik)
-            </label>
-            <input
-              id={`${id}-address`}
-              className="form-input"
-              type="text"
-              maxLength={500}
-              value={form.address_detail}
-              disabled={profileBusy}
-              onChange={(event) => setField('address_detail', event.target.value)}
-            />
-          </div>
+            {nikError && (
+              <p className="form-field__error" role="alert">
+                {nikError}
+              </p>
+            )}
+            {nikNotice && (
+              <p className="dash-muted" role="status">
+                {nikNotice}
+              </p>
+            )}
 
-          <div className="provider-location-picker">
-            <div className="provider-location-picker__status">
-              <MapPinIcon size={18} />
-              <span>
-                <strong>
-                  {hasPoint
-                    ? `Titik peta terpasang (${form.lat.toFixed(4)}, ${form.lng.toFixed(4)}).`
-                    : 'Titik lokasi peta belum ditentukan (wajib dipilih agar admin dapat memverifikasi akun Anda).'}
-                </strong>{' '}
-                <span id={`${id}-location-hint`}>
-                  Alamat dan titik asli bersifat privat. Publik hanya melihat titik yang dibulatkan
-                  ±1 km.
-                </span>
-              </span>
+            <div>
+              <button
+                type="submit"
+                className="dash-btn dash-btn--outline"
+                disabled={nikBusy || nikLocked}
+              >
+                {nikBusy ? 'Menyimpan NIK...' : profile?.has_nik ? 'Perbarui NIK' : 'Simpan NIK'}
+              </button>
             </div>
-            <button
-              type="button"
-              className="dash-btn dash-btn--outline"
-              aria-describedby={`${id}-location-hint`}
-              disabled={profileBusy}
-              onClick={() => setMapOpen(true)}
-            >
-              {hasPoint ? 'Ubah Titik di Peta' : 'Pilih Titik di Peta'}
-            </button>
-          </div>
-
-          <div className="form-field">
-            <label htmlFor={`${id}-bio`} className="form-label">
-              Bio singkat
-            </label>
-            <textarea
-              id={`${id}-bio`}
-              className="form-textarea"
-              rows={3}
-              maxLength={500}
-              value={form.bio}
-              disabled={profileBusy}
-              onChange={(event) => setField('bio', event.target.value)}
-            />
-          </div>
-
-          <fieldset className="provider-prefs">
-            <legend className="form-label">Preferensi komunikasi</legend>
-            <div className="provider-prefs__list">
-              {COMMUNICATION_PREF_OPTIONS.map((opt) => (
-                <label key={opt.value} className="provider-checkbox">
-                  <input
-                    type="checkbox"
-                    checked={form.communication_prefs.includes(opt.value)}
-                    disabled={profileBusy}
-                    onChange={() => togglePref(opt.value)}
-                  />
-                  <span>{opt.label}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-
-          {profileError && (
-            <p className="form-field__error" role="alert">
-              {profileError}
-            </p>
-          )}
-          {profileSuccess && (
-            <p className="dash-success" role="status">
-              {profileSuccess}
-            </p>
-          )}
-
-          <div>
-            <button type="submit" className="dash-btn dash-btn--primary" disabled={profileBusy}>
-              {profileBusy ? 'Menyimpan...' : 'Simpan Profil'}
-            </button>
-          </div>
-        </form>
-
-        <form
-          className="provider-settings-form provider-nik-box"
-          noValidate
-          onSubmit={handleNikSubmit}
-        >
-          <div className="form-field">
-            <label htmlFor={`${id}-nik`} className="form-label">
-              NIK (16 digit angka, untuk verifikasi admin)
-            </label>
-            <input
-              id={`${id}-nik`}
-              className="form-input"
-              type="text"
-              inputMode="numeric"
-              autoComplete="off"
-              maxLength={16}
-              placeholder="Contoh: 3275011205950001"
-              value={nik}
-              disabled={nikBusy || nikLocked}
-              onChange={(event) => setNik(event.target.value.replace(/\D/g, '').slice(0, 16))}
-            />
-            <p className="field-hint">
-              {nikLocked
-                ? `NIK sudah terverifikasi${profile?.nik_masked ? ` (${profile.nik_masked})` : ''} dan tidak dapat diubah.`
-                : profile?.has_nik
-                  ? `NIK sudah tersimpan${profile.nik_masked ? ` (${profile.nik_masked})` : ''}. Isi lagi hanya jika ingin mengganti NIK.`
-                  : 'Wajib diisi agar admin dapat memverifikasi akun Anda. Disimpan terenkripsi dan tidak tampil di profil publik.'}
-            </p>
-          </div>
-
-          {nikError && (
-            <p className="form-field__error" role="alert">
-              {nikError}
-            </p>
-          )}
-          {nikNotice && (
-            <p className="dash-muted" role="status">
-              {nikNotice}
-            </p>
-          )}
-
-          <div>
-            <button
-              type="submit"
-              className="dash-btn dash-btn--outline"
-              disabled={nikBusy || nikLocked}
-            >
-              {nikBusy ? 'Menyimpan NIK...' : profile?.has_nik ? 'Perbarui NIK' : 'Simpan NIK'}
-            </button>
-          </div>
-        </form>
-      </section>
+          </form>
+        </section>
+      )}
 
       <section id="pengaturan" className="dash-card dash-panel" aria-labelledby="jadwal-form-title">
         <PanelHead id="jadwal-form-title" title="Pengaturan Jadwal Operasional" />

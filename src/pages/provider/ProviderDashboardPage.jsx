@@ -270,7 +270,13 @@ function buildDemoCategories() {
  * - Akun demo lokal tetap menampilkan data contoh agar mode offline/unit test berjalan mulus.
  */
 export default function ProviderDashboardPage({ view = 'dashboard' }) {
-  useDocumentTitle(view === 'orders' ? 'Pesanan Penyedia' : 'Dashboard Penyedia');
+  useDocumentTitle(
+    view === 'orders'
+      ? 'Pesanan Penyedia'
+      : view === 'schedule'
+        ? 'Jadwal Penyedia'
+        : 'Dashboard Penyedia',
+  );
   const location = useLocation();
   const [activeHash, setActiveHash] = useState(() => location.hash || '#ringkasan');
   const { user, signIn } = useAuth();
@@ -658,7 +664,7 @@ export default function ProviderDashboardPage({ view = 'dashboard' }) {
   const threads = live ? remoteThreads() : threadsForProvider(PROVIDER_ID);
   const chatUnread = threads.reduce((sum, thread) => sum + unreadCount(thread, 'provider'), 0);
   const navItems = providerNavItems({
-    page: view === 'orders' ? 'orders' : 'dashboard',
+    page: view === 'orders' ? 'orders' : view === 'schedule' ? 'schedule' : 'dashboard',
     activeHash,
     newCount,
     chatUnread,
@@ -930,6 +936,94 @@ export default function ProviderDashboardPage({ view = 'dashboard' }) {
   const statsTotalOrders = live ? liveMetrics.totalOrderCount : TREND_TOTALS.orders.value;
   const statsTotalIncome = live ? liveMetrics.totalIncome : TREND_TOTALS.income.value;
 
+  const weekAgenda = (
+    <section id="jadwal" className="dash-card dash-panel" aria-labelledby="jadwal-title">
+      <PanelHead id="jadwal-title" title="Jadwal Minggu Ini" />
+      <div className="week-nav">
+        <button
+          type="button"
+          className="calendar__nav"
+          aria-label="Minggu sebelumnya"
+          onClick={() => shiftWeek(-1)}
+        >
+          <ChevronLeftIcon strokeWidth={2.25} />
+        </button>
+        <p aria-live="polite">{weekLabel(weekStart)}</p>
+        <button
+          type="button"
+          className="calendar__nav"
+          aria-label="Minggu berikutnya"
+          onClick={() => shiftWeek(1)}
+        >
+          <ChevronRightIcon strokeWidth={2.25} />
+        </button>
+      </div>
+      <div role="group" aria-label="Hari dalam minggu ini" className="week-strip">
+        {days.map((day) => {
+          const iso = toISODate(day);
+          const busy = ordersOn(iso).length > 0;
+          const isToday = iso === toISODate(today);
+          const notes = [isToday && 'hari ini', busy && 'ada jadwal'].filter(Boolean).join(', ');
+          return (
+            <button
+              key={iso}
+              type="button"
+              className={`week-strip__day${isToday ? ' week-strip__day--today' : ''}`}
+              aria-pressed={selectedDay === iso}
+              aria-current={isToday ? 'date' : undefined}
+              onClick={() => setSelectedDay(iso)}
+            >
+              {/* Nama aksesibel dari isi tombol, sehingga memuat teks yang terlihat (2.5.3). */}
+              <span className="week-strip__name">{WEEKDAY[day.getDay()]}</span>{' '}
+              <span className="week-strip__date">{day.getDate()}</span>
+              <span className="visually-hidden">
+                {' '}
+                {MONTH[day.getMonth()]}
+                {notes && `, ${notes}`}
+              </span>
+              <span
+                className={`week-strip__dot${busy ? ' week-strip__dot--on' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+          );
+        })}
+      </div>
+      <p className="week-legend">
+        <span className="week-strip__dot week-strip__dot--on" aria-hidden="true" />
+        Titik = ada jadwal
+      </p>
+      <h3 className="agenda__title">
+        Agenda {WEEKDAY_LONG[selectedDate.getDay()]}, {selectedDate.getDate()}{' '}
+        {MONTH[selectedDate.getMonth()]}
+      </h3>
+      {agenda.length ? (
+        <ul className="agenda">
+          {agenda.map((order) => {
+            const state = agendaState(order, now);
+            return (
+              <li key={order.id} className={`agenda__item agenda__item--${state.tone}`}>
+                <span className="icon-tile icon-tile--soft-teal" aria-hidden="true">
+                  <img src={activeProfile.categoryIcon} alt="" width="20" height="20" />
+                </span>
+                <span className="agenda__text">
+                  <span className="agenda__time">
+                    {pad(order.start)}.00 – {pad(order.start + order.hours)}.00
+                  </span>
+                  <strong>{order.service}</strong>
+                  <span className="dash-muted">{order.customer}</span>
+                </span>
+                <StatusBadge tone={state.tone}>{state.label}</StatusBadge>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="agenda__empty">Tidak ada jadwal pada hari ini.</p>
+      )}
+    </section>
+  );
+
   return (
     <DashboardShell
       subtitle="Talenta Difabel, Jabar Inklusif"
@@ -974,6 +1068,26 @@ export default function ProviderDashboardPage({ view = 'dashboard' }) {
             title: `Pesanan ${activeFilter.label.toLowerCase()}`,
             emptyText: 'Tidak ada pesanan dengan status ini.',
           })}
+        </>
+      ) : view === 'schedule' ? (
+        <>
+          {statusAlerts}
+          <h1 className="orders-page__title">Jadwal</h1>
+          <p className="schedule-page__lead">
+            Pesanan terjadwal per hari dan jam kerjamu. Pelanggan hanya bisa memesan di jam kerja
+            yang aktif.
+          </p>
+          {weekAgenda}
+          <ProviderProfileSchedulePanel
+            key={`${activeProfile.id}-${loadState}`}
+            parts="schedule"
+            profile={activeProfile.raw}
+            availability={availability}
+            onSaveProfile={handleSaveProfile}
+            onSavePhoto={handleSavePhoto}
+            onSaveNik={handleSaveNik}
+            onSaveAvailability={handleSaveAvailability}
+          />
         </>
       ) : (
         <>
@@ -1091,93 +1205,7 @@ export default function ProviderDashboardPage({ view = 'dashboard' }) {
               emptyText: 'Belum ada pesanan masuk saat ini.',
             })}
 
-            <section id="jadwal" className="dash-card dash-panel" aria-labelledby="jadwal-title">
-              <PanelHead id="jadwal-title" title="Jadwal Minggu Ini" />
-              <div className="week-nav">
-                <button
-                  type="button"
-                  className="calendar__nav"
-                  aria-label="Minggu sebelumnya"
-                  onClick={() => shiftWeek(-1)}
-                >
-                  <ChevronLeftIcon strokeWidth={2.25} />
-                </button>
-                <p aria-live="polite">{weekLabel(weekStart)}</p>
-                <button
-                  type="button"
-                  className="calendar__nav"
-                  aria-label="Minggu berikutnya"
-                  onClick={() => shiftWeek(1)}
-                >
-                  <ChevronRightIcon strokeWidth={2.25} />
-                </button>
-              </div>
-              <div role="group" aria-label="Hari dalam minggu ini" className="week-strip">
-                {days.map((day) => {
-                  const iso = toISODate(day);
-                  const busy = ordersOn(iso).length > 0;
-                  const isToday = iso === toISODate(today);
-                  const notes = [isToday && 'hari ini', busy && 'ada jadwal']
-                    .filter(Boolean)
-                    .join(', ');
-                  return (
-                    <button
-                      key={iso}
-                      type="button"
-                      className={`week-strip__day${isToday ? ' week-strip__day--today' : ''}`}
-                      aria-pressed={selectedDay === iso}
-                      aria-current={isToday ? 'date' : undefined}
-                      onClick={() => setSelectedDay(iso)}
-                    >
-                      {/* Nama aksesibel dari isi tombol, sehingga memuat teks yang terlihat (2.5.3). */}
-                      <span className="week-strip__name">{WEEKDAY[day.getDay()]}</span>{' '}
-                      <span className="week-strip__date">{day.getDate()}</span>
-                      <span className="visually-hidden">
-                        {' '}
-                        {MONTH[day.getMonth()]}
-                        {notes && `, ${notes}`}
-                      </span>
-                      <span
-                        className={`week-strip__dot${busy ? ' week-strip__dot--on' : ''}`}
-                        aria-hidden="true"
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="week-legend">
-                <span className="week-strip__dot week-strip__dot--on" aria-hidden="true" />
-                Titik = ada jadwal
-              </p>
-              <h3 className="agenda__title">
-                Agenda {WEEKDAY_LONG[selectedDate.getDay()]}, {selectedDate.getDate()}{' '}
-                {MONTH[selectedDate.getMonth()]}
-              </h3>
-              {agenda.length ? (
-                <ul className="agenda">
-                  {agenda.map((order) => {
-                    const state = agendaState(order, now);
-                    return (
-                      <li key={order.id} className={`agenda__item agenda__item--${state.tone}`}>
-                        <span className="icon-tile icon-tile--soft-teal" aria-hidden="true">
-                          <img src={activeProfile.categoryIcon} alt="" width="20" height="20" />
-                        </span>
-                        <span className="agenda__text">
-                          <span className="agenda__time">
-                            {pad(order.start)}.00 – {pad(order.start + order.hours)}.00
-                          </span>
-                          <strong>{order.service}</strong>
-                          <span className="dash-muted">{order.customer}</span>
-                        </span>
-                        <StatusBadge tone={state.tone}>{state.label}</StatusBadge>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <p className="agenda__empty">Tidak ada jadwal pada hari ini.</p>
-              )}
-            </section>
+            {weekAgenda}
           </div>
 
           <ProviderServicesPanel
