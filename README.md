@@ -196,10 +196,10 @@ Proteksi rute berdasarkan peran (customer/provider/admin) ditambahkan di **SP1-0
 
 1. Import repositori ini di Vercel → framework terdeteksi **Vite**.
 2. Build command `npm run build`, output `dist`.
-3. Tambahkan `VITE_API_BASE_URL` (URL API Railway) di Environment Variables.
-4. `vercel.json` sudah menangani rewrite SPA.
+3. Tambahkan `VITE_API_BASE_URL=/api/v1` di Environment Variables (relatif, lewat rewrite).
+4. `vercel.json` meneruskan `/api/*` dan `/socket.io/*` ke backend VPS (`https://178-83-180-81.sslip.io`), sehingga cookie sesi tetap first-party di domain Vercel, lalu sisanya ke SPA. Ganti tujuan rewrite bila domain backend berubah.
 
-Pastikan origin Vercel didaftarkan di konfigurasi CORS backend.
+Isi `CORS_ORIGIN` dan `FRONTEND_URL` backend dengan domain Vercel (lihat `deploy/vps/README.md` di `djc-backend`).
 
 ## 9. Dokumen Terkait
 
