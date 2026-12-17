@@ -21,20 +21,33 @@ export function getSocketServerUrl(apiUrl, pageOrigin = window.location.origin) 
 }
 
 /**
+ * Opsi klien Socket.io. Transport bawaan (polling lalu upgrade ke WebSocket): rewrite Vercel
+ * belum tentu meneruskan WebSocket, dan dengan urutan ini koneksi tetap jalan lewat polling.
+ * Lewat rewrite (URL API relatif) path dikirim tanpa garis miring akhir, karena rewrite Vercel
+ * tidak mencocokkan `/socket.io/` tetapi mencocokkan `/socket.io?...`.
+ *
+ * @param {string} apiUrl
+ * @returns {import('socket.io-client').ManagerOptions}
+ */
+export function getSocketOptions(apiUrl) {
+  const viaRewrite = !/^https?:\/\//i.test(apiUrl);
+  return {
+    path: '/socket.io',
+    withCredentials: true,
+    autoConnect: false,
+    ...(viaRewrite ? { addTrailingSlash: false } : {}),
+  };
+}
+
+/**
  * Menginisialisasi koneksi singleton Socket.io client dengan cookie kredensial.
  *
  * @returns {import('socket.io-client').Socket}
  */
 export function getSocket() {
   if (!socket) {
-    const serverUrl = getSocketServerUrl(getApiBaseUrl());
-    // Transport bawaan (polling lalu upgrade ke WebSocket): rewrite Vercel belum tentu meneruskan
-    // WebSocket, dan dengan urutan ini koneksi tetap jalan lewat polling bila upgrade gagal.
-    socket = io(serverUrl, {
-      path: '/socket.io',
-      withCredentials: true,
-      autoConnect: false,
-    });
+    const apiUrl = getApiBaseUrl();
+    socket = io(getSocketServerUrl(apiUrl), getSocketOptions(apiUrl));
   }
   return socket;
 }
