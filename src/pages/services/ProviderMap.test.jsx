@@ -101,6 +101,10 @@ describe('ProviderMap: pin tanpa harga', () => {
     const cluster = document.querySelector('.pm-cluster');
     expect(cluster).toHaveTextContent('2');
     expect(cluster).not.toHaveTextContent(/Rp/);
+    expect(screen.getByRole('button', { name: /^2 penyedia di area ini/i })).toHaveAttribute(
+      'title',
+      '2 penyedia di area ini',
+    );
   });
 
   it('kartu terpilih memakai foto penyedia bila ada dan menampilkan Belum ada ulasan bila ulasan 0', async () => {

@@ -72,7 +72,7 @@ function ExpandIcon({ expanded }) {
   );
 }
 
-/** Kelompok penyedia yang bertumpuk: lingkaran berisi jumlah penyedia, tanpa harga. */
+/** Kelompok penyedia yang bertumpuk: penanda area netral berisi jumlah penyedia, tanpa harga. */
 const clusterIcon = (members) =>
   L.divIcon({
     className: 'pm-marker pm-marker--cluster',
@@ -396,6 +396,7 @@ export default function ProviderMap({
       const cluster = L.marker(bounds.getCenter(), {
         icon: clusterIcon(members),
         keyboard: true,
+        title: `${members.length} penyedia di area ini`,
       })
         .on('click', (event) => {
           L.DomEvent.stopPropagation(event);
@@ -412,7 +413,7 @@ export default function ProviderMap({
       el?.setAttribute('role', 'button');
       el?.setAttribute(
         'aria-label',
-        `${members.length} penyedia mulai ${shortPrice(Math.min(...members.map((p) => p.priceFrom)))}: ${members.map((p) => p.name).join(', ')}. Perbesar peta untuk melihat`,
+        `${members.length} penyedia di area ini, mulai ${shortPrice(Math.min(...members.map((p) => p.priceFrom)))}: ${members.map((p) => p.name).join(', ')}. Perbesar peta untuk melihat`,
       );
       clustersRef.current.push(cluster);
     });
