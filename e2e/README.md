@@ -32,19 +32,22 @@ gateway. Berbeda dengan `npm test` (Vitest), tidak ada API yang dipalsukan.
 
 ## Variabel
 
-| Variabel                | Default                        | Arti                                              |
-| ----------------------- | ------------------------------ | ------------------------------------------------- |
-| `E2E_BASE_URL`          | `http://localhost:5173`        | Alamat frontend                                   |
-| `E2E_API_URL`           | `http://localhost:5000/api/v1` | Alamat API, untuk membuat akun dan cek status     |
-| `E2E_CUSTOMER_EMAIL`    | kosong                         | Pakai akun pelanggan ini, bukan membuat akun baru |
-| `E2E_CUSTOMER_PASSWORD` | `Demo12345`                    | Kata sandi akun di atas                           |
+| Variabel                | Default                        | Arti                                                                                        |
+| ----------------------- | ------------------------------ | ------------------------------------------------------------------------------------------- |
+| `E2E_BASE_URL`          | `http://localhost:5173`        | Alamat frontend                                                                             |
+| `E2E_API_URL`           | `http://localhost:5000/api/v1` | Alamat API, untuk membuat akun dan cek status                                               |
+| `E2E_CUSTOMER_EMAIL`    | kosong                         | Pakai akun pelanggan ini, bukan membuat akun baru                                           |
+| `E2E_CUSTOMER_PASSWORD` | `Demo12345`                    | Kata sandi akun di atas                                                                     |
+| `E2E_DEMO_PASSWORD`     | `Demo12345`                    | Kata sandi akun seed (`SEED_PASSWORD`), dipakai uji tamu yang masuk sebagai `budi@djc.test` |
 
 ## Catatan
 
 - Setiap run membuat satu akun pelanggan baru (`e2e.<angka>@djc.test`). Backend membatasi
   pendaftaran 10 akun per 15 menit per IP. Bila batas tercapai, akun dari run sebelumnya dipakai
   ulang.
-- Tes memesan jadwal kosong pertama mulai besok di penyedia demo Asep Kurniawan dan Siti
-  Rahmawati. Pesanan uji tetap tersimpan; seed ulang database untuk membersihkannya.
+- `payment.e2e.js` memesan jadwal kosong pertama mulai besok di penyedia demo Asep Kurniawan dan
+  Siti Rahmawati. Pesanan uji tetap tersimpan; seed ulang database untuk membersihkannya.
+- `booking-steps.e2e.js` membuka langkah Jadwal → Detail Pesanan untuk setiap layanan aktif empat
+  penyedia demo terverifikasi, tanpa membuat pesanan.
 - Tes berjalan berurutan (`workers: 1`) karena memakai akun dan jadwal penyedia yang sama.
 - Belum masuk CI karena butuh backend dan database yang berjalan.
