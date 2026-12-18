@@ -655,8 +655,20 @@ describe('Dashboard Penyedia', () => {
     await user.click(portfolioSection.getByRole('button', { name: /simpan karya/i }));
 
     expect(await portfolioSection.findByText('Servis Kipas')).toBeVisible();
+
+    // Hapus minta konfirmasi dulu; Batal tidak menghapus.
     await user.click(portfolioSection.getByRole('button', { name: 'Hapus karya Servis Kipas' }));
+    const cancelDialog = await screen.findByRole('alertdialog', { name: /hapus karya ini\?/i });
+    expect(within(cancelDialog).getByText(/servis kipas/i)).toBeVisible();
+    await user.click(within(cancelDialog).getByRole('button', { name: 'Batal' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(portfolioSection.getByText('Servis Kipas')).toBeVisible();
+
+    await user.click(portfolioSection.getByRole('button', { name: 'Hapus karya Servis Kipas' }));
+    const confirmDialog = await screen.findByRole('alertdialog', { name: /hapus karya ini\?/i });
+    await user.click(within(confirmDialog).getByRole('button', { name: /ya, hapus karya/i }));
     await waitFor(() => expect(portfolioSection.queryByText('Servis Kipas')).toBeNull());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('catatan aksesibilitas menampilkan penghitung 0/50 dan Simpan Profil menampilkan Profil tersimpan. serta menghapus pesan foto lama', async () => {

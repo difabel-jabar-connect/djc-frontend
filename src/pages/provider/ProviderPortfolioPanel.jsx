@@ -8,6 +8,7 @@ import {
   validateProviderImageFile,
 } from '@/features/dashboard/providerImage';
 import { apiErrorMessage } from '@/lib/api/client';
+import { ProviderConfirmModal } from './ProviderOrderModals';
 
 const ITEM_TYPE_LABEL = {
   work_result: 'Hasil Kerja',
@@ -25,7 +26,7 @@ export default function ProviderPortfolioPanel({ portfolio, onCreate, onDelete }
   const [imageAlt, setImageAlt] = useState('');
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [busyDeleteId, setBusyDeleteId] = useState('');
+  const [pendingDelete, setPendingDelete] = useState(null);
   const [error, setError] = useState('');
 
   const resetForm = () => {
@@ -76,16 +77,10 @@ export default function ProviderPortfolioPanel({ portfolio, onCreate, onDelete }
     }
   };
 
-  const handleDelete = async (item) => {
-    setError('');
-    setBusyDeleteId(item.id);
-    try {
-      await onDelete(item);
-    } catch (err) {
-      setError(apiErrorMessage(err, 'Gagal menghapus karya portofolio.'));
-    } finally {
-      setBusyDeleteId('');
-    }
+  // Galat hapus ditampilkan di dalam dialog oleh ProviderConfirmModal.
+  const handleDeleteConfirm = async () => {
+    await onDelete(pendingDelete);
+    setPendingDelete(null);
   };
 
   return (
@@ -235,8 +230,10 @@ export default function ProviderPortfolioPanel({ portfolio, onCreate, onDelete }
                 type="button"
                 className="dash-btn dash-btn--danger"
                 aria-label={`Hapus karya ${item.title}`}
-                disabled={busyDeleteId === item.id}
-                onClick={() => handleDelete(item)}
+                onClick={() => {
+                  setError('');
+                  setPendingDelete(item);
+                }}
               >
                 <TrashIcon size={16} />
                 Hapus
@@ -249,6 +246,20 @@ export default function ProviderPortfolioPanel({ portfolio, onCreate, onDelete }
           Belum ada portofolio. Tambahkan foto hasil kerja agar pelanggan semakin percaya.
         </p>
       )}
+
+      <ProviderConfirmModal
+        open={Boolean(pendingDelete)}
+        title="Hapus karya ini?"
+        description={
+          pendingDelete
+            ? `Karya "${pendingDelete.title}" beserta fotonya dihapus permanen dari portofolio dan profil publik Anda.`
+            : ''
+        }
+        confirmLabel="Ya, Hapus Karya"
+        danger
+        onClose={() => setPendingDelete(null)}
+        onConfirm={handleDeleteConfirm}
+      />
     </section>
   );
 }
