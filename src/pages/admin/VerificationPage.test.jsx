@@ -106,7 +106,7 @@ describe('Verifikasi Penyedia', () => {
 
     const nav = screen.getByRole('navigation', { name: /menu admin/i });
     expect(
-      within(nav).getByRole('link', { name: 'Verifikasi Penyedia, 9 menunggu' }),
+      within(nav).getByRole('link', { name: 'Verifikasi Penyedia 9 menunggu' }),
     ).toBeInTheDocument();
 
     await user.click(within(nav).getByRole('link', { name: 'Kelola User' }));

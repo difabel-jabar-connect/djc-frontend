@@ -74,11 +74,18 @@ describe('Chat penyedia', () => {
     const { router } = renderAt('/dashboard/provider/chat', provider);
 
     const nav = within(screen.getByRole('navigation', { name: 'Menu penyedia' }));
-    expect(nav.getByRole('link', { name: 'Chat, 1 belum dibaca' })).toHaveAttribute(
+    expect(nav.getByRole('link', { name: 'Chat 1 belum dibaca' })).toHaveAttribute(
       'aria-current',
       'page',
     );
-    await user.click(screen.getByRole('link', { name: /budi santoso.*1 pesan belum dibaca/i }));
+    // Label in Name (WCAG 2.5.3): nama tautan dibentuk dari teks yang terlihat, bukan aria-label.
+    const navLink = nav.getByRole('link', { name: 'Chat 1 belum dibaca' });
+    expect(navLink).not.toHaveAttribute('aria-label');
+    expect(navLink).toHaveTextContent(/^Chat1 belum dibaca$/);
+    const thread = screen.getByRole('link', { name: /budi santoso.*1 pesan belum dibaca/i });
+    expect(thread).not.toHaveAttribute('aria-label');
+    expect(thread).toHaveTextContent(/budi santoso.*BK-0011/i);
+    await user.click(thread);
     expect(router.state.location.pathname).toBe('/dashboard/provider/chat/BK-0011');
 
     const log = within(screen.getByRole('log', { name: 'Budi Santoso' }));

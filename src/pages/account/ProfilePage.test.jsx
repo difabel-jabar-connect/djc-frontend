@@ -33,7 +33,9 @@ describe('Profil Saya', () => {
     expect(items[0]).toHaveTextContent(/Rumah\s*Utama/);
     expect(items[1]).toHaveTextContent('Jl. Asia Afrika No. 88');
     expect(panel('Alamat Tersimpan')).toHaveTextContent('2 dari 10 alamat');
-    expect(screen.getByRole('img', { name: /peta 2 alamat tersimpan/i })).toBeInTheDocument();
+    // Peta berisi tombol zoom, jadi diberi nama sebagai grup, bukan gambar (axe nested-interactive).
+    expect(screen.getByRole('group', { name: /peta 2 alamat tersimpan/i })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /peta 2 alamat tersimpan/i })).not.toBeInTheDocument();
   });
 
   it('tamu diarahkan ke halaman Masuk', async () => {

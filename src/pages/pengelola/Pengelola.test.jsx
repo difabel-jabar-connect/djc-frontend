@@ -35,7 +35,7 @@ describe('Panel Pengelola', () => {
     ].forEach(([name, href]) =>
       expect(nav().getByRole('link', { name })).toHaveAttribute('href', href),
     );
-    expect(nav().getByRole('link', { name: /verifikasi, 10 menunggu/i })).toBeInTheDocument();
+    expect(nav().getByRole('link', { name: /verifikasi 10 menunggu/i })).toBeInTheDocument();
 
     await user.click(nav().getByRole('link', { name: 'Laporan' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Laporan Program' })).toBeVisible();

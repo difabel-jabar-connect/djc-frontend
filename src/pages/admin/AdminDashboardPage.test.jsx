@@ -95,7 +95,7 @@ describe('Dashboard Admin', () => {
       'page',
     );
     expect(
-      within(nav).getByRole('link', { name: 'Verifikasi Penyedia, 10 menunggu' }),
+      within(nav).getByRole('link', { name: 'Verifikasi Penyedia 10 menunggu' }),
     ).toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'Pengaturan' })).toHaveAttribute(
       'href',
