@@ -73,10 +73,10 @@ describe('Dashboard Penyedia', () => {
     ).toBeVisible();
     expect(screen.queryByRole('navigation', { name: /navigasi utama/i })).not.toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: /menu penyedia/i });
-    expect(within(nav).getByRole('link', { name: 'Pesanan, 4 baru' })).toHaveAttribute(
-      'href',
-      '/dashboard/provider/pesanan',
-    );
+    const ordersLink = within(nav).getByRole('link', { name: 'Pesanan 4 baru' });
+    expect(ordersLink).toHaveAttribute('href', '/dashboard/provider/pesanan');
+    // Label in Name: angka yang terlihat ikut menjadi bagian nama tautan.
+    expect(ordersLink).not.toHaveAttribute('aria-label');
     expect(within(nav).queryByRole('link', { name: /pembayaran/i })).not.toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: /profil saya/i })).toHaveAttribute(
       'href',

@@ -120,20 +120,18 @@ export default function DashboardShell({
                     <Icon size={22} />
                     <span className="dash-side__label">{label}</span>
                     {badge > 0 && (
-                      <span
-                        className={`dash-count dash-count--${badgeTone ?? 'danger'}`}
-                        aria-hidden="true"
-                      >
+                      // Angka yang terlihat ikut membentuk nama tautan (WCAG 2.5.3 Label in Name).
+                      <span className={`dash-count dash-count--${badgeTone ?? 'danger'}`}>
                         {badge}
+                        <span className="visually-hidden"> {badgeLabel}</span>
                       </span>
                     )}
                   </>
                 );
-                const ariaLabel = badge > 0 ? `${label}, ${badge} ${badgeLabel}` : undefined;
                 return (
                   <li key={label}>
                     {to ? (
-                      <NavLink to={to} end={end} className="dash-side__item" aria-label={ariaLabel}>
+                      <NavLink to={to} end={end} className="dash-side__item">
                         {content}
                       </NavLink>
                     ) : href ? (
@@ -141,7 +139,6 @@ export default function DashboardShell({
                         href={href}
                         className="dash-side__item"
                         aria-current={current ? 'page' : undefined}
-                        aria-label={ariaLabel}
                       >
                         {content}
                       </a>
