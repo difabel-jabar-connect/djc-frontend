@@ -1696,6 +1696,12 @@ export async function fakeFetch(input, init = {}) {
     const row = fakeApi.bookings.find((b) => b.id === id);
     if (!row) return notFound('Pesanan tidak ditemukan.');
     row.can_review = false;
+    // Seperti backend: rating penyedia dihitung ulang setelah ulasan baru.
+    if (row.provider && Number.isFinite(row.provider.rating_count) && body?.rating) {
+      const count = row.provider.rating_count + 1;
+      const avg = (row.provider.rating_avg * row.provider.rating_count + body.rating) / count;
+      row.provider = { ...row.provider, rating_count: count, rating_avg: avg };
+    }
     return json(
       {
         data: {

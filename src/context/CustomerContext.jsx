@@ -253,6 +253,13 @@ export function CustomerProvider({ children, initialBookings }) {
     const existing = findBooking(bookingsRef.current, code);
     if (isBackendBooking(existing)) {
       await submitReview(existing.id, { rating: review.rating, comment: review.text });
+      // Backend menghitung ulang rating penyedia; ambil detail terbaru agar kartu penyedia segar.
+      try {
+        const fresh = await getBookingDetail(existing.id);
+        if (fresh) dispatch({ type: 'upsert', booking: fromApiBooking(fresh) });
+      } catch {
+        // Ulasan sudah tersimpan; rating lama hanya tampil sampai halaman dimuat ulang.
+      }
     }
     dispatch({ type: 'review', code, review });
   }, []);
