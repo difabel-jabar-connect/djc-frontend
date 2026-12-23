@@ -123,7 +123,12 @@ function ServiceFormDialog({ open, service, categories, maxSessionHours, onClose
   };
 
   return (
-    <Dialog open={open} onClose={() => !busy && onClose()} labelledBy={`${id}-title`}>
+    <Dialog
+      open={open}
+      onClose={() => !busy && onClose()}
+      closeOnBackdrop={false}
+      labelledBy={`${id}-title`}
+    >
       <form className="dialog__form" noValidate onSubmit={handleSubmit}>
         <div className="dialog__head">
           <h2 id={`${id}-title`} className="dialog__title">
