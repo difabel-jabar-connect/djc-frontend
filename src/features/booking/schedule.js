@@ -156,6 +156,32 @@ export function maxDurationFrom(start, full = []) {
   return Math.max(hours, MIN_DURATION);
 }
 
+const rangeMinutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+/** Jadwal "buka 24 jam" disimpan 00:00–23:59: 23:59 = akhir hari (sama dengan backend B1). */
+const endOfRange = (time) => {
+  const minutes = rangeMinutes(time);
+  return minutes >= 23 * 60 + 59 ? 24 * 60 : minutes;
+};
+
+/**
+ * Jam buka penyedia pada hari `date`, mis. "08.00 – 12.00, 13.00 – 17.00 WIB" atau
+ * "Buka 24 jam"; `null` bila penyedia libur di hari itu.
+ */
+export function dayHoursLabel(availability = [], date) {
+  if (!date) return null;
+  const ranges = availability
+    .filter((range) => range.day_of_week === date.getDay())
+    .map((range) => ({ start: rangeMinutes(range.start_time), end: endOfRange(range.end_time) }))
+    .sort((a, b) => a.start - b.start);
+  if (!ranges.length) return null;
+  if (ranges.length === 1 && ranges[0].start === 0 && ranges[0].end === 24 * 60) {
+    return 'Buka 24 jam';
+  }
+  const clock = (m) => (m === 24 * 60 ? '24.00' : `${pad(Math.floor(m / 60))}.${pad(m % 60)}`);
+  return `${ranges.map((r) => `${clock(r.start)} – ${clock(r.end)}`).join(', ')} WIB`;
+}
+
 /**
  * Jam mulai yang bisa dipesan pada `date` menurut jadwal penyedia (GET /providers/:id →
  * availability: [{ day_of_week, start_time "HH:mm", end_time "HH:mm" }]).
@@ -172,7 +198,7 @@ export function startSlotsFor(availability = [], date, { minHours = 1, now = new
   const slots = new Map();
   for (const range of availability) {
     if (range.day_of_week !== date.getDay()) continue;
-    const end = toMin(range.end_time);
+    const end = endOfRange(range.end_time);
     for (let m = Math.ceil(toMin(range.start_time) / 60) * 60; m + minHours * 60 <= end; m += 60) {
       if (isToday && m < nowMinutes) continue;
       const slot = `${pad(m / 60)}.00`;

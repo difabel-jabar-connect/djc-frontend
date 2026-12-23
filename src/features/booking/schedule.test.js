@@ -4,6 +4,7 @@ import {
   formatSlotRange,
   parseISODate,
   startSlotsFor,
+  dayHoursLabel,
   toApiTime,
   toggleSlot,
   upcomingDays,
@@ -123,5 +124,34 @@ describe('startSlotsFor (jadwal penyedia dari backend)', () => {
 
   it('format jam backend', () => {
     expect(toApiTime('09.00')).toBe('09:00');
+  });
+});
+
+describe('jadwal buka 24 jam (00:00–23:59)', () => {
+  const allDay = [0, 1, 2, 3, 4, 5, 6].map((day) => ({
+    day_of_week: day,
+    start_time: '00:00',
+    end_time: '23:59',
+  }));
+  const thursday = new Date(2026, 11, 24);
+  const before = new Date(2026, 11, 23, 22);
+
+  it('jam mulai sampai 23.00 untuk layanan 1 jam', () => {
+    const slots = startSlotsFor(allDay, thursday, { now: before }).map((s) => s.slot);
+    expect(slots).toHaveLength(24);
+    expect(slots.at(0)).toBe('00.00');
+    expect(slots.at(-1)).toBe('23.00');
+  });
+
+  it('label jam mengikuti hari yang dipilih', () => {
+    expect(dayHoursLabel(allDay, thursday)).toBe('Buka 24 jam');
+    const mixed = [
+      { day_of_week: 1, start_time: '00:00', end_time: '23:59' },
+      { day_of_week: 4, start_time: '13:00', end_time: '16:00' },
+      { day_of_week: 4, start_time: '08:00', end_time: '12:00' },
+    ];
+    expect(dayHoursLabel(mixed, thursday)).toBe('08.00 – 12.00, 13.00 – 16.00 WIB');
+    expect(dayHoursLabel(mixed, new Date(2026, 11, 26))).toBeNull();
+    expect(dayHoursLabel(mixed, null)).toBeNull();
   });
 });
