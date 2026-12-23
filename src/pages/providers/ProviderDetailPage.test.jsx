@@ -227,7 +227,7 @@ describe('Halaman Profil Penyedia', () => {
   it('area layanan memakai peta asli (OSM) dengan radius jangkauan dari titik publik', async () => {
     renderAt('/provider/siti-nurjanah');
     expect(await providerName('Siti Nurjanah')).toBeInTheDocument();
-    const map = await screen.findByRole('img', { name: /peta area layanan siti nurjanah/i });
+    const map = await screen.findByRole('region', { name: /peta area layanan siti nurjanah/i });
     expect(map).toHaveAccessibleName(/radius jangkauan 5 km.*bukan alamat asli/i);
     expect(map.querySelector('.leaflet-tile-pane')).not.toBeNull();
     expect(screen.getByText(/titik pusat dibulatkan sekitar 1 km/i)).toBeInTheDocument();

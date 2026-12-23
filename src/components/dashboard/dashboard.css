@@ -845,9 +845,19 @@ a.dash-side__item:hover {
 }
 
 @media (max-width: 640px) {
+  /* Disembunyikan secara visual saja: tetap jadi nama aksesibel logo & tombol akun
+     (display: none membuat tautan/tombol tanpa nama di layar sempit). */
   .dash-brand > span,
   .dash-user__text {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
   }
 }
 

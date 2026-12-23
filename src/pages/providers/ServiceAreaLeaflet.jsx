@@ -69,5 +69,5 @@ export default function ServiceAreaLeaflet({ lat, lng, radiusKm, label }) {
     };
   }, [lat, lng, radius]);
 
-  return <div ref={containerRef} className="sal-map" role="img" aria-label={label} />;
+  return <div ref={containerRef} className="sal-map" role="region" aria-label={label} />;
 }
