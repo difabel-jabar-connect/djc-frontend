@@ -765,3 +765,9 @@
   background: var(--color-accent-soft);
   color: var(--color-text);
 }
+
+.side-card__note {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}

@@ -1,0 +1,44 @@
+/* Peta area layanan (OpenStreetMap) di kartu samping profil penyedia. */
+.sal-map {
+  height: 260px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  overflow: hidden;
+  z-index: 0;
+}
+
+.sal-marker {
+  background: transparent;
+  border: 0;
+}
+
+.sal-pin {
+  position: absolute;
+  left: 2px;
+  top: 0;
+  width: 24px;
+  height: 24px;
+  border: 3px solid #ffffff;
+  border-radius: 50% 50% 50% 0;
+  background: var(--color-primary);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 30%);
+  transform: rotate(-45deg);
+}
+
+.sal-pin::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffffff;
+  transform: translate(-50%, -50%);
+}
+
+@media (max-width: 640px) {
+  .sal-map {
+    height: 220px;
+  }
+}
