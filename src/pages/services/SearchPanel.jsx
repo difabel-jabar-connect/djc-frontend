@@ -83,7 +83,7 @@ export default function SearchPanel({ criteria, onSearch, onFilterChange, onRese
       >
         <div className="search-panel__query">
           <label htmlFor="q" className="visually-hidden">
-            Cari layanan, nama penyedia, atau kata kunci
+            Kata kunci: layanan, penyedia, kota, atau harga
           </label>
           <div className="input-shell input-shell--lg">
             <SearchIcon size={24} className="input-shell__icon input-shell__icon--primary" />
@@ -94,7 +94,7 @@ export default function SearchPanel({ criteria, onSearch, onFilterChange, onRese
               name="q"
               type="search"
               className="input-shell__control"
-              placeholder="Cari layanan, nama penyedia, atau kata kunci..."
+              placeholder="Cari layanan, penyedia, kota, atau harga (mis. 50rb)..."
               defaultValue={criteria.q}
               autoComplete="off"
             />
