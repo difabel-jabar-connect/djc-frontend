@@ -52,6 +52,7 @@ import ReportsPage from '@/pages/pengelola/ReportsPage';
 import { ServiceTabs } from '@/pages/pengelola/PengelolaParts';
 import RequireAuth from './RequireAuth';
 import RequirePasswordChange from './RequirePasswordChange';
+import BlockProviderRole from './BlockProviderRole';
 import { PATHS } from './paths';
 
 const DevSimulationPage = SHOW_DEV_SIMULATION
@@ -234,13 +235,20 @@ export const routes = [
     element: <RootLayout />,
     errorElement: <RouteErrorPage standalone />,
     children: [
-      { index: true, element: <HomePage /> },
-      { path: PATHS.services, element: <ServicesPage /> },
-      { path: PATHS.map, element: <MapPage /> },
+      {
+        // Akun penyedia hanya memakai dasbor; halaman belanja jasa dialihkan ke sana.
+        element: <BlockProviderRole />,
+        children: [
+          { index: true, element: <HomePage /> },
+          { path: PATHS.services, element: <ServicesPage /> },
+          { path: PATHS.map, element: <MapPage /> },
+          // Tamu boleh memilih layanan & jadwal; masuk diminta sebelum Detail Pesanan.
+          { path: PATHS.booking, element: <BookingPage /> },
+        ],
+      },
       { path: PATHS.about, element: <AboutPage /> },
+      // Penyedia tetap bisa melihat pratinjau profil publik (tanpa tombol pesan).
       { path: PATHS.providerDetail, element: <ProviderDetailPage /> },
-      // Tamu boleh memilih layanan & jadwal; masuk diminta sebelum Detail Pesanan (BookingPage).
-      { path: PATHS.booking, element: <BookingPage /> },
       {
         element: <RequireAuth allow="customer" />,
         children: [

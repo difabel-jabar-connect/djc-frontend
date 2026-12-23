@@ -757,3 +757,11 @@
   align-items: center;
   gap: 12px;
 }
+
+/* Pratinjau profil oleh akun penyedia (tanpa tombol pesan). */
+.provider-preview-note {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+}

@@ -77,7 +77,7 @@ export function StatsSection({ profile }) {
 }
 
 /** c. Jadwal ketersediaan 7 hari ke depan — memilih hari meneruskan tanggal ke pemesanan. */
-export function ScheduleSection({ profile, days, selectedDate, onSelectDate }) {
+export function ScheduleSection({ profile, days, selectedDate, onSelectDate, canBook = true }) {
   const first = days[0];
   const last = days[days.length - 1];
 
@@ -87,13 +87,15 @@ export function ScheduleSection({ profile, days, selectedDate, onSelectDate }) {
         <h2 id="jadwal-title" className="profile-section__title">
           Jadwal Ketersediaan
         </h2>
-        <Link
-          to={buildBookingPath(profile.id, { tanggal: selectedDate })}
-          className="link-arrow link-arrow--offset"
-        >
-          Lihat Jadwal Lengkap
-          <ArrowRightIcon />
-        </Link>
+        {canBook && (
+          <Link
+            to={buildBookingPath(profile.id, { tanggal: selectedDate })}
+            className="link-arrow link-arrow--offset"
+          >
+            Lihat Jadwal Lengkap
+            <ArrowRightIcon />
+          </Link>
+        )}
       </div>
       <div
         role="group"
@@ -149,7 +151,7 @@ export function ScheduleSection({ profile, days, selectedDate, onSelectDate }) {
 }
 
 /** d. Paket layanan */
-export function PackagesSection({ profile, selectedDate }) {
+export function PackagesSection({ profile, selectedDate, canBook = true }) {
   return (
     <section id="layanan" className="profile-section" aria-labelledby="paket-title">
       <h2 id="paket-title" className="profile-section__title">
@@ -169,13 +171,15 @@ export function PackagesSection({ profile, selectedDate }) {
               </p>
             </div>
             <p className="package-card__desc">{pkg.description}</p>
-            <Link
-              to={buildBookingPath(profile.id, { paket: pkg.id, tanggal: selectedDate })}
-              className="btn btn--outline btn--block package-card__cta"
-              aria-label={`Pilih layanan ${pkg.title}`}
-            >
-              Pilih Layanan
-            </Link>
+            {canBook && (
+              <Link
+                to={buildBookingPath(profile.id, { paket: pkg.id, tanggal: selectedDate })}
+                className="btn btn--outline btn--block package-card__cta"
+                aria-label={`Pilih layanan ${pkg.title}`}
+              >
+                Pilih Layanan
+              </Link>
+            )}
           </li>
         ))}
       </ul>

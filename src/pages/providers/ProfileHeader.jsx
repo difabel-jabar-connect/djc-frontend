@@ -22,7 +22,7 @@ const PREF_LABELS = Object.fromEntries(
 );
 
 /** Section 3. HEADER PROFIL — kartu identitas penyedia + ringkasan di kanan. */
-export default function ProfileHeader({ profile, selectedDate }) {
+export default function ProfileHeader({ profile, selectedDate, canBook = true }) {
   const bookingHref = buildBookingPath(profile.id, { tanggal: selectedDate });
   const summary = [
     {
@@ -141,10 +141,12 @@ export default function ProfileHeader({ profile, selectedDate }) {
           )}
 
           <div className="profile-card__actions">
-            <Link to={bookingHref} className="btn btn--primary btn--md">
-              <CalendarIcon strokeWidth={2.25} />
-              Pesan Sekarang
-            </Link>
+            {canBook && (
+              <Link to={bookingHref} className="btn btn--primary btn--md">
+                <CalendarIcon strokeWidth={2.25} />
+                Pesan Sekarang
+              </Link>
+            )}
             <Link to={`${PATHS.about}#kontak`} className="btn btn--outline btn--md">
               <MessageIcon strokeWidth={2.25} />
               Hubungi Pengelola

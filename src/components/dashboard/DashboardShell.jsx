@@ -4,6 +4,7 @@ import logo from '@/assets/icons/logo.svg';
 import { useRouteFocus } from '@/hooks/useRouteFocus';
 import { useScrollOverflow } from '@/hooks/useScrollOverflow';
 import { useAuth } from '@/context/useAuth';
+import { homePathFor } from '@/features/auth/session';
 import { PATHS } from '@/routes/paths';
 import UserMenu from '@/components/ui/UserMenu';
 import { BellIcon, ChevronDownIcon, LogOutIcon } from '@/components/ui/icons';
@@ -60,7 +61,7 @@ export default function DashboardShell({
   // Di HP menu samping jadi satu baris geser: item aktif digeser ke tengah + petunjuk gradasi.
   useScrollOverflow(sideRef, `${pathname}${hash}`);
   const navigate = useNavigate();
-  const { signOut } = useAuth();
+  const { signOut, user: authUser } = useAuth();
   const [loggingOut, setLoggingOut] = useState(false);
   useRouteFocus(mainRef);
 
@@ -73,7 +74,7 @@ export default function DashboardShell({
   return (
     <div className="dash">
       <header className="dash-topbar">
-        <Link to={PATHS.home} className="dash-brand">
+        <Link to={homePathFor(authUser?.role)} className="dash-brand">
           <img src={logo} alt="" width="40" height="40" />
           <span>
             <strong>Difabel Jabar Connect</strong> <span>{subtitle}</span>

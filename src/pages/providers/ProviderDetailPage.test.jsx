@@ -210,4 +210,17 @@ describe('Halaman Profil Penyedia', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('akun penyedia melihat pratinjau profil tanpa tombol pesan', async () => {
+    const { DEMO_ACCOUNTS } = await import('@/features/auth/session');
+    renderAt('/provider/siti-nurjanah', { user: DEMO_ACCOUNTS.provider });
+    expect(await providerName('Siti Nurjanah')).toBeInTheDocument();
+    expect(screen.getByText(/akun penyedia tidak dapat memesan jasa/i)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /pesan sekarang/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /pilih layanan/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Kembali ke Dasbor' })).toHaveAttribute(
+      'href',
+      '/dashboard/provider',
+    );
+  });
 });
