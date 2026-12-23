@@ -1537,3 +1537,38 @@ html:has(.app-header) {
   color: var(--color-text-muted);
   font-size: var(--step-body);
 }
+
+/* ===== Widget aksesibilitas Sienna (skrip pihak ketiga di index.html) =====
+ * Tombolnya melayang di kiri bawah. Dinaikkan agar tidak menutup label/kontrol di tepi bawah
+ * (mis. "N penyedia di peta"), dan di layar kecil berada di atas tab bawah (tinggi ±64px). */
+.asw-menu-btn {
+  bottom: 96px !important;
+}
+
+@media (max-width: 640px) {
+  .asw-menu-btn {
+    bottom: calc(80px + env(safe-area-inset-bottom)) !important;
+  }
+}
+
+/* Menu widget: kartu melayang di kanan, di bawah header (bawaan Sienna menempel penuh di kiri). */
+.asw-menu {
+  top: calc(var(--header-height, 80px) + 12px) !important;
+  right: 24px !important;
+  bottom: 24px !important;
+  left: auto !important;
+  height: auto !important;
+  max-width: calc(100vw - 48px);
+  border-radius: 16px;
+}
+
+@media (max-width: 640px) {
+  .asw-menu {
+    top: calc(var(--header-height, 64px) + 8px) !important;
+    right: 8px !important;
+    bottom: calc(80px + env(safe-area-inset-bottom)) !important;
+    left: 8px !important;
+    width: auto !important;
+    max-width: none;
+  }
+}
