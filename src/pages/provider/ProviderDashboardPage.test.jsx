@@ -125,6 +125,26 @@ describe('Dashboard Penyedia', () => {
     ).toBe(true);
   });
 
+  it('real-time: pesanan baru yang dibayar muncul tanpa muat ulang dan diumumkan', async () => {
+    fakeApi.bookings = [];
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+    await screen.findByRole('heading', { level: 1 });
+    await waitFor(() =>
+      expect(fakeApi.calls.some((c) => c.path.startsWith('/bookings'))).toBe(true),
+    );
+
+    // Pelanggan membayar di tab lain; dasbor menerima pembaruan (tab kembali aktif).
+    fakeApi.bookings = [baseBooking()];
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(await ordersTable().findByText('Budi S.')).toBeVisible();
+    expect(
+      await screen.findByText(/pesanan baru DJC-20261019-0001 sudah dibayar/i),
+    ).toBeInTheDocument();
+  });
+
   it('Selesai lewat dialog → menunggu konfirmasi pelanggan dengan waktu otomatis selesai', async () => {
     fakeApi.bookings = [
       baseBooking({

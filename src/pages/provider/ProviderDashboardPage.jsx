@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import DashboardShell from '@/components/dashboard/DashboardShell';
 import { LineChart } from '@/components/dashboard/charts';
@@ -21,6 +21,7 @@ import { isBackendId, useChatInbox } from '@/features/chat/chatSync';
 import { useChatStore } from '@/features/chat/useChat';
 import { distanceKm } from '@/features/booking/addressBook';
 import { cancelBooking, finishBooking, startBooking } from '@/features/booking/bookingApi';
+import { useBookingUpdates } from '@/features/booking/useBookingUpdates';
 import { formatWib } from '@/features/booking/payment';
 import {
   createOwnPortfolioItem,
@@ -436,6 +437,33 @@ export default function ProviderDashboardPage({ view = 'dashboard' }) {
   const chartMax = Math.max(3, trendMax);
   const chartTicks = Array.from({ length: 4 }, (_, i) => Math.round((chartMax * i) / 3));
   const peakDay = trendLabels[chartData.lastIndexOf(trendMax)];
+
+  // Real-time (#5): pesanan baru dibayar / dibatalkan / dikonfirmasi pelanggan langsung
+  // muncul tanpa muat ulang halaman. Daftar diganti diam-diam (tanpa layar memuat).
+  const ordersRef = useRef(orders);
+  ordersRef.current = orders;
+  useBookingUpdates(
+    () => {
+      listProviderBookings()
+        .then((rows) => {
+          const next = rows.map(fromApiProviderBooking);
+          const known = new Set(ordersRef.current.map((order) => order.id));
+          const fresh = next.filter((order) => order.status === 'paid' && !known.has(order.id));
+          setOrders(next);
+          if (fresh.length) {
+            setFeedback({
+              tone: 'success',
+              text:
+                fresh.length === 1
+                  ? `Pesanan baru ${fresh[0].code} sudah dibayar dan masuk ke daftar pesanan.`
+                  : `${fresh.length} pesanan baru sudah dibayar dan masuk ke daftar pesanan.`,
+            });
+          }
+        })
+        .catch(() => {});
+    },
+    { enabled: live && loadState === 'ready' },
+  );
 
   const announce = (text, tone = 'success') => setFeedback({ tone, text });
 
