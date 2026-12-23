@@ -26,6 +26,7 @@ export default function ServiceAreaLeaflet({ lat, lng, radiusKm, label }) {
   useEffect(() => {
     if (!containerRef.current) return undefined;
     const map = L.map(containerRef.current, {
+      zoomSnap: 0.5,
       zoomControl: true,
       scrollWheelZoom: false,
       // Peta hanya ilustrasi: tidak menjadi jebakan fokus/geser saat menggulir halaman.
@@ -40,7 +41,7 @@ export default function ServiceAreaLeaflet({ lat, lng, radiusKm, label }) {
       referrerPolicy: 'strict-origin-when-cross-origin',
     }).addTo(map);
     map.attributionControl.setPrefix(false);
-    const circle = L.circle([lat, lng], {
+    L.circle([lat, lng], {
       radius,
       color: '#3b7dd8',
       weight: 2,
@@ -50,12 +51,22 @@ export default function ServiceAreaLeaflet({ lat, lng, radiusKm, label }) {
       interactive: false,
     }).addTo(map);
     L.marker([lat, lng], { icon: centerIcon, keyboard: false, interactive: false }).addTo(map);
-    try {
-      map.fitBounds(circle.getBounds(), { padding: [12, 12] });
-    } catch {
-      map.setView([lat, lng], 12);
-    }
-    return () => map.remove();
+    // Sesuaikan zoom agar seluruh lingkaran terlihat; diulang saat ukuran kotak berubah
+    // (kotak bisa belum berukuran final ketika peta pertama kali dibuat).
+    // Batas geografis lingkaran (tidak bergantung pada zoom peta saat ini).
+    const bounds = L.latLng(lat, lng).toBounds(radius * 2);
+    map.setView([lat, lng], 11);
+    const fit = () => {
+      map.invalidateSize();
+      map.fitBounds(bounds, { padding: [12, 12], animate: false });
+    };
+    fit();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => fit());
+    observer?.observe(containerRef.current);
+    return () => {
+      observer?.disconnect();
+      map.remove();
+    };
   }, [lat, lng, radius]);
 
   return <div ref={containerRef} className="sal-map" role="img" aria-label={label} />;
