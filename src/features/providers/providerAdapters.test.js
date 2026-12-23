@@ -84,12 +84,24 @@ describe('toProfile', () => {
       {
         id: 's1',
         title: 'Servis elektronik',
+        description: 'Perbaikan TV, kipas angin, dan peralatan rumah tangga.',
         category: { name: 'Servis Elektronik', slug: 'servis-elektronik' },
         pricing_type: 'hourly',
         price_amount: 60000,
         min_hours: 2,
         duration_estimate_min: 120,
         service_mode: 'both',
+      },
+      {
+        id: 's2',
+        title: 'Cek instalasi listrik',
+        description: null,
+        category: { name: 'Servis Elektronik', slug: 'servis-elektronik' },
+        pricing_type: 'fixed',
+        price_amount: 75000,
+        min_hours: null,
+        duration_estimate_min: 60,
+        service_mode: 'at_customer',
       },
     ],
     availability: [
@@ -124,10 +136,18 @@ describe('toProfile', () => {
     expect(profile.packages).toEqual([
       expect.objectContaining({
         id: 's1',
+        description: 'Perbaikan TV, kipas angin, dan peralatan rumah tangga.',
         priceUnit: 'jam',
         minHours: 2,
         serviceMode: 'both',
         estimate: 'Estimasi 2 jam',
+      }),
+      expect.objectContaining({
+        id: 's2',
+        description: 'Servis Elektronik',
+        priceUnit: null,
+        serviceMode: 'at_customer',
+        estimate: 'Estimasi 1 jam',
       }),
     ]);
   });
