@@ -98,3 +98,30 @@ export async function resubmitVerification() {
   const res = await api.post('/provider/verification/resubmit');
   return res?.data ?? null;
 }
+
+/** Foto sampul (banner) profil penyedia (`PUT /provider/cover`). */
+export async function updateOwnProviderCover({ image, image_alt }) {
+  const res = await api.put('/provider/cover', { image, image_alt });
+  return res?.data ?? null;
+}
+
+/** Hapus foto sampul profil penyedia (`DELETE /provider/cover`). */
+export async function deleteOwnProviderCover() {
+  const res = await api.delete('/provider/cover');
+  return res?.data ?? null;
+}
+
+/** Gambar layanan (`PUT /provider/services/:id/image`); mengembalikan layanan terbaru. */
+export async function updateOwnServiceImage(id, { image, image_alt }) {
+  const res = await api.put(`/provider/services/${encodeURIComponent(id)}/image`, {
+    image,
+    image_alt,
+  });
+  return res?.data ?? null;
+}
+
+/** Hapus gambar layanan (`DELETE /provider/services/:id/image`). */
+export async function deleteOwnServiceImage(id) {
+  const res = await api.delete(`/provider/services/${encodeURIComponent(id)}/image`);
+  return res?.data ?? null;
+}

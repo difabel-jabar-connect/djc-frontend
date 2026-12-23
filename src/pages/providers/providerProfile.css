@@ -771,3 +771,25 @@
   color: var(--color-text-muted);
   font-size: 0.875rem;
 }
+
+/* Foto sampul (banner) unggahan penyedia. */
+.profile-card__cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Gambar layanan unggahan penyedia. */
+.package-card__art--photo {
+  overflow: hidden;
+  height: 140px;
+  padding: 0;
+}
+
+.package-card__art--photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

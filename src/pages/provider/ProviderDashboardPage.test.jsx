@@ -519,6 +519,66 @@ describe('Dashboard Penyedia', () => {
     );
   });
 
+  it('layanan baru dengan gambar: alt text wajib, lalu gambar diunggah ke /provider/services/:id/image', async () => {
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+    const user = userEvent.setup();
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+
+    const servicesSection = within(screen.getByRole('region', { name: /layanan saya/i }));
+    await servicesSection.findByText('Servis Kipas Angin');
+    await user.click(servicesSection.getByRole('button', { name: /tambah layanan/i }));
+    const dialog = within(screen.getByRole('dialog', { name: /tambah layanan baru/i }));
+    await user.type(dialog.getByLabelText(/judul layanan/i), 'Jahit Kebaya');
+    await user.type(dialog.getByLabelText(/harga \(rp\)/i), '250000');
+    const png = new File([new Uint8Array([137, 80, 78, 71])], 'kebaya.png', { type: 'image/png' });
+    await user.upload(dialog.getByLabelText('Berkas gambar layanan'), png);
+
+    await user.click(dialog.getByRole('button', { name: 'Simpan Layanan' }));
+    expect(
+      dialog.getByText(/teks alternatif gambar \(alt text\) wajib diisi/i),
+    ).toBeInTheDocument();
+
+    await user.type(dialog.getByLabelText(/teks alternatif gambar/i), 'Kebaya bordir merah marun');
+    await user.click(dialog.getByRole('button', { name: 'Simpan Layanan' }));
+
+    expect(
+      await servicesSection.findByRole('img', { name: 'Kebaya bordir merah marun' }),
+    ).toBeVisible();
+    const upload = fakeApi.calls.find((c) => /\/provider\/services\/[^/]+\/image$/.test(c.path));
+    expect(upload.method).toBe('PUT');
+    expect(upload.body).toMatchObject({ image_alt: 'Kebaya bordir merah marun' });
+    expect(upload.body.image).toMatch(/^data:image\/png;base64,/);
+  });
+
+  it('foto sampul profil: unggah dengan alt text lalu bisa dihapus', async () => {
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+    const user = userEvent.setup();
+    renderAt('/dashboard/provider', { user: LIVE_PROVIDER });
+
+    // Panel profil dipasang ulang setelah data API selesai dimuat.
+    await within(screen.getByRole('region', { name: /layanan saya/i })).findByText(
+      'Servis Kipas Angin',
+    );
+    const file = screen.getByLabelText(/berkas foto sampul/i);
+    const png = new File([new Uint8Array([137, 80, 78, 71])], 'sampul.png', { type: 'image/png' });
+    await user.upload(file, png);
+    await user.type(screen.getByLabelText(/teks alternatif foto sampul/i), 'Etalase toko jahit');
+    await user.click(screen.getByRole('button', { name: 'Simpan Foto Sampul' }));
+
+    expect(await screen.findByRole('img', { name: 'Etalase toko jahit' })).toBeVisible();
+    expect(fakeApi.calls.some((c) => c.method === 'PUT' && c.path === '/provider/cover')).toBe(
+      true,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Hapus Foto Sampul' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('img', { name: 'Etalase toko jahit' })).not.toBeInTheDocument(),
+    );
+    expect(fakeApi.calls.some((c) => c.method === 'DELETE' && c.path === '/provider/cover')).toBe(
+      true,
+    );
+  });
+
   it('mempertahankan multi-sesi jadwal harian saat disimpan dan menampilkan banner verifikasi pending', async () => {
     fakeApi.provider.profile.verification_status = 'pending';
     fakeApi.provider.availability = [

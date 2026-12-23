@@ -1379,6 +1379,28 @@ export async function fakeFetch(input, init = {}) {
       },
     });
   }
+  if (path === '/provider/cover' && (method === 'PUT' || method === 'DELETE')) {
+    const url = method === 'PUT' ? 'https://res.cloudinary.test/provider-cover.webp' : null;
+    const alt = method === 'PUT' ? (body?.image_alt ?? '') : null;
+    fakeApi.provider.profile = { ...fakeApi.provider.profile, cover_url: url, cover_alt: alt };
+    return json({ data: { cover_url: url, cover_alt: alt } });
+  }
+  const serviceImage = /^\/provider\/services\/([^/]+)\/image$/.exec(path);
+  if (serviceImage && (method === 'PUT' || method === 'DELETE')) {
+    const row = fakeApi.provider.services.find((s) => s.id === decodeURIComponent(serviceImage[1]));
+    if (!row) return notFound('Layanan tidak ditemukan.');
+    Object.assign(
+      row,
+      method === 'PUT'
+        ? {
+            image_url: `https://res.cloudinary.test/service-${row.id}.webp`,
+            image_alt: body?.image_alt,
+          }
+        : { image_url: null, image_alt: null },
+    );
+    return json({ data: { ...row } });
+  }
+
   if (path === '/provider/photo' && method === 'PUT') {
     const url = 'https://res.cloudinary.test/provider-photo.webp';
     fakeApi.provider.profile = {

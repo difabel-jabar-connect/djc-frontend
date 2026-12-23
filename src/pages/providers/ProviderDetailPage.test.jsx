@@ -232,4 +232,32 @@ describe('Halaman Profil Penyedia', () => {
     expect(map.querySelector('.leaflet-tile-pane')).not.toBeNull();
     expect(screen.getByText(/titik pusat dibulatkan sekitar 1 km/i)).toBeInTheDocument();
   });
+
+  it('menampilkan foto sampul dan gambar layanan unggahan penyedia beserta alt text', async () => {
+    const { fakeFetch } = await import('@/test/fakeApi');
+    const realFetch = fakeFetch;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input, init) => {
+        const res = await realFetch(input, init);
+        if (!String(input).includes('/providers/siti-nurjanah')) return res;
+        const body = await res.json();
+        body.data.cover_url = 'https://res.cloudinary.test/cover.webp';
+        body.data.cover_alt = 'Ruang jahit Siti dengan mesin jahit';
+        body.data.services[0].image_url = 'https://res.cloudinary.test/svc.webp';
+        body.data.services[0].image_alt = 'Celana permak rapi';
+        return new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }),
+    );
+    renderAt('/provider/siti-nurjanah');
+    expect(await providerName('Siti Nurjanah')).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: 'Ruang jahit Siti dengan mesin jahit' }),
+    ).toHaveAttribute('src', 'https://res.cloudinary.test/cover.webp');
+    expect(screen.getByRole('img', { name: 'Celana permak rapi' })).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
 });

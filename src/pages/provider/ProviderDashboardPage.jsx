@@ -40,6 +40,10 @@ import {
   updateOwnProviderPhoto,
   updateOwnProviderProfile,
   updateOwnService,
+  updateOwnServiceImage,
+  deleteOwnServiceImage,
+  updateOwnProviderCover,
+  deleteOwnProviderCover,
 } from '@/features/dashboard/providerApi';
 import RejectedVerificationBanner from './RejectedVerificationBanner';
 import {
@@ -547,11 +551,17 @@ export default function ProviderDashboardPage({ view = 'dashboard' }) {
     announce(`Semua layanan ${isActive ? 'diaktifkan' : 'dinonaktifkan'}.`);
   };
 
-  const handleSaveService = async (payload, serviceId) => {
+  const handleSaveService = async (payload, serviceId, imageChange = null) => {
     if (live) {
-      const saved = serviceId
+      let saved = serviceId
         ? await updateOwnService(serviceId, payload)
         : await createOwnService(payload);
+      // Gambar layanan disimpan lewat endpoint terpisah setelah layanannya ada.
+      if (imageChange?.image) {
+        saved = (await updateOwnServiceImage(saved.id, imageChange)) ?? saved;
+      } else if (imageChange?.remove) {
+        saved = (await deleteOwnServiceImage(saved.id)) ?? saved;
+      }
       setServices((prev) =>
         serviceId ? prev.map((s) => (s.id === serviceId ? saved : s)) : [saved, ...prev],
       );
@@ -560,10 +570,15 @@ export default function ProviderDashboardPage({ view = 'dashboard' }) {
         id: payload.category_id,
         name: 'Layanan',
       };
+      const previous = services.find((s) => s.id === serviceId);
       const localItem = {
         ...payload,
         id: serviceId ?? `demo-svc-${Date.now()}`,
         category: { id: cat.id, name: cat.name },
+        image_url:
+          imageChange?.image ?? (imageChange?.remove ? null : (previous?.image_url ?? null)),
+        image_alt:
+          imageChange?.image_alt ?? (imageChange?.remove ? null : (previous?.image_alt ?? null)),
       };
       setServices((prev) =>
         serviceId ? prev.map((s) => (s.id === serviceId ? localItem : s)) : [localItem, ...prev],
@@ -645,6 +660,22 @@ export default function ProviderDashboardPage({ view = 'dashboard' }) {
       }));
     }
     announce('Foto profil penyedia berhasil diperbarui.');
+  };
+
+  const handleSaveCover = async ({ image, image_alt }) => {
+    const saved = live ? await updateOwnProviderCover({ image, image_alt }) : null;
+    setApiProfile((prev) => ({
+      ...(prev ?? activeProfile.raw),
+      cover_url: saved?.cover_url ?? image,
+      cover_alt: saved?.cover_alt ?? image_alt,
+    }));
+    announce('Foto sampul profil berhasil diperbarui.');
+  };
+
+  const handleRemoveCover = async () => {
+    if (live) await deleteOwnProviderCover();
+    setApiProfile((prev) => ({ ...(prev ?? activeProfile.raw), cover_url: null, cover_alt: null }));
+    announce('Foto sampul profil dihapus.');
   };
 
   const handleCreatePortfolio = async (payload) => {
@@ -1360,6 +1391,8 @@ export default function ProviderDashboardPage({ view = 'dashboard' }) {
             availability={availability}
             onSaveProfile={handleSaveProfile}
             onSavePhoto={handleSavePhoto}
+            onSaveCover={handleSaveCover}
+            onRemoveCover={handleRemoveCover}
             onSaveNik={handleSaveNik}
             onSaveAvailability={handleSaveAvailability}
           />

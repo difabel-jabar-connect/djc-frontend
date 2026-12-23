@@ -160,9 +160,15 @@ export function PackagesSection({ profile, selectedDate, canBook = true }) {
       <ul className="card-grid">
         {profile.packages.map((pkg) => (
           <li key={pkg.id} className="package-card">
-            <div className="package-card__art" aria-hidden="true">
-              <PackageArt art={pkg.art} fallbackIcon={profile.categoryIcon} />
-            </div>
+            {pkg.imageUrl ? (
+              <div className="package-card__art package-card__art--photo">
+                <img src={pkg.imageUrl} alt={pkg.imageAlt || pkg.title} loading="lazy" />
+              </div>
+            ) : (
+              <div className="package-card__art" aria-hidden="true">
+                <PackageArt art={pkg.art} fallbackIcon={profile.categoryIcon} />
+              </div>
+            )}
             <div className="package-card__head">
               <h3 className="package-card__title">{pkg.title}</h3>
               <p className="package-card__price">

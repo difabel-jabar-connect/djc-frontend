@@ -55,6 +55,13 @@ export default function ProfileHeader({ profile, selectedDate, canBook = true })
     <section className="container profile-top" aria-labelledby="nama-penyedia">
       <div className="profile-card">
         <div className="profile-card__banner">
+          {profile.coverUrl && (
+            <img
+              src={profile.coverUrl}
+              alt={profile.coverAlt || `Foto sampul ${profile.name}`}
+              className="profile-card__cover"
+            />
+          )}
           <span className="profile-card__alumni-badge">
             <GraduationIcon size={18} />
             Alumni PPSGHD Jawa Barat

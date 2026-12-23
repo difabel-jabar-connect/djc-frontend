@@ -10,6 +10,12 @@ import {
 import { ProviderConfirmModal } from './ProviderOrderModals';
 import { apiErrorMessage, apiFieldErrors } from '@/lib/api/client';
 import { digitsOnly, formatRupiah, formatThousands } from '@/lib/format';
+import FilePicker from '@/components/ui/FilePicker';
+import {
+  PROVIDER_IMAGE_TYPES,
+  readImageAsDataUrl,
+  validateProviderImageFile,
+} from '@/features/dashboard/providerImage';
 
 const formatHours = (hours) => hours.toLocaleString('id-ID', { maximumFractionDigits: 1 });
 
@@ -20,6 +26,8 @@ const SERVICE_FIELDS = [
   'min_hours',
   'duration_estimate_min',
   'description',
+  'image',
+  'image_alt',
 ];
 
 function ServiceFormDialog({ open, service, categories, maxSessionHours, onClose, onSave }) {
@@ -40,6 +48,10 @@ function ServiceFormDialog({ open, service, categories, maxSessionHours, onClose
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Gambar layanan (opsional, #13): berkas baru, alt text, atau hapus gambar lama.
+  const [imageFile, setImageFile] = useState(null);
+  const [imageAlt, setImageAlt] = useState(service?.image_alt ?? '');
+  const [removeImage, setRemoveImage] = useState(false);
 
   const fieldId = (key) => `${id}-field-${key}`;
   const set = (key, value) => {
@@ -89,6 +101,11 @@ function ServiceFormDialog({ open, service, categories, maxSessionHours, onClose
     if (durationMin !== null && (!Number.isInteger(durationMin) || durationMin < 1)) {
       invalid.duration_estimate_min = 'Estimasi durasi (menit) harus bilangan bulat positif.';
     }
+    if (imageFile) {
+      const fileError = validateProviderImageFile(imageFile);
+      if (fileError) invalid.image = fileError;
+      if (!imageAlt.trim()) invalid.image_alt = 'Teks alternatif gambar (alt text) wajib diisi.';
+    }
     setSubmitError('');
     if (Object.keys(invalid).length) {
       showErrors(invalid);
@@ -98,6 +115,11 @@ function ServiceFormDialog({ open, service, categories, maxSessionHours, onClose
     setErrors({});
     setBusy(true);
     try {
+      const imageChange = imageFile
+        ? { image: await readImageAsDataUrl(imageFile), image_alt: imageAlt.trim() }
+        : removeImage
+          ? { remove: true }
+          : null;
       await onSave(
         {
           category_id: form.category_id,
@@ -111,6 +133,7 @@ function ServiceFormDialog({ open, service, categories, maxSessionHours, onClose
           is_active: form.is_active,
         },
         service?.id ?? null,
+        imageChange,
       );
       onClose();
     } catch (err) {
@@ -298,6 +321,69 @@ function ServiceFormDialog({ open, service, categories, maxSessionHours, onClose
           {errorText('description')}
         </div>
 
+        <fieldset className="form-field provider-service-image">
+          <legend className="form-label">Gambar layanan (opsional)</legend>
+          <p className="dash-muted">
+            Foto hasil kerja atau produk yang Anda jual, agar pelanggan mendapat gambaran.
+            JPG/PNG/WebP, maks 5 MB.
+          </p>
+          {service?.image_url && !removeImage && !imageFile && (
+            <img
+              src={service.image_url}
+              alt={service.image_alt || service.title}
+              className="provider-service-image__preview"
+            />
+          )}
+          <label htmlFor={fieldId('image')} className="visually-hidden">
+            Berkas gambar layanan
+          </label>
+          <FilePicker
+            id={fieldId('image')}
+            accept={PROVIDER_IMAGE_TYPES.join(',')}
+            disabled={busy}
+            file={imageFile}
+            onChange={(file) => {
+              setImageFile(file);
+              setRemoveImage(false);
+              setErrors((prev) => ({ ...prev, image: undefined }));
+            }}
+            buttonLabel={service?.image_url ? 'Ganti gambar' : 'Pilih gambar'}
+          />
+          {errorText('image')}
+          {imageFile && (
+            <div className="form-field">
+              <label htmlFor={fieldId('image_alt')} className="form-label">
+                Teks alternatif gambar (alt text) *
+              </label>
+              <input
+                {...errorProps('image_alt')}
+                className="form-input"
+                type="text"
+                maxLength={250}
+                placeholder="Mis. Kebaya bordir hasil jahitan, warna merah marun"
+                value={imageAlt}
+                disabled={busy}
+                onChange={(event) => {
+                  setImageAlt(event.target.value);
+                  setErrors((prev) => ({ ...prev, image_alt: undefined }));
+                }}
+              />
+              {errorText('image_alt')}
+            </div>
+          )}
+          {service?.image_url && !imageFile && (
+            <label className="provider-checkbox">
+              <input
+                type="checkbox"
+                checked={removeImage}
+                disabled={busy}
+                onChange={(event) => setRemoveImage(event.target.checked)}
+              />
+              Hapus gambar layanan
+            </label>
+          )}
+        </fieldset>
+
         <label className="provider-checkbox">
           <input
             type="checkbox"
@@ -419,6 +505,14 @@ export default function ProviderServicesPanel({
               {services.map((service) => (
                 <tr key={service.id}>
                   <td data-label="Layanan">
+                    {service.image_url && (
+                      <img
+                        src={service.image_url}
+                        alt={service.image_alt || service.title}
+                        className="provider-service-thumb"
+                        loading="lazy"
+                      />
+                    )}
                     <strong className="dash-block">{service.title}</strong>
                     {service.description && (
                       <span className="dash-muted">{service.description}</span>

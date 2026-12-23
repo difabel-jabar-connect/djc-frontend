@@ -27,6 +27,10 @@ describe('ProviderServicesPanel — field harga', () => {
     expect(price).toHaveValue('1.500.000');
 
     await user.click(screen.getByRole('button', { name: /simpan/i }));
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ price_amount: 1500000 }), null);
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ price_amount: 1500000 }),
+      null,
+      null,
+    );
   });
 });
