@@ -9,7 +9,7 @@ import {
 } from '@/features/dashboard/providerDashboardAdapters';
 import { ProviderConfirmModal } from './ProviderOrderModals';
 import { apiErrorMessage, apiFieldErrors } from '@/lib/api/client';
-import { formatRupiah } from '@/lib/format';
+import { digitsOnly, formatRupiah, formatThousands } from '@/lib/format';
 
 const formatHours = (hours) => hours.toLocaleString('id-ID', { maximumFractionDigits: 1 });
 
@@ -205,13 +205,14 @@ function ServiceFormDialog({ open, service, categories, maxSessionHours, onClose
             <input
               {...errorProps('price_amount')}
               className="form-input"
-              type="number"
-              min="1"
-              step="1000"
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="Contoh: 150.000"
               required
-              value={form.price_amount}
+              value={formatThousands(form.price_amount)}
               disabled={busy}
-              onChange={(event) => set('price_amount', event.target.value)}
+              onChange={(event) => set('price_amount', digitsOnly(event.target.value))}
             />
             {errorText('price_amount')}
           </div>
