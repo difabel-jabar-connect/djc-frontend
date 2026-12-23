@@ -24,6 +24,7 @@ export default function BankAccountPanel({
   const [submitting, setSubmitting] = useState(false);
 
   const [otpExpiresAt, setOtpExpiresAt] = useState(null);
+  const [otpSentTo, setOtpSentTo] = useState(null);
   const [otpCode, setOtpCode] = useState('');
   const [otpFieldError, setOtpFieldError] = useState('');
   const [otpBannerError, setOtpBannerError] = useState('');
@@ -119,6 +120,7 @@ export default function BankAccountPanel({
       setOtpBannerError('');
       setCanResendOtp(false);
       setOtpExpiresAt(res?.otp_expires_at ?? null);
+      setOtpSentTo(res?.otp_sent_to ?? null);
       onUpdated({ active, pending: res?.pending ?? pending }, { refreshSummary: false });
     } catch (err) {
       const mapped = apiFieldErrors(err, ['bank_code', 'account_number', 'holder_name']);
@@ -191,6 +193,7 @@ export default function BankAccountPanel({
       const res = await submitBankAccount(lastSubmissionRef.current);
       setOtpCode('');
       setOtpExpiresAt(res?.otp_expires_at ?? null);
+      setOtpSentTo(res?.otp_sent_to ?? null);
       onUpdated({ active, pending: res?.pending ?? pending }, { refreshSummary: false });
     } catch (err) {
       setOtpBannerError(apiErrorMessage(err, 'Gagal mengirim ulang kode verifikasi.'));
@@ -363,8 +366,11 @@ export default function BankAccountPanel({
             a.n. {pending.holder_name}.
           </p>
           <p className="earnings-form__note">
-            Masukkan kode 6 digit yang dikirim ke email.
+            Masukkan kode 6 digit yang dikirim ke{' '}
+            {otpSentTo ? <strong>{otpSentTo}</strong> : 'email'}.
             {otpExpiresAt ? ` Berlaku sampai ${formatWibTime(otpExpiresAt)}.` : ''}
+            {otpSentTo &&
+              ' Email itu bukan milikmu atau salah? Hubungi admin untuk memperbaikinya.'}
           </p>
 
           {otpBannerError && (

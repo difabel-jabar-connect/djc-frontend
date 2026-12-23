@@ -249,6 +249,7 @@ export const AUDIT_ACTION_FROM_API = {
   update_category: 'ubah_kategori',
   create_provider: 'buat_akun',
   refund_booking: 'refund_pesanan',
+  update_user_email: 'ubah_email',
 };
 
 const TARGET_LABEL = {

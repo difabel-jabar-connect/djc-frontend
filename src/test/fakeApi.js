@@ -690,7 +690,16 @@ function earningsRoute(method, path, params, body, idempotencyKey) {
     };
     e.bank.pending = pending;
     e.otpAttemptsLeft = 5;
-    return json({ data: { pending, otp_expires_at: '2026-12-10T06:45:00.000Z' } }, 202);
+    return json(
+      {
+        data: {
+          pending,
+          otp_expires_at: '2026-12-10T06:45:00.000Z',
+          otp_sent_to: 'de***@djc.test',
+        },
+      },
+      202,
+    );
   }
   if (method === 'POST' && path === '/provider/bank-account/verify-otp') {
     if (e.otpError) return json(...e.otpError);

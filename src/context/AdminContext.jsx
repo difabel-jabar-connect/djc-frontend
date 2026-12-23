@@ -15,6 +15,7 @@ import {
 } from '@/features/admin/accountForm';
 import {
   activateAdminUser,
+  updateAdminUserEmail,
   createAdminCategory,
   createAdminProvider,
   getAdminDashboard,
@@ -459,6 +460,22 @@ export function AdminProvider({ actor, initialState, children }) {
       rejectProvider: (id, reason) =>
         decide(id, 'ditolak', reason, 'tolak_penyedia', STATUS_CHANGE.menungguKeDitolak),
 
+      /** Perbaiki email akun (salah ketik) dan catat di Audit Log. */
+      updateUserEmail: async (id, email, reason) => {
+        const item = data.users.find((u) => u.id === id);
+        if (live) await updateAdminUserEmail(id, { email, reason });
+        commit(
+          (prev) => ({
+            ...prev,
+            users: prev.users.map((u) => (u.id === id ? { ...u, email } : u)),
+          }),
+          {
+            action: 'ubah_email',
+            target: { type: 'user', label: item.name },
+            reason: [`Email lama: ${item.email}`, reason].filter(Boolean).join(' · '),
+          },
+        );
+      },
       suspendUser: (id, reason) => setUserStatus(id, 'disuspensi', reason),
       activateUser: (id, reason) => setUserStatus(id, 'aktif', reason),
 

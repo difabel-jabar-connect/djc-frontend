@@ -365,6 +365,8 @@ describe('Halaman Pendapatan Penyedia', () => {
 
     // Nomor rekening penuh tidak pernah ditampilkan setelah dikirim.
     expect(await screen.findByLabelText('Kode verifikasi')).toBeVisible();
+    expect(screen.getByText('de***@djc.test')).toBeVisible();
+    expect(screen.getByText(/hubungi admin untuk memperbaikinya/i)).toBeVisible();
     expect(screen.queryByText(/123456789012/)).not.toBeInTheDocument();
     expect(screen.getByText(/BRI \*\*\*\*9012/)).toBeVisible();
 

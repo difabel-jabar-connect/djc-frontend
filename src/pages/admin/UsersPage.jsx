@@ -28,6 +28,7 @@ import AccountSuccessDialog from './AccountSuccessDialog';
 import ActionMenu from './ActionMenu';
 import AddAccountDrawer from './AddAccountDrawer';
 import AddProviderDialog from './AddProviderDialog';
+import EditEmailDialog from './EditEmailDialog';
 import { ConfirmDialog, ReasonDialog } from './AdminDialogs';
 import {
   Badge,
@@ -80,6 +81,7 @@ export default function UsersPage() {
   const [created, setCreated] = useState(null);
   const [highlightId, setHighlightId] = useState(null);
   const [viewId, setViewId] = useState(null);
+  const [emailUser, setEmailUser] = useState(null);
   const [statusAction, setStatusAction] = useState(null);
 
   const viewed = users.find((u) => u.id === viewId) ?? null;
@@ -476,6 +478,17 @@ export default function UsersPage() {
         onSuspend={(user) => setStatusAction({ type: 'suspend', user })}
         onActivate={(user) => setStatusAction({ type: 'activate', user })}
         onResend={resend}
+        onEditEmail={(user) => setEmailUser(user)}
+      />
+
+      <EditEmailDialog
+        key={emailUser?.id ?? 'none'}
+        user={emailUser}
+        onClose={() => setEmailUser(null)}
+        onSave={async (email, reason) => {
+          await admin.updateUserEmail(emailUser.id, email, reason);
+          notify(`Email ${emailUser.name} diubah menjadi ${email}. Aksi tercatat di Audit Log.`);
+        }}
       />
 
       <ReasonDialog
