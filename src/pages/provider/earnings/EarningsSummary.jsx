@@ -32,9 +32,34 @@ function markFailedSeen(id) {
   }
 }
 
+/** Ajakan untuk penyedia yang belum punya pendapatan, sesuai status verifikasi profil. */
+const ONBOARDING = {
+  pending: {
+    title: 'Profil sedang menunggu persetujuan admin',
+    text: 'Profilmu sudah dikirim dan sedang diperiksa admin UPTD PPSGHD. Setelah disetujui, profil tampil di pencarian dan kamu bisa menerima pesanan pertama.',
+    link: 'Lihat status profil',
+  },
+  rejected: {
+    title: 'Verifikasi profil perlu diperbaiki',
+    text: 'Admin meminta perbaikan data profil. Perbaiki sesuai catatan admin lalu ajukan verifikasi ulang agar bisa menerima pesanan.',
+    link: 'Perbaiki profil',
+  },
+  verified: {
+    title: 'Belum ada pendapatan',
+    text: 'Profilmu sudah disetujui dan tampil di pencarian. Pendapatan muncul di sini setelah pesanan pertama dibayar dan selesai dikerjakan.',
+    link: 'Lihat dasbor',
+  },
+  unknown: {
+    title: 'Lengkapi profil dan terima pesanan pertama',
+    text: 'Profil dan layanan yang lengkap membantu pelanggan menemukan dan memesan jasamu lebih cepat.',
+    link: 'Lengkapi profil',
+  },
+};
+
 /** Tab Ringkasan: empat kartu pendapatan, banner peringatan/gagal, dan info pencairan otomatis. */
 export default function EarningsSummary({
   summary,
+  verificationStatus,
   loading,
   error,
   hasTransactions,
@@ -95,6 +120,13 @@ export default function EarningsSummary({
     !failedPayout &&
     !hasTransactions;
 
+  const holdDays = Number(summary.held_days) || 3;
+  const releaseText = summary.next_release_at
+    ? ` Dana berikutnya bisa dicairkan mulai ${formatWib(summary.next_release_at)}.`
+    : '';
+  const heldHint = `Pencairan dana tertahan ${holdDays} hari setelah pesanan selesai, untuk memberi waktu pelanggan mengajukan keluhan atau pengembalian dana bila ada masalah.${Number(summary.held ?? 0) > 0 ? releaseText : ''}`;
+  const onboarding = ONBOARDING[verificationStatus] ?? ONBOARDING.unknown;
+
   const handleDismissFailed = () => {
     if (!failedPayout?.id) return;
     markFailedSeen(failedPayout.id);
@@ -146,7 +178,7 @@ export default function EarningsSummary({
         <article className="earnings-card">
           <h2 className="earnings-card__label">Tertahan</h2>
           <p className="earnings-card__value">{formatMoney(summary.held)}</p>
-          <p className="earnings-card__hint">Belum lewat masa tahan 3 hari</p>
+          <p className="earnings-card__hint">{heldHint}</p>
         </article>
 
         <article className="earnings-card earnings-card--highlight">
@@ -198,14 +230,18 @@ export default function EarningsSummary({
       {isAllZero && (
         <section className="earnings-onboarding" aria-label="Mulai dapatkan pendapatan">
           <div className="earnings-onboarding__text">
-            <h2>Lengkapi profil dan terima pesanan pertama</h2>
-            <p>
-              Profil dan layanan yang lengkap membantu pelanggan menemukan dan memesan jasamu lebih
-              cepat.
-            </p>
+            <h2>{onboarding.title}</h2>
+            <p>{onboarding.text}</p>
           </div>
-          <Link to={`${PATHS.providerDashboard}#profil`} className="btn btn--primary btn--sm">
-            Lengkapi profil
+          <Link
+            to={
+              verificationStatus === 'verified'
+                ? PATHS.providerDashboard
+                : `${PATHS.providerDashboard}#profil`
+            }
+            className="btn btn--primary btn--sm"
+          >
+            {onboarding.link}
           </Link>
         </section>
       )}

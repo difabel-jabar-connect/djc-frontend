@@ -465,6 +465,8 @@ const EARNINGS_BANK_NAMES = {
 const demoEarningsState = () => ({
   summary: {
     held: 135000,
+    held_days: 3,
+    next_release_at: '2026-12-15T03:00:00.000Z',
     available: 270000,
     processing: 0,
     paid_out: 450000,
