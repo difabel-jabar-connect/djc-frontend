@@ -22,6 +22,7 @@ export default function UserDrawer({
   onSuspend,
   onActivate,
   onResend,
+  onEditEmail,
 }) {
   const id = useId();
   const [resentFor, setResentFor] = useState(null);
@@ -103,6 +104,16 @@ export default function UserDrawer({
             )}
 
             <DrawerSection id={`${id}-data`} title="Data Akun" icon={UserIcon}>
+              {onEditEmail && !self && user.role !== 'pengelola' && (
+                <button
+                  type="button"
+                  className="btn btn--outline ad-btn-sm"
+                  onClick={() => onEditEmail(user)}
+                >
+                  <MailIcon size={18} />
+                  Ubah Email
+                </button>
+              )}
               <DetailList
                 rows={[
                   ['Email', user.email],

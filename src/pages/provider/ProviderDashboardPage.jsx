@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import DashboardShell from '@/components/dashboard/DashboardShell';
 import { LineChart } from '@/components/dashboard/charts';
@@ -21,6 +21,7 @@ import { isBackendId, useChatInbox } from '@/features/chat/chatSync';
 import { useChatStore } from '@/features/chat/useChat';
 import { distanceKm } from '@/features/booking/addressBook';
 import { cancelBooking, finishBooking, startBooking } from '@/features/booking/bookingApi';
+import { useBookingUpdates } from '@/features/booking/useBookingUpdates';
 import { formatWib } from '@/features/booking/payment';
 import {
   createOwnPortfolioItem,
@@ -39,6 +40,10 @@ import {
   updateOwnProviderPhoto,
   updateOwnProviderProfile,
   updateOwnService,
+  updateOwnServiceImage,
+  deleteOwnServiceImage,
+  updateOwnProviderCover,
+  deleteOwnProviderCover,
 } from '@/features/dashboard/providerApi';
 import RejectedVerificationBanner from './RejectedVerificationBanner';
 import {
@@ -437,6 +442,33 @@ export default function ProviderDashboardPage({ view = 'dashboard' }) {
   const chartTicks = Array.from({ length: 4 }, (_, i) => Math.round((chartMax * i) / 3));
   const peakDay = trendLabels[chartData.lastIndexOf(trendMax)];
 
+  // Real-time (#5): pesanan baru dibayar / dibatalkan / dikonfirmasi pelanggan langsung
+  // muncul tanpa muat ulang halaman. Daftar diganti diam-diam (tanpa layar memuat).
+  const ordersRef = useRef(orders);
+  ordersRef.current = orders;
+  useBookingUpdates(
+    () => {
+      listProviderBookings()
+        .then((rows) => {
+          const next = rows.map(fromApiProviderBooking);
+          const known = new Set(ordersRef.current.map((order) => order.id));
+          const fresh = next.filter((order) => order.status === 'paid' && !known.has(order.id));
+          setOrders(next);
+          if (fresh.length) {
+            setFeedback({
+              tone: 'success',
+              text:
+                fresh.length === 1
+                  ? `Pesanan baru ${fresh[0].code} sudah dibayar dan masuk ke daftar pesanan.`
+                  : `${fresh.length} pesanan baru sudah dibayar dan masuk ke daftar pesanan.`,
+            });
+          }
+        })
+        .catch(() => {});
+    },
+    { enabled: live && loadState === 'ready' },
+  );
+
   const announce = (text, tone = 'success') => setFeedback({ tone, text });
 
   const applyOrderUpdate = (updated) => {
@@ -519,11 +551,17 @@ export default function ProviderDashboardPage({ view = 'dashboard' }) {
     announce(`Semua layanan ${isActive ? 'diaktifkan' : 'dinonaktifkan'}.`);
   };
 
-  const handleSaveService = async (payload, serviceId) => {
+  const handleSaveService = async (payload, serviceId, imageChange = null) => {
     if (live) {
-      const saved = serviceId
+      let saved = serviceId
         ? await updateOwnService(serviceId, payload)
         : await createOwnService(payload);
+      // Gambar layanan disimpan lewat endpoint terpisah setelah layanannya ada.
+      if (imageChange?.image) {
+        saved = (await updateOwnServiceImage(saved.id, imageChange)) ?? saved;
+      } else if (imageChange?.remove) {
+        saved = (await deleteOwnServiceImage(saved.id)) ?? saved;
+      }
       setServices((prev) =>
         serviceId ? prev.map((s) => (s.id === serviceId ? saved : s)) : [saved, ...prev],
       );
@@ -532,10 +570,15 @@ export default function ProviderDashboardPage({ view = 'dashboard' }) {
         id: payload.category_id,
         name: 'Layanan',
       };
+      const previous = services.find((s) => s.id === serviceId);
       const localItem = {
         ...payload,
         id: serviceId ?? `demo-svc-${Date.now()}`,
         category: { id: cat.id, name: cat.name },
+        image_url:
+          imageChange?.image ?? (imageChange?.remove ? null : (previous?.image_url ?? null)),
+        image_alt:
+          imageChange?.image_alt ?? (imageChange?.remove ? null : (previous?.image_alt ?? null)),
       };
       setServices((prev) =>
         serviceId ? prev.map((s) => (s.id === serviceId ? localItem : s)) : [localItem, ...prev],
@@ -617,6 +660,22 @@ export default function ProviderDashboardPage({ view = 'dashboard' }) {
       }));
     }
     announce('Foto profil penyedia berhasil diperbarui.');
+  };
+
+  const handleSaveCover = async ({ image, image_alt }) => {
+    const saved = live ? await updateOwnProviderCover({ image, image_alt }) : null;
+    setApiProfile((prev) => ({
+      ...(prev ?? activeProfile.raw),
+      cover_url: saved?.cover_url ?? image,
+      cover_alt: saved?.cover_alt ?? image_alt,
+    }));
+    announce('Foto sampul profil berhasil diperbarui.');
+  };
+
+  const handleRemoveCover = async () => {
+    if (live) await deleteOwnProviderCover();
+    setApiProfile((prev) => ({ ...(prev ?? activeProfile.raw), cover_url: null, cover_alt: null }));
+    announce('Foto sampul profil dihapus.');
   };
 
   const handleCreatePortfolio = async (payload) => {
@@ -1332,6 +1391,8 @@ export default function ProviderDashboardPage({ view = 'dashboard' }) {
             availability={availability}
             onSaveProfile={handleSaveProfile}
             onSavePhoto={handleSavePhoto}
+            onSaveCover={handleSaveCover}
+            onRemoveCover={handleRemoveCover}
             onSaveNik={handleSaveNik}
             onSaveAvailability={handleSaveAvailability}
           />

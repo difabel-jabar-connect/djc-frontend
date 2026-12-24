@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import logo from '@/assets/icons/logo.svg';
 import loginIcon from '@/assets/icons/login.svg';
 import { useAuth } from '@/context/useAuth';
+import { homePathFor } from '@/features/auth/session';
 import { useCustomer } from '@/context/useCustomer';
 import { bookingProvider } from '@/features/booking/bookingProvider';
 import { PATHS, buildBookingDetailPath } from '@/routes/paths';
@@ -22,6 +23,12 @@ const CUSTOMER_NAV_ITEMS = [
   NAV_ITEMS[0],
   NAV_ITEMS[1],
   { to: PATHS.customerBookings, label: 'Pesanan Saya' },
+  NAV_ITEMS[2],
+];
+
+/** Penyedia tidak berbelanja jasa: menu utama hanya Dasbor dan Tentang. */
+const PROVIDER_NAV_ITEMS = [
+  { to: PATHS.providerDashboard, label: 'Dasbor Penyedia' },
   NAV_ITEMS[2],
 ];
 
@@ -124,14 +131,19 @@ function AccountActions({ user }) {
 export default function Header() {
   const { pathname } = useLocation();
   const { user, status } = useAuth();
-  const navItems = user?.role === 'customer' ? CUSTOMER_NAV_ITEMS : NAV_ITEMS;
+  const navItems =
+    user?.role === 'customer'
+      ? CUSTOMER_NAV_ITEMS
+      : user?.role === 'provider'
+        ? PROVIDER_NAV_ITEMS
+        : NAV_ITEMS;
   const navListRef = useRef(null);
   useScrollOverflow(navListRef, pathname);
 
   return (
     <header className={`app-header${user ? ' app-header--signed-in' : ''}`}>
       <div className="container app-header__inner">
-        <Link to={PATHS.home} className="brand">
+        <Link to={homePathFor(user?.role)} className="brand">
           <img src={logo} alt="" width="44" height="44" className="brand__logo" />
           <span className="brand__text">
             <span className="brand__name">Difabel Jabar</span>{' '}

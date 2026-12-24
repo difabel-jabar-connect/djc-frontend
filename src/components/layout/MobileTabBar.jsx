@@ -18,6 +18,11 @@ const CUSTOMER_ITEMS = [
   BASE_ITEMS[2],
 ];
 
+const PROVIDER_ITEMS = [
+  { to: PATHS.providerDashboard, label: 'Dasbor', icon: HomeIcon },
+  BASE_ITEMS[2],
+];
+
 export default function MobileTabBar() {
   const { user } = useAuth();
   const { pathname } = useLocation();
@@ -26,7 +31,12 @@ export default function MobileTabBar() {
     return null;
   }
 
-  const items = user?.role === 'customer' ? CUSTOMER_ITEMS : BASE_ITEMS;
+  const items =
+    user?.role === 'customer'
+      ? CUSTOMER_ITEMS
+      : user?.role === 'provider'
+        ? PROVIDER_ITEMS
+        : BASE_ITEMS;
 
   return (
     <nav className="tab-bar" aria-label="Menu bawah">

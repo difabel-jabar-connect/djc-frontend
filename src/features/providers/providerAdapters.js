@@ -143,6 +143,8 @@ export function toPackage(service) {
     description: service.description?.trim() || service.category?.name || '',
     estimate: estimateLabel(service.duration_estimate_min),
     durationMin: service.duration_estimate_min ?? null,
+    imageUrl: service.image_url ?? null,
+    imageAlt: service.image_alt ?? null,
   };
 }
 
@@ -168,6 +170,8 @@ export function toProfile(data) {
     avatarColor: avatarColorFor(data.id),
     photoUrl: data.photo_url ?? null,
     photoAlt: data.photo_alt ?? null,
+    coverUrl: data.cover_url ?? null,
+    coverAlt: data.cover_alt ?? null,
     rating: toNumber(data.rating_avg) ?? 0,
     reviewCount: data.rating_count ?? 0,
     categorySlug: slug,

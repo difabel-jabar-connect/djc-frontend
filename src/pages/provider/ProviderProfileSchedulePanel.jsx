@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react';
 import AddressDialog from '@/components/address/AddressDialog';
 import { PanelHead } from '@/components/dashboard/DashboardWidgets';
 import FilePicker from '@/components/ui/FilePicker';
+import ProviderCoverForm from './ProviderCoverForm';
 import { MapPinIcon } from '@/components/ui/icons';
 import { COMMUNICATION_PREF_OPTIONS } from '@/features/dashboard/providerDashboardAdapters';
 import {
@@ -47,6 +48,8 @@ export default function ProviderProfileSchedulePanel({
   availability,
   onSaveProfile,
   onSavePhoto,
+  onSaveCover,
+  onRemoveCover,
   onSaveNik,
   onSaveAvailability,
   parts = 'all',
@@ -368,6 +371,10 @@ export default function ProviderProfileSchedulePanel({
               </button>
             </div>
           </form>
+
+          {onSaveCover && (
+            <ProviderCoverForm profile={profile} onSave={onSaveCover} onRemove={onRemoveCover} />
+          )}
 
           <form className="provider-settings-form" noValidate onSubmit={handleProfileSubmit}>
             <div className="provider-form-grid">

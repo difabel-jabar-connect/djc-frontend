@@ -89,8 +89,17 @@ export default function AddProviderDialog({ open, onClose, onCreate }) {
     onChange: (event) => set(key, event.target.value),
   });
 
+  // Klik di luar kotak tidak menutup dialog; Tutup/Batal/Escape meminta konfirmasi bila
+  // sudah ada isian agar data yang sedang diketik tidak hilang tanpa sengaja.
+  const dirty = Object.values(form).some((value) => value.trim() !== '');
+  const requestClose = () => {
+    if (busy) return;
+    if (dirty && !window.confirm('Buang data yang sudah diisi?')) return;
+    onClose();
+  };
+
   return (
-    <Dialog open={open} onClose={() => !busy && onClose()} labelledBy={`${id}-title`}>
+    <Dialog open={open} onClose={requestClose} closeOnBackdrop={false} labelledBy={`${id}-title`}>
       <form className="dialog__form" noValidate onSubmit={handleSubmit}>
         <div className="dialog__head">
           <span className="dialog__icon dialog__icon--sm dialog__icon--primary" aria-hidden="true">
@@ -109,7 +118,7 @@ export default function AddProviderDialog({ open, onClose, onCreate }) {
             type="button"
             className="dialog__close"
             aria-label="Tutup dialog"
-            onClick={onClose}
+            onClick={requestClose}
             disabled={busy}
           >
             <XIcon size={20} strokeWidth={2} />
@@ -206,7 +215,7 @@ export default function AddProviderDialog({ open, onClose, onCreate }) {
           <button
             type="button"
             className="btn btn--outline btn--md"
-            onClick={onClose}
+            onClick={requestClose}
             disabled={busy}
           >
             Batal

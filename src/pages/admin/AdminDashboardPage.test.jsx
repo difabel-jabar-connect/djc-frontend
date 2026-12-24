@@ -168,6 +168,26 @@ describe('Dashboard Admin', () => {
     expect(drawer.getByRole('button', { name: 'Tolak' })).not.toHaveAttribute('aria-disabled');
   });
 
+  it('mode live API: antrean verifikasi diperbarui otomatis tanpa muat ulang halaman', async () => {
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+    renderAt('/admin/verifikasi', { user: LIVE_ADMIN });
+    await screen.findByRole('button', { name: 'Tinjau pendaftaran Yusuf Hidayat' });
+    expect(screen.queryByText('Mitra Baru Datang')).not.toBeInTheDocument();
+
+    // Pengajuan baru masuk di backend, lalu admin kembali ke tab ini.
+    fakeApi.admin.providers = [
+      {
+        ...fakeApi.admin.providers[0],
+        id: '77777777-7777-4777-8777-777777777777',
+        display_name: 'Mitra Baru Datang',
+        user: { ...fakeApi.admin.providers[0].user, id: 'u-new', name: 'Mitra Baru Datang' },
+      },
+      ...fakeApi.admin.providers,
+    ];
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(await screen.findByText('Mitra Baru Datang')).toBeInTheDocument();
+  });
+
   it('mode live API: memuat metrik database, verifikasi penyedia, kelola kategori, moderasi ulasan, dan suspensi user', async () => {
     fakeApi.admin.audit = [
       {

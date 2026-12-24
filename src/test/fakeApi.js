@@ -465,6 +465,8 @@ const EARNINGS_BANK_NAMES = {
 const demoEarningsState = () => ({
   summary: {
     held: 135000,
+    held_days: 3,
+    next_release_at: '2026-12-15T03:00:00.000Z',
     available: 270000,
     processing: 0,
     paid_out: 450000,
@@ -688,7 +690,16 @@ function earningsRoute(method, path, params, body, idempotencyKey) {
     };
     e.bank.pending = pending;
     e.otpAttemptsLeft = 5;
-    return json({ data: { pending, otp_expires_at: '2026-12-10T06:45:00.000Z' } }, 202);
+    return json(
+      {
+        data: {
+          pending,
+          otp_expires_at: '2026-12-10T06:45:00.000Z',
+          otp_sent_to: 'de***@djc.test',
+        },
+      },
+      202,
+    );
   }
   if (method === 'POST' && path === '/provider/bank-account/verify-otp') {
     if (e.otpError) return json(...e.otpError);
@@ -1368,6 +1379,28 @@ export async function fakeFetch(input, init = {}) {
       },
     });
   }
+  if (path === '/provider/cover' && (method === 'PUT' || method === 'DELETE')) {
+    const url = method === 'PUT' ? 'https://res.cloudinary.test/provider-cover.webp' : null;
+    const alt = method === 'PUT' ? (body?.image_alt ?? '') : null;
+    fakeApi.provider.profile = { ...fakeApi.provider.profile, cover_url: url, cover_alt: alt };
+    return json({ data: { cover_url: url, cover_alt: alt } });
+  }
+  const serviceImage = /^\/provider\/services\/([^/]+)\/image$/.exec(path);
+  if (serviceImage && (method === 'PUT' || method === 'DELETE')) {
+    const row = fakeApi.provider.services.find((s) => s.id === decodeURIComponent(serviceImage[1]));
+    if (!row) return notFound('Layanan tidak ditemukan.');
+    Object.assign(
+      row,
+      method === 'PUT'
+        ? {
+            image_url: `https://res.cloudinary.test/service-${row.id}.webp`,
+            image_alt: body?.image_alt,
+          }
+        : { image_url: null, image_alt: null },
+    );
+    return json({ data: { ...row } });
+  }
+
   if (path === '/provider/photo' && method === 'PUT') {
     const url = 'https://res.cloudinary.test/provider-photo.webp';
     fakeApi.provider.profile = {

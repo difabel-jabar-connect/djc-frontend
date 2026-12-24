@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { useAuth } from '@/context/useAuth';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useScrollOverflow } from '@/hooks/useScrollOverflow';
 import { useProviderProfile } from '@/features/providers/useProviderProfile';
@@ -53,6 +54,10 @@ export default function ProviderDetailPage() {
 }
 
 function ProviderProfileView({ profile }) {
+  const { user } = useAuth();
+  // Akun penyedia hanya melihat pratinjau: tidak ada tombol pesan (antar-penyedia tidak saling
+  // membeli jasa).
+  const canBook = user?.role !== 'provider';
   const [selectedDate, setSelectedDate] = useState('');
   const [activeSection, setActiveSection] = useState('tentang');
   const sectionTabsRef = useRef(null);
@@ -61,33 +66,42 @@ function ProviderProfileView({ profile }) {
 
   return (
     <>
-      <nav aria-label="Breadcrumb" className="container profile-breadcrumb">
-        <ol className="breadcrumb breadcrumb--chevron">
-          <li>
-            <Link to={PATHS.home}>Beranda</Link>
-          </li>
-          <li aria-hidden="true">
-            <ChevronRightIcon size={18} />
-          </li>
-          <li>
-            <Link to={PATHS.services}>Cari Layanan</Link>
-          </li>
-          <li aria-hidden="true">
-            <ChevronRightIcon size={18} />
-          </li>
-          <li>
-            <Link to={buildServicesPath({ kategori: profile.categorySlug })}>
-              {profile.categoryLabel}
-            </Link>
-          </li>
-          <li aria-hidden="true">
-            <ChevronRightIcon size={18} />
-          </li>
-          <li aria-current="page">{profile.name}</li>
-        </ol>
-      </nav>
+      {canBook ? (
+        <nav aria-label="Breadcrumb" className="container profile-breadcrumb">
+          <ol className="breadcrumb breadcrumb--chevron">
+            <li>
+              <Link to={PATHS.home}>Beranda</Link>
+            </li>
+            <li aria-hidden="true">
+              <ChevronRightIcon size={18} />
+            </li>
+            <li>
+              <Link to={PATHS.services}>Cari Layanan</Link>
+            </li>
+            <li aria-hidden="true">
+              <ChevronRightIcon size={18} />
+            </li>
+            <li>
+              <Link to={buildServicesPath({ kategori: profile.categorySlug })}>
+                {profile.categoryLabel}
+              </Link>
+            </li>
+            <li aria-hidden="true">
+              <ChevronRightIcon size={18} />
+            </li>
+            <li aria-current="page">{profile.name}</li>
+          </ol>
+        </nav>
+      ) : (
+        <div className="container profile-breadcrumb">
+          <p className="provider-preview-note" role="status">
+            Pratinjau profil publik. Akun penyedia tidak dapat memesan jasa.{' '}
+            <Link to={PATHS.providerDashboard}>Kembali ke Dasbor</Link>
+          </p>
+        </div>
+      )}
 
-      <ProfileHeader profile={profile} selectedDate={selectedDate} />
+      <ProfileHeader profile={profile} selectedDate={selectedDate} canBook={canBook} />
 
       <div className="container">
         <nav ref={sectionTabsRef} aria-label="Bagian profil" className="section-tabs">
@@ -119,8 +133,9 @@ function ProviderProfileView({ profile }) {
             days={days}
             selectedDate={selectedDate}
             onSelectDate={setSelectedDate}
+            canBook={canBook}
           />
-          <PackagesSection profile={profile} selectedDate={selectedDate} />
+          <PackagesSection profile={profile} selectedDate={selectedDate} canBook={canBook} />
           <PortfolioSection profile={profile} />
           <ReviewsSection profile={profile} />
         </div>

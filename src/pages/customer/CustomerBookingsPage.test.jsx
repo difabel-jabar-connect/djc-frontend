@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DEMO_ACCOUNTS } from '@/features/auth/session';
 import { renderAt } from '@/test/renderWithRouter';
@@ -234,6 +234,40 @@ describe('Halaman Pesanan Saya', () => {
       'Permak celana, DJC-0002, status Dibayar, menunggu jadwal',
     ]);
     expect(fakeApi.calls.some((c) => c.method === 'GET' && c.path === '/bookings')).toBe(true);
+  });
+
+  it('real-time: status yang diubah penyedia tampil tanpa muat ulang halaman', async () => {
+    const row = {
+      id: '22222222-2222-4222-8222-222222222203',
+      code: 'DJC-0003',
+      status: 'paid',
+      service: { id: '33333333-3333-4333-8333-333333333301', title: 'Permak celana' },
+      provider: {
+        id: '44444444-4444-4444-8444-444444444401',
+        display_name: 'Siti Rahmawati',
+        city: 'Kota Bandung',
+      },
+      scheduled_date: '2026-11-28',
+      start_time: '10:00',
+      service_mode: 'at_provider',
+      pricing_type_snapshot: 'fixed',
+      unit_price_snapshot: 35000,
+      quantity: 1,
+      estimated_total: 35000,
+      price: { total: 35000 },
+      allowed_actions: ['cancel'],
+      can_review: false,
+      created_at: '2026-11-25T03:00:00.000Z',
+    };
+    fakeApi.bookings = [row];
+    renderAt('/bookings', backendCustomer);
+    expect(await screen.findByText('DJC-0003')).toBeInTheDocument();
+    expect(cardLinks()[0]).toHaveTextContent(/status Dibayar/);
+
+    // Penyedia menekan Mulai; pelanggan kembali ke tab ini.
+    fakeApi.bookings = [{ ...row, status: 'in_progress', allowed_actions: [] }];
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(cardLinks()[0]).toHaveTextContent(/status Sedang dikerjakan/i));
   });
 
   it('pesanan expired dengan alasan Pembayaran gagal. berlabel Pembayaran gagal di daftar', async () => {

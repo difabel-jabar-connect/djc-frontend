@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Drawer from '@/components/ui/Drawer';
 import {
   BriefcaseIcon,
@@ -43,9 +43,11 @@ const ACCESS_OPTIONS = [
   },
 ];
 
-function AccountForm({ formId, initialType, takenEmails, onSubmit, ids }) {
+function AccountForm({ formId, initialType, takenEmails, onSubmit, onDirtyChange, ids }) {
   const [form, setForm] = useState(() => emptyAccountForm(initialType));
   const [submitted, setSubmitted] = useState(false);
+  const dirty = JSON.stringify(form) !== JSON.stringify(emptyAccountForm(initialType));
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
   const errors = submitted ? validateAccount(form, takenEmails) : {};
   const staff = form.type === 'pengelola';
   const meta = ACCOUNT_TYPES[form.type];
@@ -308,9 +310,26 @@ function AccountForm({ formId, initialType, takenEmails, onSubmit, ids }) {
  */
 export default function AddAccountDrawer({ type, takenEmails, onClose, onSubmit }) {
   const id = useId();
-  const ids = { title: `${id}-title`, desc: `${id}-desc`, onClose };
+  const dirtyRef = useRef(false);
+  const onDirtyChange = useRef((value) => {
+    dirtyRef.current = value;
+  }).current;
+  // Klik di luar panel tidak menutup; tombol Tutup/Batal/Escape meminta konfirmasi bila
+  // formulir sudah diisi agar data tidak hilang tanpa sengaja.
+  const requestClose = () => {
+    if (dirtyRef.current && !window.confirm('Buang data yang sudah diisi?')) return;
+    dirtyRef.current = false;
+    onClose();
+  };
+  const ids = { title: `${id}-title`, desc: `${id}-desc`, onClose: requestClose };
   return (
-    <Drawer open={Boolean(type)} onClose={onClose} labelledBy={ids.title} describedBy={ids.desc}>
+    <Drawer
+      open={Boolean(type)}
+      onClose={requestClose}
+      closeOnBackdrop={false}
+      labelledBy={ids.title}
+      describedBy={ids.desc}
+    >
       {type && (
         <AccountForm
           key={type}
@@ -318,6 +337,7 @@ export default function AddAccountDrawer({ type, takenEmails, onClose, onSubmit 
           initialType={type}
           takenEmails={takenEmails}
           onSubmit={onSubmit}
+          onDirtyChange={onDirtyChange}
           ids={ids}
         />
       )}

@@ -26,7 +26,11 @@ describe('Halaman Pendapatan Penyedia', () => {
 
     expect(await screen.findByText('Rp270.000')).toBeVisible();
     expect(screen.getByText('Tertahan')).toBeVisible();
-    expect(screen.getByText('Belum lewat masa tahan 3 hari')).toBeVisible();
+    expect(
+      screen.getByText(
+        /pencairan dana tertahan 3 hari setelah pesanan selesai, untuk memberi waktu pelanggan mengajukan keluhan.*bisa dicairkan mulai selasa, 15 desember 2026 pukul 10\.00 WIB/i,
+      ),
+    ).toBeVisible();
     expect(screen.getByText('Rp135.000')).toBeVisible();
     expect(screen.getByText('Siap dicairkan')).toBeVisible();
     expect(screen.getByText('Sedang diproses')).toBeVisible();
@@ -361,6 +365,8 @@ describe('Halaman Pendapatan Penyedia', () => {
 
     // Nomor rekening penuh tidak pernah ditampilkan setelah dikirim.
     expect(await screen.findByLabelText('Kode verifikasi')).toBeVisible();
+    expect(screen.getByText('de***@djc.test')).toBeVisible();
+    expect(screen.getByText(/hubungi admin untuk memperbaikinya/i)).toBeVisible();
     expect(screen.queryByText(/123456789012/)).not.toBeInTheDocument();
     expect(screen.getByText(/BRI \*\*\*\*9012/)).toBeVisible();
 
@@ -483,5 +489,18 @@ describe('Halaman Pendapatan Penyedia', () => {
       screen.getByText('Pendapatan hanya tersedia untuk akun yang terhubung ke server.'),
     ).toBeVisible();
     expect(fakeApi.calls).toHaveLength(0);
+  });
+
+  it('belum ada pendapatan & profil menunggu admin: ajakan menyebut persetujuan admin, bukan lengkapi profil', async () => {
+    Object.assign(fakeApi.earnings.summary, { held: 0, available: 0, processing: 0, paid_out: 0 });
+    fakeApi.provider.profile.verification_status = 'pending';
+    renderAt('/dashboard/provider/pendapatan', { user: LIVE_PROVIDER });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Profil sedang menunggu persetujuan admin' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('heading', { name: /lengkapi profil dan terima pesanan pertama/i }),
+    ).not.toBeInTheDocument();
   });
 });

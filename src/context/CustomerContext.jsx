@@ -9,6 +9,7 @@ import {
   listCustomerBookings,
 } from '@/features/booking/bookingApi';
 import { submitReview } from '@/features/reviews/reviewsApi';
+import { useBookingUpdates } from '@/features/booking/useBookingUpdates';
 import { isBackendId } from '@/features/chat/chatSync';
 import { CustomerContext } from './useCustomer';
 
@@ -47,6 +48,16 @@ function bookingsReducer(bookings, action) {
   switch (action.type) {
     case 'replace':
       return action.bookings;
+    case 'sync': {
+      // Pembaruan diam-diam dari daftar: gabungkan dengan data lama agar riwayat status
+      // hasil GET /bookings/:id tidak hilang.
+      return action.bookings.map((incoming) => {
+        const existing = bookings.find((b) => b.id && b.id === incoming.id);
+        if (!existing) return incoming;
+        const merged = mergeBooking(existing, incoming);
+        return incoming.history?.length ? merged : { ...merged, history: existing.history };
+      });
+    }
     case 'upsert': {
       const index = bookings.findIndex(
         (b) =>
@@ -200,6 +211,26 @@ export function CustomerProvider({ children, initialBookings }) {
   const refreshBookings = useCallback(() => {
     if (useBackend) setRefreshTick((n) => n + 1);
   }, [useBackend]);
+
+  // Real-time (#5/#11): status pesanan berubah di sisi penyedia/sistem → daftar & detail
+  // diperbarui tanpa layar memuat dan tanpa pelanggan menekan muat ulang.
+  const liveUpdates = initialBookings === undefined && !checkingAuth && useBackend;
+  useBookingUpdates(
+    (payload) => {
+      listCustomerBookings()
+        .then((rows) =>
+          dispatch({ type: 'sync', bookings: rows.map((row) => fromApiBooking(row)) }),
+        )
+        .catch(() => {});
+      const id = payload?.booking_id;
+      if (id && isBackendId(id)) {
+        getBookingDetail(id)
+          .then((raw) => raw && dispatch({ type: 'upsert', booking: fromApiBooking(raw) }))
+          .catch(() => {});
+      }
+    },
+    { enabled: liveUpdates },
+  );
 
   const upsertBooking = useCallback((raw) => {
     if (!raw) return null;
