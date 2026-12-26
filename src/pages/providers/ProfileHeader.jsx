@@ -22,7 +22,7 @@ const PREF_LABELS = Object.fromEntries(
 );
 
 /** Section 3. HEADER PROFIL — kartu identitas penyedia + ringkasan di kanan. */
-export default function ProfileHeader({ profile, selectedDate }) {
+export default function ProfileHeader({ profile, selectedDate, canBook = true }) {
   const bookingHref = buildBookingPath(profile.id, { tanggal: selectedDate });
   const summary = [
     {
@@ -55,6 +55,13 @@ export default function ProfileHeader({ profile, selectedDate }) {
     <section className="container profile-top" aria-labelledby="nama-penyedia">
       <div className="profile-card">
         <div className="profile-card__banner">
+          {profile.coverUrl && (
+            <img
+              src={profile.coverUrl}
+              alt={profile.coverAlt || `Foto sampul ${profile.name}`}
+              className="profile-card__cover"
+            />
+          )}
           <span className="profile-card__alumni-badge">
             <GraduationIcon size={18} />
             Alumni PPSGHD Jawa Barat
@@ -141,10 +148,12 @@ export default function ProfileHeader({ profile, selectedDate }) {
           )}
 
           <div className="profile-card__actions">
-            <Link to={bookingHref} className="btn btn--primary btn--md">
-              <CalendarIcon strokeWidth={2.25} />
-              Pesan Sekarang
-            </Link>
+            {canBook && (
+              <Link to={bookingHref} className="btn btn--primary btn--md">
+                <CalendarIcon strokeWidth={2.25} />
+                Pesan Sekarang
+              </Link>
+            )}
             <Link to={`${PATHS.about}#kontak`} className="btn btn--outline btn--md">
               <MessageIcon strokeWidth={2.25} />
               Hubungi Pengelola

@@ -8,7 +8,13 @@ import {
   StarFilledIcon,
 } from '@/components/ui/icons';
 import { formatLongDate } from '@/features/booking/schedule';
-import { isHourly, priceLabel, timeLabel } from '@/features/booking/bookingDraft';
+import {
+  isHourly,
+  priceLabel,
+  providerLocationText,
+  serviceModeOf,
+  timeLabel,
+} from '@/features/booking/bookingDraft';
 import { ProviderAvatar } from '@/pages/customer/BookingParts';
 
 /** Rincian biaya (sidebar & langkah 4). Total final dibayar lewat halaman pembayaran. */
@@ -52,6 +58,7 @@ export default function OrderSummary({
   detailsReached,
 }) {
   const hourly = isHourly(pkg);
+  const atProvider = serviceModeOf(pkg) === 'at_provider';
   // Baris yang belum diisi menyebut langkah tempat mengisinya, supaya jelas ini ringkasan
   // yang terisi sendiri, bukan isian yang terlewat.
   const rows = [
@@ -67,21 +74,28 @@ export default function OrderSummary({
       value: timeLabel(start, hours, hourly) || null,
       hint: 'Dipilih di langkah 2 (Jadwal)',
     },
-    {
-      label: 'Alamat',
-      icon: MapPinIcon,
-      value: address ? (
-        <>
-          <span className="order-summary__address-label">
-            {address.label}
-            {address.primary && <span className="address-badge">Utama</span>}
-          </span>
-          <br />
-          {address.text}
-        </>
-      ) : null,
-      hint: 'Diisi di langkah 3 (Detail Pesanan)',
-    },
+    atProvider
+      ? {
+          label: 'Lokasi',
+          icon: MapPinIcon,
+          value: providerLocationText(provider),
+          hint: '',
+        }
+      : {
+          label: 'Alamat',
+          icon: MapPinIcon,
+          value: address ? (
+            <>
+              <span className="order-summary__address-label">
+                {address.label}
+                {address.primary && <span className="address-badge">Utama</span>}
+              </span>
+              <br />
+              {address.text}
+            </>
+          ) : null,
+          hint: 'Diisi di langkah 3 (Detail Pesanan)',
+        },
     {
       label: 'Catatan',
       icon: NoteIcon,

@@ -4,6 +4,7 @@ import logo from '@/assets/icons/logo.svg';
 import { useRouteFocus } from '@/hooks/useRouteFocus';
 import { useScrollOverflow } from '@/hooks/useScrollOverflow';
 import { useAuth } from '@/context/useAuth';
+import { homePathFor } from '@/features/auth/session';
 import { PATHS } from '@/routes/paths';
 import UserMenu from '@/components/ui/UserMenu';
 import { BellIcon, ChevronDownIcon, LogOutIcon } from '@/components/ui/icons';
@@ -60,7 +61,7 @@ export default function DashboardShell({
   // Di HP menu samping jadi satu baris geser: item aktif digeser ke tengah + petunjuk gradasi.
   useScrollOverflow(sideRef, `${pathname}${hash}`);
   const navigate = useNavigate();
-  const { signOut } = useAuth();
+  const { signOut, user: authUser } = useAuth();
   const [loggingOut, setLoggingOut] = useState(false);
   useRouteFocus(mainRef);
 
@@ -73,7 +74,7 @@ export default function DashboardShell({
   return (
     <div className="dash">
       <header className="dash-topbar">
-        <Link to={PATHS.home} className="dash-brand">
+        <Link to={homePathFor(authUser?.role)} className="dash-brand">
           <img src={logo} alt="" width="40" height="40" />
           <span>
             <strong>Difabel Jabar Connect</strong> <span>{subtitle}</span>
@@ -120,20 +121,18 @@ export default function DashboardShell({
                     <Icon size={22} />
                     <span className="dash-side__label">{label}</span>
                     {badge > 0 && (
-                      <span
-                        className={`dash-count dash-count--${badgeTone ?? 'danger'}`}
-                        aria-hidden="true"
-                      >
+                      // Angka yang terlihat ikut membentuk nama tautan (WCAG 2.5.3 Label in Name).
+                      <span className={`dash-count dash-count--${badgeTone ?? 'danger'}`}>
                         {badge}
+                        <span className="visually-hidden"> {badgeLabel}</span>
                       </span>
                     )}
                   </>
                 );
-                const ariaLabel = badge > 0 ? `${label}, ${badge} ${badgeLabel}` : undefined;
                 return (
                   <li key={label}>
                     {to ? (
-                      <NavLink to={to} end={end} className="dash-side__item" aria-label={ariaLabel}>
+                      <NavLink to={to} end={end} className="dash-side__item">
                         {content}
                       </NavLink>
                     ) : href ? (
@@ -141,7 +140,6 @@ export default function DashboardShell({
                         href={href}
                         className="dash-side__item"
                         aria-current={current ? 'page' : undefined}
-                        aria-label={ariaLabel}
                       >
                         {content}
                       </a>

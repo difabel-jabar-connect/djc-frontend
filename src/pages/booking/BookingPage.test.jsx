@@ -512,6 +512,46 @@ describe('Pesan Layanan', () => {
     expect(await screen.findByRole('region', { name: 'Ringkasan pesanan' })).toBeVisible();
   });
 
+  it('layanan di tempat penyedia tanpa alamat tersimpan tidak meminta alamat (#68)', async () => {
+    fakeApi.account.addresses = [];
+    const baseFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', async (input, init) => {
+      const response = await baseFetch(input, init);
+      const url = typeof input === 'string' ? input : input.url;
+      if (url.includes('/providers/rizki-maulana')) {
+        const payload = await response.json();
+        payload.data.services = payload.data.services.map((service) => ({
+          ...service,
+          service_mode: 'at_provider',
+        }));
+        return new Response(JSON.stringify(payload), {
+          status: response.status,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return response;
+    });
+    const user = userEvent.setup();
+    renderAt('/pesan/rizki-maulana?tanggal=2026-10-21', customer);
+    await loaded();
+    await next(user);
+    await user.click(await screen.findByRole('button', { name: '10.00 WIB' }));
+    await next(user);
+    await screen.findByRole('heading', { level: 2, name: /detail pesanan/i });
+    const lokasi = screen.getByRole('region', { name: 'Lokasi Layanan' });
+    expect(lokasi).toHaveTextContent(/anda datang ke lokasi penyedia/i);
+    expect(
+      within(lokasi).queryByRole('button', { name: /tambah alamat/i }),
+    ).not.toBeInTheDocument();
+
+    await next(user);
+    const ringkasan = await screen.findByRole('region', { name: 'Ringkasan pesanan' });
+    expect(ringkasan).toBeVisible();
+    expect(
+      screen.getByText(/datang ke lokasi penyedia/i, { selector: '.review-value' }),
+    ).toBeVisible();
+  });
+
   it('error validasi dari backend ditampilkan beserta tombol menuju langkah terkait', async () => {
     const user = userEvent.setup();
     fakeApi.bookingResponse = [

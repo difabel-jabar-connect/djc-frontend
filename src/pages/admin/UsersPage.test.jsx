@@ -157,4 +157,30 @@ describe('Kelola User', () => {
     expect(await screen.findByText(/akun joko susilo aktif kembali/i)).toBeInTheDocument();
     expect(rowOf('Joko Susilo')).not.toHaveTextContent('Disuspensi');
   });
+
+  it('Ubah Email memperbaiki email akun penyedia dan mencatatnya di Audit Log', async () => {
+    const user = userEvent.setup();
+    renderAt('/admin/user');
+    const row = rowOf('Joko Susilo');
+    await user.click(within(row).getByRole('button', { name: /lihat/i }));
+    const drawer = within(screen.getByRole('dialog', { name: 'Joko Susilo' }));
+    await user.click(drawer.getByRole('button', { name: 'Ubah Email' }));
+
+    const dialog = within(screen.getByRole('dialog', { name: 'Ubah email akun' }));
+    const field = dialog.getByLabelText(/email baru/i);
+    await user.clear(field);
+    await user.type(field, 'bukan-email');
+    await user.click(dialog.getByRole('button', { name: 'Simpan Email' }));
+    expect(dialog.getByText(/format email tidak valid/i)).toBeInTheDocument();
+    expect(field).toHaveFocus();
+
+    await user.clear(field);
+    await user.type(field, 'joko.benar@gmail.com');
+    await user.click(dialog.getByRole('button', { name: 'Simpan Email' }));
+    expect(
+      await screen.findByText(/email joko susilo diubah menjadi joko\.benar@gmail\.com/i),
+    ).toBeInTheDocument();
+    expect(drawer.getByText('joko.benar@gmail.com')).toBeInTheDocument();
+    expect(drawer.getByText('Ubah Email', { selector: '.ad-history *' })).toBeInTheDocument();
+  });
 });

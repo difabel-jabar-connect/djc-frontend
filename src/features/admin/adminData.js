@@ -1116,6 +1116,7 @@ export const AUDIT_ACTIONS = {
   },
   hapus_kategori: { label: 'Hapus Kategori', tone: 'danger', verb: 'menghapus kategori {t}' },
   ubah_profil: { label: 'Ubah Profil', tone: 'info', verb: 'memperbarui profil {t}' },
+  ubah_email: { label: 'Ubah Email', tone: 'info', verb: 'mengubah email akun {t}' },
   ubah_sandi: { label: 'Ubah Kata Sandi', tone: 'info', verb: 'mengubah kata sandi akun {t}' },
   keluarkan_sesi: { label: 'Keluarkan Sesi', tone: 'warning', verb: 'mengeluarkan sesi {t}' },
   ubah_info_platform: {

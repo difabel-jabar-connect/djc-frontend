@@ -1104,3 +1104,47 @@
 .provider-reject__error {
   font-weight: 700;
 }
+
+/* Gambar layanan (#13) dan foto sampul profil. */
+.provider-service-image {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.provider-service-image__preview {
+  width: 100%;
+  max-width: 320px;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.provider-service-thumb {
+  display: block;
+  width: 64px;
+  height: 48px;
+  margin-bottom: var(--space-1, 4px);
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}
+
+.provider-cover-box__preview {
+  width: 100%;
+  aspect-ratio: 16 / 5;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.provider-cover-box__empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 5;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}

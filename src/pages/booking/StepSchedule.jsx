@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { MAX_DURATION, formatLongDate, startHourOf } from '@/features/booking/schedule';
+import {
+  MAX_DURATION,
+  dayHoursLabel,
+  formatLongDate,
+  formatShortDate,
+  startHourOf,
+  toISODate,
+} from '@/features/booking/schedule';
 import { isHourly, minHoursOf, priceLabel, timeLabel } from '@/features/booking/bookingDraft';
 import { useBookedSlots } from '@/features/booking/useBookedSlots';
 import { BriefcaseIcon, CheckIcon, ClockIcon, MinusIcon, PlusIcon } from '@/components/ui/icons';
@@ -31,6 +38,7 @@ export default function StepSchedule({
 }) {
   const hourly = isHourly(pkg);
   const minHours = minHoursOf(pkg);
+  const isToday = Boolean(date && today && toISODate(date) === toISODate(today));
   const booked = useBookedSlots(profile?.id, date);
   const [conflictSlot, setConflictSlot] = useState('');
   const updateRef = useRef(update);
@@ -170,8 +178,13 @@ export default function StepSchedule({
           </h3>
           <p className="field-hint field-hint--icon">
             <ClockIcon size={16} />
-            Jam layanan penyedia: {profile.hours}
+            {date
+              ? `Jam layanan ${formatShortDate(date)}: ${dayHoursLabel(profile.availability, date) ?? 'libur'}`
+              : `Jam layanan penyedia: ${profile.hours}`}
           </p>
+          {isToday && slots.length > 0 && (
+            <p className="field-hint">Jam yang sudah lewat hari ini tidak ditampilkan.</p>
+          )}
           {booked.status === 'loading' && (
             <p className="field-hint">Memeriksa jam yang tersedia…</p>
           )}

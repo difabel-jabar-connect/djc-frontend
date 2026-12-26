@@ -1,10 +1,11 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router';
 import { buildBookingPath } from '@/routes/paths';
 import { avatarColorFor, initialsOf } from '@/features/providers/providerAdapters';
 import { listProviderReviews } from '@/features/reviews/reviewsApi';
 import { useReviewPages } from '@/features/reviews/useReviewPages';
 import { formatDateWib, formatRating, formatRupiah } from '@/lib/format';
+import Dialog from '@/components/ui/Dialog';
 import RatingStars from '@/components/ui/RatingStars';
 import {
   ArrowRightIcon,
@@ -77,7 +78,7 @@ export function StatsSection({ profile }) {
 }
 
 /** c. Jadwal ketersediaan 7 hari ke depan — memilih hari meneruskan tanggal ke pemesanan. */
-export function ScheduleSection({ profile, days, selectedDate, onSelectDate }) {
+export function ScheduleSection({ profile, days, selectedDate, onSelectDate, canBook = true }) {
   const first = days[0];
   const last = days[days.length - 1];
 
@@ -87,13 +88,15 @@ export function ScheduleSection({ profile, days, selectedDate, onSelectDate }) {
         <h2 id="jadwal-title" className="profile-section__title">
           Jadwal Ketersediaan
         </h2>
-        <Link
-          to={buildBookingPath(profile.id, { tanggal: selectedDate })}
-          className="link-arrow link-arrow--offset"
-        >
-          Lihat Jadwal Lengkap
-          <ArrowRightIcon />
-        </Link>
+        {canBook && (
+          <Link
+            to={buildBookingPath(profile.id, { tanggal: selectedDate })}
+            className="link-arrow link-arrow--offset"
+          >
+            Lihat Jadwal Lengkap
+            <ArrowRightIcon />
+          </Link>
+        )}
       </div>
       <div
         role="group"
@@ -149,7 +152,7 @@ export function ScheduleSection({ profile, days, selectedDate, onSelectDate }) {
 }
 
 /** d. Paket layanan */
-export function PackagesSection({ profile, selectedDate }) {
+export function PackagesSection({ profile, selectedDate, canBook = true }) {
   return (
     <section id="layanan" className="profile-section" aria-labelledby="paket-title">
       <h2 id="paket-title" className="profile-section__title">
@@ -158,9 +161,15 @@ export function PackagesSection({ profile, selectedDate }) {
       <ul className="card-grid">
         {profile.packages.map((pkg) => (
           <li key={pkg.id} className="package-card">
-            <div className="package-card__art" aria-hidden="true">
-              <PackageArt art={pkg.art} fallbackIcon={profile.categoryIcon} />
-            </div>
+            {pkg.imageUrl ? (
+              <div className="package-card__art package-card__art--photo">
+                <img src={pkg.imageUrl} alt={pkg.imageAlt || pkg.title} loading="lazy" />
+              </div>
+            ) : (
+              <div className="package-card__art" aria-hidden="true">
+                <PackageArt art={pkg.art} fallbackIcon={profile.categoryIcon} />
+              </div>
+            )}
             <div className="package-card__head">
               <h3 className="package-card__title">{pkg.title}</h3>
               <p className="package-card__price">
@@ -169,13 +178,15 @@ export function PackagesSection({ profile, selectedDate }) {
               </p>
             </div>
             <p className="package-card__desc">{pkg.description}</p>
-            <Link
-              to={buildBookingPath(profile.id, { paket: pkg.id, tanggal: selectedDate })}
-              className="btn btn--outline btn--block package-card__cta"
-              aria-label={`Pilih layanan ${pkg.title}`}
-            >
-              Pilih Layanan
-            </Link>
+            {canBook && (
+              <Link
+                to={buildBookingPath(profile.id, { paket: pkg.id, tanggal: selectedDate })}
+                className="btn btn--outline btn--block package-card__cta"
+                aria-label={`Pilih layanan ${pkg.title}`}
+              >
+                Pilih Layanan
+              </Link>
+            )}
           </li>
         ))}
       </ul>
@@ -191,6 +202,7 @@ const PORTFOLIO_TYPE_LABEL = {
 /** d2. Portofolio hasil kerja / produk fisik */
 export function PortfolioSection({ profile }) {
   const items = profile.portfolio ?? [];
+  const [selected, setSelected] = useState(null);
   if (!items.length) return null;
 
   return (
@@ -199,23 +211,89 @@ export function PortfolioSection({ profile }) {
         Portofolio Karya
       </h2>
       <ul className="card-grid">
-        {items.map((item) => (
-          <li key={item.id} className="portfolio-card">
-            <img
-              src={item.image_url}
-              alt={item.image_alt}
-              className="portfolio-card__img"
-              loading="lazy"
-            />
-            <div className="portfolio-card__body">
-              <h3 className="portfolio-card__title">{item.title}</h3>
-              <span className="portfolio-card__type">
-                {PORTFOLIO_TYPE_LABEL[item.item_type] ?? item.item_type}
-              </span>
-            </div>
-          </li>
-        ))}
+        {items.map((item) => {
+          const typeLabel = PORTFOLIO_TYPE_LABEL[item.item_type] ?? item.item_type;
+          return (
+            <li key={item.id} className="portfolio-card">
+              <img
+                src={item.image_url}
+                alt={item.image_alt}
+                className="portfolio-card__img"
+                loading="lazy"
+              />
+              <div className="portfolio-card__body">
+                <span className="portfolio-card__type">{typeLabel}</span>
+                <h3 className="portfolio-card__title">{item.title}</h3>
+                {item.description && <p className="portfolio-card__desc">{item.description}</p>}
+                <button
+                  type="button"
+                  className="btn btn--outline btn--sm portfolio-card__cta"
+                  aria-label={`Lihat detail karya ${item.title}`}
+                  onClick={() => setSelected(item)}
+                >
+                  Lihat Detail
+                </button>
+              </div>
+            </li>
+          );
+        })}
       </ul>
+
+      <Dialog
+        open={Boolean(selected)}
+        onClose={() => setSelected(null)}
+        labelledBy="portfolio-detail-title"
+        className="dialog--portfolio"
+      >
+        {selected && (
+          <div className="portfolio-detail">
+            <div className="dialog__head">
+              <div className="dialog__head-text">
+                <span className="portfolio-card__type">
+                  {PORTFOLIO_TYPE_LABEL[selected.item_type] ?? selected.item_type}
+                </span>
+                <h2 id="portfolio-detail-title" className="dialog__title">
+                  {selected.title}
+                </h2>
+              </div>
+              <button
+                type="button"
+                className="dialog__close"
+                aria-label="Tutup detail portofolio"
+                onClick={() => setSelected(null)}
+              >
+                <XIcon size={22} strokeWidth={2} />
+              </button>
+            </div>
+            <figure className="portfolio-detail__figure">
+              <img
+                src={selected.image_url}
+                alt={selected.image_alt}
+                className="portfolio-detail__img"
+              />
+              {selected.image_alt && (
+                <figcaption className="portfolio-detail__caption">{selected.image_alt}</figcaption>
+              )}
+            </figure>
+            <div className="portfolio-detail__body">
+              <h3 className="portfolio-detail__label">Detail Karya</h3>
+              <p className="portfolio-detail__desc">
+                {selected.description?.trim() ||
+                  'Penyedia belum menambahkan catatan tambahan untuk karya ini.'}
+              </p>
+            </div>
+            <div className="dialog__actions">
+              <button
+                type="button"
+                className="btn btn--outline btn--sm"
+                onClick={() => setSelected(null)}
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        )}
+      </Dialog>
     </section>
   );
 }

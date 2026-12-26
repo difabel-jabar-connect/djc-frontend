@@ -175,6 +175,8 @@ describe('Halaman Profil Penyedia', () => {
                 {
                   id: 'pf-1',
                   title: 'Bersih Rumah Rapi',
+                  description:
+                    'Pembersihan menyeluruh ruang tamu, dapur, dan kamar mandi dalam 3 jam.',
                   item_type: 'work_result',
                   image_url: 'https://res.cloudinary.test/pf-ucup.webp',
                   image_alt: 'Ruang tamu bersih setelah dikerjakan',
@@ -188,6 +190,7 @@ describe('Halaman Profil Penyedia', () => {
     );
 
     try {
+      const user = userEvent.setup();
       renderAt('/provider/p-ucup');
       expect(await providerName('ucup')).toBeInTheDocument();
       expect(screen.getByRole('img', { name: 'Foto ucup di bengkel' })).toHaveAttribute(
@@ -203,11 +206,75 @@ describe('Halaman Profil Penyedia', () => {
       expect(statsSection.getByText('Ulasan pelanggan')).toBeInTheDocument();
       const portfolioSection = within(screen.getByRole('region', { name: /portofolio karya/i }));
       expect(portfolioSection.getByText('Bersih Rumah Rapi')).toBeVisible();
+      expect(portfolioSection.getByText(/pembersihan menyeluruh ruang tamu, dapur/i)).toBeVisible();
       expect(
         portfolioSection.getByRole('img', { name: 'Ruang tamu bersih setelah dikerjakan' }),
       ).toHaveAttribute('src', 'https://res.cloudinary.test/pf-ucup.webp');
+
+      await user.click(
+        portfolioSection.getByRole('button', { name: 'Lihat detail karya Bersih Rumah Rapi' }),
+      );
+      const dialog = screen.getByRole('dialog', { name: 'Bersih Rumah Rapi' });
+      expect(within(dialog).getByText('Hasil Kerja')).toBeVisible();
+      expect(
+        within(dialog).getByText(
+          'Pembersihan menyeluruh ruang tamu, dapur, dan kamar mandi dalam 3 jam.',
+        ),
+      ).toBeVisible();
+      await user.click(within(dialog).getByRole('button', { name: 'Tutup' }));
+      expect(screen.queryByRole('dialog', { name: 'Bersih Rumah Rapi' })).not.toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('akun penyedia melihat pratinjau profil tanpa tombol pesan', async () => {
+    const { DEMO_ACCOUNTS } = await import('@/features/auth/session');
+    renderAt('/provider/siti-nurjanah', { user: DEMO_ACCOUNTS.provider });
+    expect(await providerName('Siti Nurjanah')).toBeInTheDocument();
+    expect(screen.getByText(/akun penyedia tidak dapat memesan jasa/i)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /pesan sekarang/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /pilih layanan/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Kembali ke Dasbor' })).toHaveAttribute(
+      'href',
+      '/dashboard/provider',
+    );
+  });
+
+  it('area layanan memakai peta asli (OSM) dengan radius jangkauan dari titik publik', async () => {
+    renderAt('/provider/siti-nurjanah');
+    expect(await providerName('Siti Nurjanah')).toBeInTheDocument();
+    const map = await screen.findByRole('region', { name: /peta area layanan siti nurjanah/i });
+    expect(map).toHaveAccessibleName(/radius jangkauan 5 km.*bukan alamat asli/i);
+    expect(map.querySelector('.leaflet-tile-pane')).not.toBeNull();
+    expect(screen.getByText(/titik pusat dibulatkan sekitar 1 km/i)).toBeInTheDocument();
+  });
+
+  it('menampilkan foto sampul dan gambar layanan unggahan penyedia beserta alt text', async () => {
+    const { fakeFetch } = await import('@/test/fakeApi');
+    const realFetch = fakeFetch;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input, init) => {
+        const res = await realFetch(input, init);
+        if (!String(input).includes('/providers/siti-nurjanah')) return res;
+        const body = await res.json();
+        body.data.cover_url = 'https://res.cloudinary.test/cover.webp';
+        body.data.cover_alt = 'Ruang jahit Siti dengan mesin jahit';
+        body.data.services[0].image_url = 'https://res.cloudinary.test/svc.webp';
+        body.data.services[0].image_alt = 'Celana permak rapi';
+        return new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }),
+    );
+    renderAt('/provider/siti-nurjanah');
+    expect(await providerName('Siti Nurjanah')).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: 'Ruang jahit Siti dengan mesin jahit' }),
+    ).toHaveAttribute('src', 'https://res.cloudinary.test/cover.webp');
+    expect(screen.getByRole('img', { name: 'Celana permak rapi' })).toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 });

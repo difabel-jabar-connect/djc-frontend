@@ -4,17 +4,39 @@ import { getApiBaseUrl } from '@/config/env';
 let socket = null;
 
 /**
- * Mendapatkan origin base URL server backend untuk koneksi Socket.io.
- * Mengubah path seperti 'http://localhost:5000/api/v1' menjadi 'http://localhost:5000'.
+ * Mendapatkan origin server backend untuk koneksi Socket.io.
+ * 'http://localhost:5000/api/v1' → 'http://localhost:5000'. URL relatif seperti '/api/v1'
+ * (production lewat rewrite Vercel) → origin halaman, supaya cookie sesi ikut terkirim.
+ *
+ * @param {string} apiUrl
+ * @param {string} [pageOrigin]
+ * @returns {string}
  */
-function getSocketServerUrl() {
-  const apiUrl = getApiBaseUrl();
+export function getSocketServerUrl(apiUrl, pageOrigin = window.location.origin) {
   try {
-    const parsed = new URL(apiUrl);
-    return `${parsed.protocol}//${parsed.host}`;
+    return new URL(apiUrl, pageOrigin).origin;
   } catch {
-    return 'http://localhost:5000';
+    return pageOrigin;
   }
+}
+
+/**
+ * Opsi klien Socket.io. Transport bawaan (polling lalu upgrade ke WebSocket): rewrite Vercel
+ * belum tentu meneruskan WebSocket, dan dengan urutan ini koneksi tetap jalan lewat polling.
+ * Lewat rewrite (URL API relatif) path dikirim tanpa garis miring akhir, karena rewrite Vercel
+ * tidak mencocokkan `/socket.io/` tetapi mencocokkan `/socket.io?...`.
+ *
+ * @param {string} apiUrl
+ * @returns {import('socket.io-client').ManagerOptions}
+ */
+export function getSocketOptions(apiUrl) {
+  const viaRewrite = !/^https?:\/\//i.test(apiUrl);
+  return {
+    path: '/socket.io',
+    withCredentials: true,
+    autoConnect: false,
+    ...(viaRewrite ? { addTrailingSlash: false } : {}),
+  };
 }
 
 /**
@@ -24,13 +46,8 @@ function getSocketServerUrl() {
  */
 export function getSocket() {
   if (!socket) {
-    const serverUrl = getSocketServerUrl();
-    socket = io(serverUrl, {
-      path: '/socket.io',
-      withCredentials: true,
-      autoConnect: false,
-      transports: ['websocket', 'polling'],
-    });
+    const apiUrl = getApiBaseUrl();
+    socket = io(getSocketServerUrl(apiUrl), getSocketOptions(apiUrl));
   }
   return socket;
 }

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Link } from 'react-router';
 import { PATHS } from '@/routes/paths';
 import {
@@ -7,6 +8,9 @@ import {
   ShieldCheckIcon,
   UsersIcon,
 } from '@/components/ui/icons';
+
+// Leaflet dimuat terpisah agar halaman profil tidak menunggu pustaka peta.
+const ServiceAreaLeaflet = lazy(() => import('./ServiceAreaLeaflet'));
 
 const TRUST_POINTS = [
   {
@@ -23,8 +27,8 @@ const TRUST_POINTS = [
   },
 ];
 
-/** Peta area layanan: lingkaran jangkauan di sekitar kota pusat. */
-function ServiceAreaMap({ profile }) {
+/** Ilustrasi area layanan (cadangan bila penyedia belum punya titik lokasi publik). */
+function ServiceAreaIllustration({ profile }) {
   const labels = profile.areaMap?.labels ?? [];
   const description =
     profile.areaMap?.description ??
@@ -84,6 +88,27 @@ function ServiceAreaMap({ profile }) {
         </text>
       </g>
     </svg>
+  );
+}
+
+/** Peta area layanan: peta OSM asli bila ada titik publik, selain itu ilustrasi. */
+function ServiceAreaMap({ profile }) {
+  const hasPoint = Number.isFinite(profile.lat) && Number.isFinite(profile.lng);
+  if (!hasPoint) return <ServiceAreaIllustration profile={profile} />;
+  const radius = profile.serviceRadiusKm;
+  const label = `Peta area layanan ${profile.name}: pusat di ${profile.city}${
+    radius ? `, radius jangkauan ${radius} km` : ''
+  }. Titik dibulatkan sekitar 1 km, bukan alamat asli.`;
+  return (
+    <>
+      <Suspense fallback={<div className="sal-map" aria-hidden="true" />}>
+        <ServiceAreaLeaflet lat={profile.lat} lng={profile.lng} radiusKm={radius} label={label} />
+      </Suspense>
+      <p className="side-card__note">
+        {radius ? `Jangkauan ±${radius} km dari ${profile.city}. ` : ''}Titik pusat dibulatkan
+        sekitar 1 km demi privasi penyedia.
+      </p>
+    </>
   );
 }
 

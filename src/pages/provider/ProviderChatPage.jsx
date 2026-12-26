@@ -131,7 +131,6 @@ export default function ProviderChatPage() {
                       to={buildProviderChatPath(thread.code)}
                       className={`pchat__thread${thread.code === code ? ' is-active' : ''}${unread ? ' is-unread' : ''}`}
                       aria-current={thread.code === code ? 'page' : undefined}
-                      aria-label={`${customerName}, ${thread.service}, pesanan ${thread.code}${unread ? `, ${unread} pesan belum dibaca` : ''}`}
                     >
                       <span
                         className="pchat__avatar"
@@ -153,9 +152,12 @@ export default function ProviderChatPage() {
                         <span className="pchat__row">
                           <span className="pchat__preview">{preview}</span>
                           {unread > 0 && (
-                            <span className="pchat__badge" aria-hidden="true">
-                              {unread}
-                            </span>
+                            <>
+                              <span className="pchat__badge" aria-hidden="true">
+                                {unread}
+                              </span>
+                              <span className="visually-hidden">, {unread} pesan belum dibaca</span>
+                            </>
                           )}
                         </span>
                       </span>

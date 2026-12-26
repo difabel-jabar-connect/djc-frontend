@@ -175,13 +175,15 @@ export function validateStep(step, { draft, profile, user, today, now }) {
     }
     const address = selectedAddress(draft, user);
     const pkg = profile.packages.find((p) => p.id === draft.packageId);
+    // Layanan di lokasi penyedia tidak butuh alamat pelanggan (#68); backend mengabaikannya.
+    if (serviceModeOf(pkg) !== 'at_customer') return errors;
     if (!address) {
       errors['booking-address'] = 'Pilih atau tambahkan alamat lokasi layanan.';
-    } else if (serviceModeOf(pkg) === 'at_customer' && !hasPin(address)) {
+    } else if (!hasPin(address)) {
       const label = address.label?.trim();
       errors['booking-address'] =
         `${label ? `Alamat "${label}"` : 'Alamat terpilih'} belum memiliki titik lokasi di peta. Tambahkan alamat dengan titik peta, atau atur titiknya di Profil Saya.`;
-    } else if (serviceModeOf(pkg) === 'at_customer' && hasPin(address)) {
+    } else {
       const km = distanceKm({ lat: profile.lat, lng: profile.lng }, address);
       const radius = profile.serviceRadiusKm ?? DEFAULT_RADIUS_KM;
       if (km != null && km > radius && !draft.distanceAck) {
@@ -210,6 +212,10 @@ export function firstIncompleteStep(context) {
 /** Mode layanan untuk dikirim: datang ke lokasi pelanggan bila tersedia. */
 export const serviceModeOf = (pkg) =>
   pkg?.serviceMode === 'at_provider' ? 'at_provider' : 'at_customer';
+
+/** Teks lokasi layanan di tempat penyedia; alamat lengkap baru terbuka setelah dibayar. */
+export const providerLocationText = (profile) =>
+  `Anda datang ke lokasi penyedia${profile?.city ? ` di ${profile.city}` : ''}`;
 
 /** Area singkat lokasi (min. 3 karakter di backend): kota pengguna atau bagian akhir alamat. */
 function areaOf(address, user) {
@@ -285,7 +291,7 @@ export function draftToBooking({ draft, profile, user }, created = {}) {
       ? created.allowed_actions
       : ['pay', 'cancel'],
     note: draft.note.trim(),
-    address: address?.text ?? '',
+    address: serviceModeOf(pkg) === 'at_customer' ? (address?.text ?? '') : '',
     customerPhone: user?.phone ?? `+62${normalizePhone(draft.phone)}`,
   };
 }

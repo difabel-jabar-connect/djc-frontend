@@ -512,6 +512,41 @@ describe('Halaman Detail Pesanan', () => {
     expect(screen.queryByRole('button', { name: /beri ulasan/i })).not.toBeInTheDocument();
   });
 
+  it('rating penyedia di kartu samping langsung segar setelah ulasan terkirim', async () => {
+    const user = userEvent.setup();
+    fakeApi.bookings = [
+      apiBooking({
+        id: '22222222-2222-4222-8222-222222222207',
+        code: 'DJC-0007',
+        status: 'completed',
+        can_review: true,
+        allowed_actions: ['review'],
+        provider: {
+          ...apiBooking().provider,
+          display_name: 'Deni Setiawan',
+          rating_avg: 5,
+          rating_count: 1,
+          phone: null,
+          address_detail: null,
+        },
+      }),
+    ];
+
+    renderAt('/bookings/DJC-0007', backendCustomer);
+    const aside = within(
+      await screen.findByRole('complementary', { name: 'Penyedia dan tindakan' }),
+    );
+    expect(aside.getByText('(1 ulasan)')).toBeInTheDocument();
+
+    await user.click(aside.getByRole('button', { name: 'Beri ulasan untuk Deni Setiawan' }));
+    const dialog = screen.getByRole('dialog', { name: 'Beri Ulasan' });
+    await user.click(within(dialog).getByRole('radio', { name: '4 bintang, Baik' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Kirim Ulasan' }));
+
+    expect(await aside.findByText('(2 ulasan)')).toBeInTheDocument();
+    expect(aside.getByText('4,5')).toBeInTheDocument();
+  });
+
   it('selesai otomatis oleh sistem menampilkan keterangan otomatis di banner dan alasan di riwayat', async () => {
     fakeApi.bookings = [
       apiBooking({

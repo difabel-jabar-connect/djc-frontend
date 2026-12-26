@@ -112,13 +112,13 @@ function AddressPinMap({ addresses, activeId, onPick }) {
   }, [activeId, signature]);
 
   return (
-    <div className="profile-map">
-      <div
-        ref={containerRef}
-        className="profile-map__canvas"
-        role="img"
-        aria-label={`Peta ${points.length} alamat tersimpan. Gunakan daftar di bawah untuk mengelolanya.`}
-      />
+    // Grup, bukan gambar: peta berisi tombol zoom yang bisa difokus (axe nested-interactive).
+    <div
+      className="profile-map"
+      role="group"
+      aria-label={`Peta ${points.length} alamat tersimpan. Gunakan daftar di bawah untuk mengelolanya.`}
+    >
+      <div ref={containerRef} className="profile-map__canvas" />
     </div>
   );
 }

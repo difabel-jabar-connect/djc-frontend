@@ -15,6 +15,7 @@ import {
 } from '@/features/admin/accountForm';
 import {
   activateAdminUser,
+  updateAdminUserEmail,
   createAdminCategory,
   createAdminProvider,
   getAdminDashboard,
@@ -163,6 +164,8 @@ const STATUS_CHANGE = {
   },
 };
 
+const VERIFICATION_POLL_MS = 20000;
+
 const REVIEW_LABEL = {
   dilaporkan: 'Dilaporkan',
   ditampilkan: 'Ditampilkan',
@@ -227,6 +230,36 @@ export function AdminProvider({ actor, initialState, children }) {
       controller.abort();
     };
   }, [live, actor, reloadTick]);
+
+  // Antrean verifikasi & angka ringkasan diperbarui diam-diam (tanpa layar memuat) setiap
+  // VERIFICATION_POLL_MS selama tab terlihat, dan segera saat tab kembali dibuka, agar
+  // pengajuan penyedia baru muncul tanpa admin harus memuat ulang halaman.
+  useEffect(() => {
+    if (!live || loadState !== 'ready') return undefined;
+    let controller = null;
+    const sync = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      controller?.abort();
+      controller = new AbortController();
+      const { signal } = controller;
+      Promise.all([getAdminDashboard({ signal }), listAdminProviders({ limit: 50, signal })])
+        .then(([stats, providers]) => {
+          if (signal.aborted) return;
+          setDashboardStats(stats);
+          setData((prev) => ({ ...prev, verifications: providers.map(fromApiAdminProvider) }));
+        })
+        .catch(() => {
+          // Gagal sesaat (mis. jaringan) diabaikan; dicoba lagi di putaran berikutnya.
+        });
+    };
+    const timer = setInterval(sync, VERIFICATION_POLL_MS);
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', sync);
+      controller?.abort();
+    };
+  }, [live, loadState]);
 
   const refreshAdmin = useCallback(() => {
     if (live) setReloadTick((n) => n + 1);
@@ -427,6 +460,22 @@ export function AdminProvider({ actor, initialState, children }) {
       rejectProvider: (id, reason) =>
         decide(id, 'ditolak', reason, 'tolak_penyedia', STATUS_CHANGE.menungguKeDitolak),
 
+      /** Perbaiki email akun (salah ketik) dan catat di Audit Log. */
+      updateUserEmail: async (id, email, reason) => {
+        const item = data.users.find((u) => u.id === id);
+        if (live) await updateAdminUserEmail(id, { email, reason });
+        commit(
+          (prev) => ({
+            ...prev,
+            users: prev.users.map((u) => (u.id === id ? { ...u, email } : u)),
+          }),
+          {
+            action: 'ubah_email',
+            target: { type: 'user', label: item.name },
+            reason: [`Email lama: ${item.email}`, reason].filter(Boolean).join(' · '),
+          },
+        );
+      },
       suspendUser: (id, reason) => setUserStatus(id, 'disuspensi', reason),
       activateUser: (id, reason) => setUserStatus(id, 'aktif', reason),
 

@@ -111,6 +111,16 @@ describe('Validasi titik peta alamat (#52)', () => {
     );
   });
 
+  it('layanan di tempat penyedia tidak meminta alamat pelanggan sama sekali (#68)', () => {
+    expect(
+      validateStep(3, {
+        draft: { ...draft, addressId: '' },
+        profile: profile('at_provider'),
+        user: { ...userWith({}), addresses: [] },
+      }),
+    ).toEqual({});
+  });
+
   it('tanpa alamat terpilih tetap meminta memilih alamat', () => {
     expect(
       validateStep(3, {

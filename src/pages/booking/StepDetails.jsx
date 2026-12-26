@@ -4,6 +4,7 @@ import {
   DEFAULT_RADIUS_KM,
   NOTE_MAX,
   hasPin,
+  providerLocationText,
   serviceModeOf,
 } from '@/features/booking/bookingDraft';
 import {
@@ -194,7 +195,11 @@ export default function StepDetails({ profile, user, draft, update, errors }) {
       <StepHeading
         step={3}
         title="Detail Pesanan"
-        description="Pastikan alamat dan data kontak sudah benar."
+        description={
+          needsPin
+            ? 'Pastikan alamat dan data kontak sudah benar.'
+            : 'Pastikan data kontak sudah benar.'
+        }
       />
 
       <section className="booking-card" aria-labelledby="s-pemesan">
@@ -265,131 +270,146 @@ export default function StepDetails({ profile, user, draft, update, errors }) {
         </p>
       </section>
 
-      <section className="booking-card" aria-labelledby="s-alamat">
-        <div className="booking-card__head">
-          <h3 id="s-alamat" className="booking-card__title">
-            Alamat Layanan
-          </h3>
-          {addresses.length > 0 && (
-            <button
-              type="button"
-              className="btn btn--outline btn--sm"
-              onClick={() => setAdding(true)}
-            >
-              <PlusIcon size={18} strokeWidth={2.5} />
-              Tambah alamat
-            </button>
-          )}
-        </div>
-        {addresses.length === 0 && addressStatus === 'loading' ? (
-          <p id="booking-address" tabIndex={-1} className="field-hint" role="status">
-            <SpinnerIcon size={16} className="spin" />
-            Memuat alamat tersimpan…
-          </p>
-        ) : addresses.length > 0 ? (
-          <fieldset className="address-fieldset">
-            <legend id="booking-address-legend" className="field-label">
-              Pilih alamat{' '}
-              <span className="field-required" aria-hidden="true">
-                *
-              </span>
-              <span className="visually-hidden">(wajib)</span>
-            </legend>
-            <div
-              className="address-options"
-              id="booking-address"
-              role="radiogroup"
-              aria-labelledby="booking-address-legend"
-              aria-describedby={addressError ? 'booking-address-error' : undefined}
-              aria-invalid={Boolean(addressError)}
-              tabIndex={-1}
-            >
-              {addresses.map((address) => {
-                const Icon = iconOf(address);
-                const checked = draft.addressId === address.id;
-                return (
-                  <label key={address.id} className="address-option">
-                    <input
-                      id={`alamat-${address.id}`}
-                      type="radio"
-                      name="alamat"
-                      value={address.id}
-                      checked={checked}
-                      onChange={() => update({ addressId: address.id })}
-                    />
-                    <span className="address-option__body">
-                      <span className="address-option__head">
-                        <Icon size={18} />
-                        <strong>{address.label}</strong>
-                        {address.primary && <span className="address-badge">Utama</span>}
-                      </span>
-                      <span className="address-option__text">{addressLine(address)}</span>
-                      {needsPin && !hasPin(address) && (
-                        <span className="address-option__nopin">
-                          <span className="visually-hidden">. </span>
-                          Belum ada titik peta
-                        </span>
-                      )}
-                      {checked && (
-                        <span className="address-option__chosen">
-                          <CheckCircleIcon size={16} strokeWidth={2.25} />
-                          Dipilih
-                        </span>
-                      )}
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
-        ) : (
-          <div className="address-empty">
-            <p>
-              Belum ada alamat tersimpan. Tambahkan alamat lokasi layanan dan pilih titiknya di
-              peta.
-            </p>
-            <button
-              id="booking-address"
-              type="button"
-              className="address-empty__add"
-              onClick={() => setAdding(true)}
-              aria-describedby={addressError ? 'booking-address-error' : undefined}
-            >
-              <span className="address-empty__plus" aria-hidden="true">
-                <PlusIcon size={22} strokeWidth={2.5} />
-              </span>
-              Tambah alamat
-            </button>
+      {needsPin ? (
+        <section className="booking-card" aria-labelledby="s-alamat">
+          <div className="booking-card__head">
+            <h3 id="s-alamat" className="booking-card__title">
+              Alamat Layanan
+            </h3>
+            {addresses.length > 0 && (
+              <button
+                type="button"
+                className="btn btn--outline btn--sm"
+                onClick={() => setAdding(true)}
+              >
+                <PlusIcon size={18} strokeWidth={2.5} />
+                Tambah alamat
+              </button>
+            )}
           </div>
-        )}
-        {addressError && (
-          <p id="booking-address-error" className="field-error">
-            {addressError}
-          </p>
-        )}
-        {addresses.length > 0 && (
-          <p className="field-hint">
-            Ubah atau hapus alamat di <Link to={PATHS.profile}>Profil Saya</Link>.
-          </p>
-        )}
+          {addresses.length === 0 && addressStatus === 'loading' ? (
+            <p id="booking-address" tabIndex={-1} className="field-hint" role="status">
+              <SpinnerIcon size={16} className="spin" />
+              Memuat alamat tersimpan…
+            </p>
+          ) : addresses.length > 0 ? (
+            <fieldset className="address-fieldset">
+              <legend id="booking-address-legend" className="field-label">
+                Pilih alamat{' '}
+                <span className="field-required" aria-hidden="true">
+                  *
+                </span>
+                <span className="visually-hidden">(wajib)</span>
+              </legend>
+              <div
+                className="address-options"
+                id="booking-address"
+                role="radiogroup"
+                aria-labelledby="booking-address-legend"
+                aria-describedby={addressError ? 'booking-address-error' : undefined}
+                aria-invalid={Boolean(addressError)}
+                tabIndex={-1}
+              >
+                {addresses.map((address) => {
+                  const Icon = iconOf(address);
+                  const checked = draft.addressId === address.id;
+                  return (
+                    <label key={address.id} className="address-option">
+                      <input
+                        id={`alamat-${address.id}`}
+                        type="radio"
+                        name="alamat"
+                        value={address.id}
+                        checked={checked}
+                        onChange={() => update({ addressId: address.id })}
+                      />
+                      <span className="address-option__body">
+                        <span className="address-option__head">
+                          <Icon size={18} />
+                          <strong>{address.label}</strong>
+                          {address.primary && <span className="address-badge">Utama</span>}
+                        </span>
+                        <span className="address-option__text">{addressLine(address)}</span>
+                        {needsPin && !hasPin(address) && (
+                          <span className="address-option__nopin">
+                            <span className="visually-hidden">. </span>
+                            Belum ada titik peta
+                          </span>
+                        )}
+                        {checked && (
+                          <span className="address-option__chosen">
+                            <CheckCircleIcon size={16} strokeWidth={2.25} />
+                            Dipilih
+                          </span>
+                        )}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          ) : (
+            <div className="address-empty">
+              <p>
+                Belum ada alamat tersimpan. Tambahkan alamat lokasi layanan dan pilih titiknya di
+                peta.
+              </p>
+              <button
+                id="booking-address"
+                type="button"
+                className="address-empty__add"
+                onClick={() => setAdding(true)}
+                aria-describedby={addressError ? 'booking-address-error' : undefined}
+              >
+                <span className="address-empty__plus" aria-hidden="true">
+                  <PlusIcon size={22} strokeWidth={2.5} />
+                </span>
+                Tambah alamat
+              </button>
+            </div>
+          )}
+          {addressError && (
+            <p id="booking-address-error" className="field-error">
+              {addressError}
+            </p>
+          )}
+          {addresses.length > 0 && (
+            <p className="field-hint">
+              Ubah atau hapus alamat di <Link to={PATHS.profile}>Profil Saya</Link>.
+            </p>
+          )}
 
-        {saved && savedDistance != null && (
-          <AreaMap
-            providerName={profile.name.split(' ')[0]}
-            address={{ ...saved, distanceKm: savedDistance }}
-            radiusKm={radiusKm}
-            ack={Boolean(draft.distanceAck)}
-            onAck={(value) => update({ distanceAck: value })}
-            ackError={errors['booking-distance']}
+          {saved && savedDistance != null && (
+            <AreaMap
+              providerName={profile.name.split(' ')[0]}
+              address={{ ...saved, distanceKm: savedDistance }}
+              radiusKm={radiusKm}
+              ack={Boolean(draft.distanceAck)}
+              onAck={(value) => update({ distanceAck: value })}
+              ackError={errors['booking-distance']}
+            />
+          )}
+          <AddressDialog
+            open={adding}
+            initialCenter={
+              hasPin(saved) ? saved : hasPin(providerPoint) ? providerPoint : undefined
+            }
+            onSave={saveAddress}
+            onClose={() => setAdding(false)}
           />
-        )}
-        <AddressDialog
-          open={adding}
-          initialCenter={hasPin(saved) ? saved : hasPin(providerPoint) ? providerPoint : undefined}
-          onSave={saveAddress}
-          onClose={() => setAdding(false)}
-        />
-      </section>
+        </section>
+      ) : (
+        <section className="booking-card" aria-labelledby="s-lokasi">
+          <h3 id="s-lokasi" className="booking-card__title">
+            Lokasi Layanan
+          </h3>
+          <p className="field-hint field-hint--icon">
+            <MapPinIcon size={18} />
+            {providerLocationText(profile)}. Alamat lengkap penyedia tampil di detail pesanan
+            setelah pembayaran berhasil.
+          </p>
+        </section>
+      )}
 
       <section className="booking-card" aria-labelledby="s-catatan">
         <h3 id="s-catatan" className="booking-card__title">

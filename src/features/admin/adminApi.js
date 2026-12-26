@@ -92,6 +92,13 @@ export async function suspendAdminUser(id, reason) {
   return res?.data ?? null;
 }
 
+/** Perbaiki email akun yang salah ketik (`PUT /admin/users/:id/email`). */
+export async function updateAdminUserEmail(id, { email, reason }) {
+  const payload = reason ? { email, reason } : { email };
+  const res = await api.put(`/admin/users/${encodeURIComponent(id)}/email`, payload);
+  return res?.data ?? null;
+}
+
 /** Pengaktifan kembali akun (`PUT /admin/users/:id/activate`). */
 export async function activateAdminUser(id, reason) {
   const payload = reason ? { reason } : {};

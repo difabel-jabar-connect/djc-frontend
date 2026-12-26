@@ -609,8 +609,49 @@ html:has(.app-header) {
   grid-column: span 2;
 }
 
+.app-footer__about {
+  grid-column: span 4;
+}
+
 .app-footer__contact {
-  grid-column: 9 / -1;
+  grid-column: span 4;
+  font-style: normal;
+}
+
+.app-footer__partners li {
+  padding-block: 6px;
+}
+
+.app-footer__tagline {
+  font-weight: 600;
+}
+
+.app-footer__about p {
+  margin: 12px 0 0;
+  color: var(--color-on-night);
+  line-height: 1.6;
+}
+
+.app-footer__contact-list {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+}
+
+.app-footer__contact-list dt {
+  color: var(--color-on-night-muted);
+  font-size: var(--step-small);
+}
+
+.app-footer__contact-list dd {
+  margin: 2px 0 0;
+  color: var(--color-on-night);
+  line-height: 1.5;
+}
+
+.app-footer__contact-list a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .app-footer__heading {
@@ -688,17 +729,20 @@ html:has(.app-header) {
 
 @media (max-width: 1024px) {
   .app-footer__col {
-    grid-column: span 4;
+    grid-column: span 6;
   }
 
+  .app-footer__about,
   .app-footer__contact {
-    grid-column: 1 / -1;
+    grid-column: span 6;
   }
 }
 
 @media (max-width: 640px) {
-  .app-footer__col {
-    grid-column: span 6;
+  .app-footer__col,
+  .app-footer__about,
+  .app-footer__contact {
+    grid-column: 1 / -1;
   }
 
   /* Cegah iOS memperbesar layar saat fokus input dengan ukuran font < 16 px. */
@@ -1536,4 +1580,39 @@ html:has(.app-header) {
   padding: var(--space-6) var(--margin);
   color: var(--color-text-muted);
   font-size: var(--step-body);
+}
+
+/* ===== Widget aksesibilitas Sienna (skrip pihak ketiga di index.html) =====
+ * Tombolnya melayang di kiri bawah. Dinaikkan agar tidak menutup label/kontrol di tepi bawah
+ * (mis. "N penyedia di peta"), dan di layar kecil berada di atas tab bawah (tinggi ±64px). */
+.asw-menu-btn {
+  bottom: 96px !important;
+}
+
+@media (max-width: 640px) {
+  .asw-menu-btn {
+    bottom: calc(80px + env(safe-area-inset-bottom)) !important;
+  }
+}
+
+/* Menu widget: kartu melayang di kanan, di bawah header (bawaan Sienna menempel penuh di kiri). */
+.asw-menu {
+  top: calc(var(--header-height, 80px) + 12px) !important;
+  right: 24px !important;
+  bottom: 24px !important;
+  left: auto !important;
+  height: auto !important;
+  max-width: calc(100vw - 48px);
+  border-radius: 16px;
+}
+
+@media (max-width: 640px) {
+  .asw-menu {
+    top: calc(var(--header-height, 64px) + 8px) !important;
+    right: 8px !important;
+    bottom: calc(80px + env(safe-area-inset-bottom)) !important;
+    left: 8px !important;
+    width: auto !important;
+    max-width: none;
+  }
 }

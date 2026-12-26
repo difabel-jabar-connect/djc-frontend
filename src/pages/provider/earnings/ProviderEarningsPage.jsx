@@ -6,6 +6,7 @@ import { isBackendId } from '@/features/chat/chatSync';
 import { PROVIDER_ID } from '@/features/dashboard/providerDashboardData';
 import { getBankAccounts, getEarningsSummary } from '@/features/earnings/earningsApi';
 import { getProviderProfile } from '@/features/providers/providerProfiles';
+import { getOwnProviderProfile } from '@/features/dashboard/providerApi';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useScrollOverflow } from '@/hooks/useScrollOverflow';
 import { apiErrorMessage } from '@/lib/api/client';
@@ -50,6 +51,7 @@ export default function ProviderEarningsPage() {
   const [bankError, setBankError] = useState('');
   const [bankTick, setBankTick] = useState(0);
 
+  const [verificationStatus, setVerificationStatus] = useState(null);
   const [payoutOpen, setPayoutOpen] = useState(false);
   const [payoutRefreshKey, setPayoutRefreshKey] = useState(0);
   const [announcement, setAnnouncement] = useState('');
@@ -67,6 +69,16 @@ export default function ProviderEarningsPage() {
     const offset = item.left - box.left + el.scrollLeft;
     el.scrollLeft = Math.max(0, offset - (el.clientWidth - item.width) / 2);
   }, [activeTab]);
+
+  // Status verifikasi menentukan ajakan di ringkasan (menunggu admin ≠ profil belum lengkap).
+  useEffect(() => {
+    if (!live) return undefined;
+    const controller = new AbortController();
+    getOwnProviderProfile({ signal: controller.signal })
+      .then((profile) => setVerificationStatus(profile?.verification_status ?? null))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [live]);
 
   useEffect(() => {
     if (!live) return undefined;
@@ -247,6 +259,7 @@ export default function ProviderEarningsPage() {
               {activeTab === 'ringkasan' && (
                 <EarningsSummary
                   summary={summary}
+                  verificationStatus={verificationStatus}
                   loading={summaryLoading}
                   error={summaryError}
                   hasTransactions={false}

@@ -549,6 +549,50 @@
   padding: 24px 28px;
 }
 
+.about-contact-card {
+  max-width: 960px;
+  margin: var(--space-4) auto 0;
+  gap: var(--space-3);
+  padding: 28px;
+}
+
+.about-contact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: var(--space-2) 0 0;
+}
+
+.about-contact-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.about-contact-item dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.about-contact-item dd {
+  margin: 2px 0 0;
+  color: var(--color-text);
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.about-contact-item a {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .about-contact-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ----- CTA ----- */
 /* Jarak atas sama dengan antar-section lain agar tidak menempel ke kartu mitra. */
 .about-cta-wrap {

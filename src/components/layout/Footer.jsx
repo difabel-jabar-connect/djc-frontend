@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { appName } from '@/config/env';
 import logo from '@/assets/icons/logo-footer.svg';
+import { SAMPLE_PLATFORM_INFO } from '@/features/admin/settingsData';
 import { CATEGORY_PHOTOS } from '@/features/content/photoCredits';
 import { PATHS } from '@/routes/paths';
 
@@ -11,10 +12,23 @@ const FOOTER_MENU = [
   { to: `${PATHS.about}#kontak`, label: 'Kontak' },
 ];
 
-const PARTNERS = ['Alumni PPSGHD', 'UPTD PPSGHD Jawa Barat'];
+const formatPhoneDisplay = (raw = '') => {
+  const digits = String(raw)
+    .replace(/\D/g, '')
+    .replace(/^62|^0/, '');
+  if (!digits) return '';
+  const parts = digits.match(/^(\d{3})(\d{4})(\d+)$/);
+  return parts ? `+62 ${parts[1]}-${parts[2]}-${parts[3]}` : `+62 ${digits}`;
+};
 
 export default function Footer() {
   const credits = Object.values(CATEGORY_PHOTOS);
+  const info = SAMPLE_PLATFORM_INFO;
+  const phoneDigits = String(info.phone ?? '')
+    .replace(/\D/g, '')
+    .replace(/^62|^0/, '');
+  const phoneDisplay = formatPhoneDisplay(info.phone);
+
   return (
     <footer className="app-footer">
       <div className="container">
@@ -45,20 +59,49 @@ export default function Footer() {
 
           <div className="app-footer__col">
             <h2 className="app-footer__heading">Bekerja sama dengan</h2>
-            <ul className="app-footer__menu">
-              {PARTNERS.map((partner) => (
-                <li key={partner}>
-                  <span>{partner}</span>
+            <ul className="app-footer__menu app-footer__partners">
+              {info.partners.map((partner) => (
+                <li key={partner.id}>
+                  <span>{partner.name}</span>
                 </li>
               ))}
             </ul>
           </div>
 
-          <div className="app-footer__contact">
-            <h2 className="app-footer__heading">{appName}</h2>
-            <p>Jasa sehari-hari dari alumni difabel UPTD PPSGHD, untuk seluruh Jawa Barat.</p>
+          <div className="app-footer__about">
+            <h2 className="app-footer__heading">Tentang {appName}</h2>
+            <p className="app-footer__tagline">{info.tagline}</p>
+            <p>{info.description}</p>
             <p>Dibuat dengan prinsip desain inklusif sesuai WCAG 2.2 AA.</p>
           </div>
+
+          <address className="app-footer__contact">
+            <h2 className="app-footer__heading">Kontak</h2>
+            <dl className="app-footer__contact-list">
+              <div>
+                <dt>Email</dt>
+                <dd>
+                  <a href={`mailto:${info.email}`}>{info.email}</a>
+                </dd>
+              </div>
+              {phoneDigits && (
+                <div>
+                  <dt>WhatsApp / Telepon</dt>
+                  <dd>
+                    <a href={`tel:+62${phoneDigits}`}>{phoneDisplay}</a>
+                  </dd>
+                </div>
+              )}
+              <div>
+                <dt>Jam layanan</dt>
+                <dd>{info.hours}</dd>
+              </div>
+              <div>
+                <dt>Alamat kantor</dt>
+                <dd>{info.address}</dd>
+              </div>
+            </dl>
+          </address>
         </div>
 
         <p className="app-footer__credits">

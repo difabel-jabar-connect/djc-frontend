@@ -95,7 +95,7 @@ describe('Dashboard Admin', () => {
       'page',
     );
     expect(
-      within(nav).getByRole('link', { name: 'Verifikasi Penyedia, 10 menunggu' }),
+      within(nav).getByRole('link', { name: 'Verifikasi Penyedia 10 menunggu' }),
     ).toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'Pengaturan' })).toHaveAttribute(
       'href',
@@ -166,6 +166,26 @@ describe('Dashboard Admin', () => {
     expect(fakeApi.calls.some((c) => c.path.endsWith('/verify'))).toBe(false);
     // Menolak tetap bisa.
     expect(drawer.getByRole('button', { name: 'Tolak' })).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('mode live API: antrean verifikasi diperbarui otomatis tanpa muat ulang halaman', async () => {
+    vi.stubGlobal('fetch', vi.fn(fakeFetch));
+    renderAt('/admin/verifikasi', { user: LIVE_ADMIN });
+    await screen.findByRole('button', { name: 'Tinjau pendaftaran Yusuf Hidayat' });
+    expect(screen.queryByText('Mitra Baru Datang')).not.toBeInTheDocument();
+
+    // Pengajuan baru masuk di backend, lalu admin kembali ke tab ini.
+    fakeApi.admin.providers = [
+      {
+        ...fakeApi.admin.providers[0],
+        id: '77777777-7777-4777-8777-777777777777',
+        display_name: 'Mitra Baru Datang',
+        user: { ...fakeApi.admin.providers[0].user, id: 'u-new', name: 'Mitra Baru Datang' },
+      },
+      ...fakeApi.admin.providers,
+    ];
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(await screen.findByText('Mitra Baru Datang')).toBeInTheDocument();
   });
 
   it('mode live API: memuat metrik database, verifikasi penyedia, kelola kategori, moderasi ulasan, dan suspensi user', async () => {
@@ -256,7 +276,7 @@ describe('Dashboard Admin', () => {
     await user.type(addProvDialog.getByLabelText(/nama lengkap/i), 'Agus Salim');
     await user.type(addProvDialog.getByLabelText(/email/i), 'agus@djc.test');
     await user.type(addProvDialog.getByLabelText(/nomor whatsapp/i), '+62 0812-3456-7899');
-    await user.type(addProvDialog.getByLabelText(/kota/i), 'Kota Bandung');
+    await user.selectOptions(addProvDialog.getByLabelText(/kota/i), 'Kota Bandung');
     await user.type(addProvDialog.getByLabelText(/nomor registrasi alumni/i), 'AL-2026-099');
     await user.type(addProvDialog.getByLabelText(/kata sandi awal/i), 'Rahasia123');
     await user.click(addProvDialog.getByRole('button', { name: 'Buat Akun Mitra' }));

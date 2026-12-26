@@ -1,7 +1,14 @@
 import { Link } from 'react-router';
 import { formatRating } from '@/lib/format';
 import { formatLongDate } from '@/features/booking/schedule';
-import { isHourly, normalizePhone, priceLabel, timeLabel } from '@/features/booking/bookingDraft';
+import {
+  isHourly,
+  normalizePhone,
+  priceLabel,
+  providerLocationText,
+  serviceModeOf,
+  timeLabel,
+} from '@/features/booking/bookingDraft';
 import { PAYMENT_WINDOW_MINUTES } from '@/features/booking/payment';
 import { PATHS } from '@/routes/paths';
 import {
@@ -88,14 +95,23 @@ export default function StepReview({
                 {formatLongDate(date)} · {timeLabel(draft.start, hours, hourly)}
               </span>
             </ReviewRow>
-            <ReviewRow label="Alamat" editLabel="Ubah alamat" onEdit={() => goTo(3)}>
-              <span className="review-value">
-                <MapPinIcon />
-                {address.label === 'Alamat lain'
-                  ? address.text
-                  : `${address.label} – ${address.text}`}
-              </span>
-            </ReviewRow>
+            {serviceModeOf(pkg) === 'at_customer' ? (
+              <ReviewRow label="Alamat" editLabel="Ubah alamat" onEdit={() => goTo(3)}>
+                <span className="review-value">
+                  <MapPinIcon />
+                  {address.label === 'Alamat lain'
+                    ? address.text
+                    : `${address.label} – ${address.text}`}
+                </span>
+              </ReviewRow>
+            ) : (
+              <ReviewRow label="Lokasi" editLabel="Ubah layanan" onEdit={() => goTo(1)}>
+                <span className="review-value">
+                  <MapPinIcon />
+                  {providerLocationText(profile)}
+                </span>
+              </ReviewRow>
+            )}
             <ReviewRow label="Catatan" editLabel="Ubah catatan" onEdit={() => goTo(3)}>
               <span className="review-value">
                 <NoteIcon />

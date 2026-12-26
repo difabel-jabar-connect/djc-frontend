@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import Dialog from '@/components/ui/Dialog';
 import { BriefcaseIcon, XIcon } from '@/components/ui/icons';
 import { apiErrorMessage, apiFieldErrors } from '@/lib/api/client';
+import { JABAR_CITIES, normalizeJabarCity } from '@/features/map/jabarGeo';
 import { FieldError } from './FormFields';
 
 const FIELDS = ['name', 'email', 'phone', 'alumni_reg_no', 'city', 'password'];
@@ -24,7 +25,9 @@ function validate(form) {
     errors.phone = 'Nomor belum valid (8–13 angka setelah +62), contoh +6281234567890.';
   }
   if (!form.alumni_reg_no.trim()) errors.alumni_reg_no = 'Nomor registrasi alumni wajib diisi.';
-  if (form.city.trim().length < 2) errors.city = 'Kota/Kabupaten minimal 2 karakter.';
+  if (!normalizeJabarCity(form.city)) {
+    errors.city = 'Pilih Kota/Kabupaten yang valid di wilayah Jawa Barat.';
+  }
   if (form.password.length < 8) errors.password = 'Kata sandi awal minimal 8 karakter.';
   return errors;
 }
@@ -89,8 +92,17 @@ export default function AddProviderDialog({ open, onClose, onCreate }) {
     onChange: (event) => set(key, event.target.value),
   });
 
+  // Klik di luar kotak tidak menutup dialog; Tutup/Batal/Escape meminta konfirmasi bila
+  // sudah ada isian agar data yang sedang diketik tidak hilang tanpa sengaja.
+  const dirty = Object.values(form).some((value) => value.trim() !== '');
+  const requestClose = () => {
+    if (busy) return;
+    if (dirty && !window.confirm('Buang data yang sudah diisi?')) return;
+    onClose();
+  };
+
   return (
-    <Dialog open={open} onClose={() => !busy && onClose()} labelledBy={`${id}-title`}>
+    <Dialog open={open} onClose={requestClose} closeOnBackdrop={false} labelledBy={`${id}-title`}>
       <form className="dialog__form" noValidate onSubmit={handleSubmit}>
         <div className="dialog__head">
           <span className="dialog__icon dialog__icon--sm dialog__icon--primary" aria-hidden="true">
@@ -109,7 +121,7 @@ export default function AddProviderDialog({ open, onClose, onCreate }) {
             type="button"
             className="dialog__close"
             aria-label="Tutup dialog"
-            onClick={onClose}
+            onClick={requestClose}
             disabled={busy}
           >
             <XIcon size={20} strokeWidth={2} />
@@ -177,7 +189,14 @@ export default function AddProviderDialog({ open, onClose, onCreate }) {
           <label htmlFor={fieldId('city')} className="form-label">
             Kota / Kabupaten *
           </label>
-          <input {...field('city')} className="ad-text-input" type="text" required maxLength={50} />
+          <select {...field('city')} className="ad-text-input" required>
+            <option value="">Pilih Kota / Kabupaten di Jawa Barat</option>
+            {JABAR_CITIES.map((cityName) => (
+              <option key={cityName} value={cityName}>
+                {cityName}
+              </option>
+            ))}
+          </select>
           <FieldError id={`${fieldId('city')}-error`}>{errors.city}</FieldError>
         </div>
 
@@ -206,7 +225,7 @@ export default function AddProviderDialog({ open, onClose, onCreate }) {
           <button
             type="button"
             className="btn btn--outline btn--md"
-            onClick={onClose}
+            onClick={requestClose}
             disabled={busy}
           >
             Batal

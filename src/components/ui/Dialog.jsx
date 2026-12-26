@@ -6,6 +6,7 @@ import './Dialog.css';
  * Dialog modal berbasis `<dialog>` bawaan browser: fokus terkurung di dalam dialog,
  * latar belakang inert, dan Escape menutup dialog. Saat ditutup (atau dilepas dalam keadaan
  * terbuka), fokus kembali ke elemen yang membukanya.
+ * `closeOnBackdrop={false}` untuk formulir: klik di luar kotak tidak menutup dialog.
  */
 export default function Dialog({
   open,
@@ -14,9 +15,11 @@ export default function Dialog({
   describedBy,
   role,
   className = '',
+  closeOnBackdrop = true,
   children,
 }) {
   const ref = useRef(null);
+  const pressedBackdropRef = useRef(false);
   const returnFocusRef = useRef(null);
 
   useEffect(() => {
@@ -58,8 +61,14 @@ export default function Dialog({
         event.preventDefault();
         onClose();
       }}
+      onMouseDown={(event) => {
+        // Seret pilihan teks dari dalam kotak lalu dilepas di latar bukan klik latar.
+        pressedBackdropRef.current = event.target === ref.current;
+      }}
       onClick={(event) => {
-        if (event.target === ref.current) onClose();
+        if (closeOnBackdrop && pressedBackdropRef.current && event.target === ref.current) {
+          onClose();
+        }
       }}
     >
       {open && <div className="dialog__box">{children}</div>}
