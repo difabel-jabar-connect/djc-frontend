@@ -67,3 +67,77 @@ export const inArea = (point, area) =>
     point.lat <= area.north &&
     point.lng >= area.west &&
     point.lng <= area.east);
+
+/** 27 Kota & Kabupaten resmi di Provinsi Jawa Barat (Kemendagri/BPS). */
+export const JABAR_CITIES = Object.freeze([
+  'Kabupaten Bandung',
+  'Kabupaten Bandung Barat',
+  'Kabupaten Bekasi',
+  'Kabupaten Bogor',
+  'Kabupaten Ciamis',
+  'Kabupaten Cianjur',
+  'Kabupaten Cirebon',
+  'Kabupaten Garut',
+  'Kabupaten Indramayu',
+  'Kabupaten Karawang',
+  'Kabupaten Kuningan',
+  'Kabupaten Majalengka',
+  'Kabupaten Pangandaran',
+  'Kabupaten Purwakarta',
+  'Kabupaten Subang',
+  'Kabupaten Sukabumi',
+  'Kabupaten Sumedang',
+  'Kabupaten Tasikmalaya',
+  'Kota Bandung',
+  'Kota Banjar',
+  'Kota Bekasi',
+  'Kota Bogor',
+  'Kota Cimahi',
+  'Kota Cirebon',
+  'Kota Depok',
+  'Kota Sukabumi',
+  'Kota Tasikmalaya',
+]);
+
+const JABAR_CITY_LOOKUP = (() => {
+  const map = new Map();
+  for (const name of JABAR_CITIES) {
+    const lower = name.toLowerCase();
+    map.set(lower, name);
+    if (lower.startsWith('kabupaten ')) {
+      const bare = lower.slice('kabupaten '.length);
+      map.set(`kab. ${bare}`, name);
+      map.set(`kab ${bare}`, name);
+      map.set(`${bare} regency`, name);
+      if (!JABAR_CITIES.some((c) => c.toLowerCase() === `kota ${bare}`)) {
+        map.set(bare, name);
+      }
+    } else if (lower.startsWith('kota ')) {
+      const bare = lower.slice('kota '.length);
+      map.set(bare, name);
+      map.set(`${bare} city`, name);
+    }
+  }
+  map.set('west bandung regency', 'Kabupaten Bandung Barat');
+  return map;
+})();
+
+/** Menormalkan nama Kota/Kabupaten ke daftar resmi Jawa Barat, atau '' bila tidak valid. */
+export function normalizeJabarCity(value) {
+  if (typeof value !== 'string') return '';
+  const cleaned = value.trim().replace(/\s+/g, ' ').toLowerCase();
+  if (!cleaned) return '';
+  return JABAR_CITY_LOOKUP.get(cleaned) ?? '';
+}
+
+/** Apakah koordinat (lat, lng) berada dalam batas wilayah Provinsi Jawa Barat. */
+export function isPointInJabar(lat, lng) {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -7.95 &&
+    lat <= -5.85 &&
+    lng >= 106.3 &&
+    lng <= 108.95
+  );
+}

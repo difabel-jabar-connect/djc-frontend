@@ -6,11 +6,13 @@ import { formatRating } from '@/lib/format';
 import { usePublicProviders } from '@/features/search/useProviderSearch';
 import SectionHeader from '@/pages/home/SectionHeader';
 import { StatusBadge } from '@/pages/customer/BookingParts';
+import { SAMPLE_PLATFORM_INFO } from '@/features/admin/settingsData';
 import {
   ArrowRightIcon,
   CalendarIcon,
   ChevronRightIcon,
   ClipboardCheckIcon,
+  ClockIcon,
   CompassIcon,
   ContrastIcon,
   DevicesIcon,
@@ -23,9 +25,11 @@ import {
   KeyboardIcon,
   LayersIcon,
   LightbulbIcon,
+  MailIcon,
   MapFoldIcon,
   MapPinIcon,
   PersonIcon,
+  PhoneIcon,
   PointerClickIcon,
   QuoteOutlineIcon,
   RotateCwIcon,
@@ -480,6 +484,59 @@ export default function AboutPage() {
               </li>
             ))}
           </ul>
+          <div className="about-card about-contact-card">
+            <h3 className="about-partners__name">Kontak Pengelola &amp; Bantuan</h3>
+            <p>
+              Ada pertanyaan, kendala aksesibilitas, atau butuh bantuan terkait layanan? Hubungi tim
+              pengelola UPTD PPSGHD Jawa Barat melalui saluran berikut:
+            </p>
+            <dl className="about-contact-grid">
+              <div className="about-contact-item">
+                <span className="about-icon about-icon--md" aria-hidden="true">
+                  <MailIcon size={20} />
+                </span>
+                <div>
+                  <dt>Email Bantuan</dt>
+                  <dd>
+                    <a href={`mailto:${SAMPLE_PLATFORM_INFO.email}`}>
+                      {SAMPLE_PLATFORM_INFO.email}
+                    </a>
+                  </dd>
+                </div>
+              </div>
+              <div className="about-contact-item">
+                <span className="about-icon about-icon--md" aria-hidden="true">
+                  <PhoneIcon size={20} />
+                </span>
+                <div>
+                  <dt>WhatsApp / Telepon</dt>
+                  <dd>
+                    <a href={`tel:+62${SAMPLE_PLATFORM_INFO.phone}`}>
+                      +62 {SAMPLE_PLATFORM_INFO.phone.replace(/^(\d{3})(\d{4})(\d+)$/, '$1-$2-$3')}
+                    </a>
+                  </dd>
+                </div>
+              </div>
+              <div className="about-contact-item">
+                <span className="about-icon about-icon--md" aria-hidden="true">
+                  <ClockIcon size={20} />
+                </span>
+                <div>
+                  <dt>Jam Layanan</dt>
+                  <dd>{SAMPLE_PLATFORM_INFO.hours}</dd>
+                </div>
+              </div>
+              <div className="about-contact-item">
+                <span className="about-icon about-icon--md" aria-hidden="true">
+                  <MapPinIcon size={20} />
+                </span>
+                <div>
+                  <dt>Alamat Kantor</dt>
+                  <dd>{SAMPLE_PLATFORM_INFO.address}</dd>
+                </div>
+              </div>
+            </dl>
+          </div>
           <div className="about-card about-card--row about-partners-note">
             <span className="about-icon about-icon--lg about-icon--navy" aria-hidden="true">
               <InfoIcon size={24} />

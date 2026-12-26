@@ -609,8 +609,49 @@ html:has(.app-header) {
   grid-column: span 2;
 }
 
+.app-footer__about {
+  grid-column: span 4;
+}
+
 .app-footer__contact {
-  grid-column: 9 / -1;
+  grid-column: span 4;
+  font-style: normal;
+}
+
+.app-footer__partners li {
+  padding-block: 6px;
+}
+
+.app-footer__tagline {
+  font-weight: 600;
+}
+
+.app-footer__about p {
+  margin: 12px 0 0;
+  color: var(--color-on-night);
+  line-height: 1.6;
+}
+
+.app-footer__contact-list {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+}
+
+.app-footer__contact-list dt {
+  color: var(--color-on-night-muted);
+  font-size: var(--step-small);
+}
+
+.app-footer__contact-list dd {
+  margin: 2px 0 0;
+  color: var(--color-on-night);
+  line-height: 1.5;
+}
+
+.app-footer__contact-list a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .app-footer__heading {
@@ -688,17 +729,20 @@ html:has(.app-header) {
 
 @media (max-width: 1024px) {
   .app-footer__col {
-    grid-column: span 4;
+    grid-column: span 6;
   }
 
+  .app-footer__about,
   .app-footer__contact {
-    grid-column: 1 / -1;
+    grid-column: span 6;
   }
 }
 
 @media (max-width: 640px) {
-  .app-footer__col {
-    grid-column: span 6;
+  .app-footer__col,
+  .app-footer__about,
+  .app-footer__contact {
+    grid-column: 1 / -1;
   }
 
   /* Cegah iOS memperbesar layar saat fokus input dengan ukuran font < 16 px. */

@@ -9,7 +9,7 @@ import {
   ADDRESS_LABELS,
   ADDRESS_TEXT_MAX,
 } from '@/features/booking/addressBook';
-import { JABAR_MAX_BOUNDS } from '@/features/map/jabarGeo';
+import { isPointInJabar, JABAR_MAX_BOUNDS, normalizeJabarCity } from '@/features/map/jabarGeo';
 import {
   AlertIcon,
   BuildingIcon,
@@ -31,22 +31,26 @@ const NOMINATIM = 'https://nominatim.openstreetmap.org';
 const BANDUNG = { lat: -6.9175, lng: 107.6191 };
 const LABEL_ICONS = { Rumah: HomeIcon, Kantor: BuildingIcon, Lainnya: MapPinIcon };
 
-/** Alamat dari hasil Nominatim (jsonv2) → { text, area } berbahasa Indonesia. */
+/** Alamat dari hasil Nominatim (jsonv2) → { text, area, city, district } berbahasa Indonesia. */
 function fromNominatim(result) {
   const a = result?.address ?? {};
   const street = [a.road, a.house_number].filter(Boolean).join(' No. ');
+  const cityRaw = a.city ?? a.town ?? a.county ?? a.regency ?? '';
+  const district = a.city_district ?? a.district ?? a.suburb ?? '';
   const parts = [
     street,
     a.neighbourhood ?? a.hamlet,
     a.village ?? a.suburb,
     a.city_district ?? a.district,
-    a.city ?? a.town ?? a.county ?? a.regency,
+    cityRaw,
     a.postcode,
   ].filter(Boolean);
   const unique = parts.filter((part, index) => parts.indexOf(part) === index);
   return {
     text: unique.join(', ') || result?.display_name || '',
-    area: a.city_district ?? a.district ?? a.city ?? a.town ?? a.county ?? '',
+    area: a.city_district ?? a.district ?? cityRaw,
+    city: normalizeJabarCity(cityRaw),
+    district,
   };
 }
 
@@ -183,6 +187,8 @@ function AddressForm({ initialCenter, address, locationOnly = false, onSave, onC
   const [text, setText] = useState(address?.text ?? '');
   const [autoFilled, setAutoFilled] = useState(false);
   const [area, setArea] = useState(address?.area ?? '');
+  const [resolvedCity, setResolvedCity] = useState(address?.city ?? '');
+  const [resolvedDistrict, setResolvedDistrict] = useState(address?.district ?? '');
   const [detail, setDetail] = useState(address?.detail ?? '');
   const [primary, setPrimary] = useState(false);
   const [geo, setGeo] = useState({ state: 'idle', message: '' });
@@ -207,6 +213,8 @@ function AddressForm({ initialCenter, address, locationOnly = false, onSave, onC
       reverseGeocode(point, controller.signal).then(
         (found) => {
           setArea(found.area);
+          setResolvedCity(found.city);
+          setResolvedDistrict(found.district);
           if (!textEdited.current) {
             setText(found.text.slice(0, ADDRESS_TEXT_MAX));
             setAutoFilled(true);
@@ -284,6 +292,10 @@ function AddressForm({ initialCenter, address, locationOnly = false, onSave, onC
     event.stopPropagation();
     if (saving) return;
     const value = text.trim();
+    if (!isPointInJabar(point.lat, point.lng)) {
+      setSaveError('Titik lokasi harus berada di wilayah Jawa Barat.');
+      return;
+    }
     if (value.length < 10) {
       setError('Isi alamat lengkap (nama jalan, nomor, kelurahan/kecamatan), minimal 10 huruf.');
       document.getElementById(`${id}-text`)?.focus();
@@ -298,6 +310,8 @@ function AddressForm({ initialCenter, address, locationOnly = false, onSave, onC
         detail: detail.trim(),
         // Area dari peta dipakai backend pesanan (minimal 3 huruf); kosong bila tak dikenal.
         area: area.trim().slice(0, 100),
+        city: resolvedCity,
+        district: resolvedDistrict.trim().slice(0, 50),
         lat: Math.round(point.lat * 1e6) / 1e6,
         lng: Math.round(point.lng * 1e6) / 1e6,
         ...(primary && { primary: true }),
@@ -391,6 +405,11 @@ function AddressForm({ initialCenter, address, locationOnly = false, onSave, onC
       )}
 
       <PinMap center={initialCenter} onMove={setPoint} mapRef={mapRef} />
+      <p className="field-hint" role="status">
+        Titik peta: {point.lat.toFixed(5)}, {point.lng.toFixed(5)}
+        {(resolvedDistrict || resolvedCity) &&
+          ` · Wilayah: ${[resolvedDistrict, resolvedCity].filter(Boolean).join(', ')}`}
+      </p>
       <div className="address-form__locate">
         <button type="button" className="link-button link-button--flush" onClick={useMyLocation}>
           <CrosshairIcon />
