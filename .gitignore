@@ -30,3 +30,8 @@ Thumbs.db
 
 # Vercel
 .vercel
+
+# Playwright (uji E2E)
+/test-results
+/playwright-report
+/e2e/.auth
