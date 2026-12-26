@@ -1,6 +1,8 @@
 import { useId, useRef, useState } from 'react';
 import AddressDialog from '@/components/address/AddressDialog';
 import { PanelHead } from '@/components/dashboard/DashboardWidgets';
+import AvatarCropper from '@/components/ui/AvatarCropper';
+import { renderCroppedAvatar } from '@/components/ui/avatarCropUtils';
 import FilePicker from '@/components/ui/FilePicker';
 import ProviderCoverForm from './ProviderCoverForm';
 import { MapPinIcon } from '@/components/ui/icons';
@@ -10,6 +12,7 @@ import {
   readImageAsDataUrl,
   validateProviderImageFile,
 } from '@/features/dashboard/providerImage';
+import { isPointInJabar, JABAR_CITIES, normalizeJabarCity } from '@/features/map/jabarGeo';
 import { apiErrorMessage } from '@/lib/api/client';
 
 const DAYS = [
@@ -59,7 +62,7 @@ export default function ProviderProfileSchedulePanel({
   const [form, setForm] = useState(() => ({
     display_name: profile?.display_name ?? profile?.name ?? '',
     phone: profile?.phone ?? '',
-    city: profile?.city ?? '',
+    city: normalizeJabarCity(profile?.city ?? '') || (profile?.city ?? ''),
     district: profile?.district ?? '',
     address_detail: profile?.address_detail ?? '',
     lat: profile?.lat ?? null,
@@ -80,6 +83,9 @@ export default function ProviderProfileSchedulePanel({
   const [nikNotice, setNikNotice] = useState('');
 
   const [photoFile, setPhotoFile] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState('');
+  const [photoCrop, setPhotoCrop] = useState({ x: 0, y: 0, zoom: 1 });
+  const [adjustingExisting, setAdjustingExisting] = useState(false);
   const [photoAlt, setPhotoAlt] = useState(() => profile?.photo_alt ?? '');
   const [photoError, setPhotoError] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -115,18 +121,26 @@ export default function ProviderProfileSchedulePanel({
     setPhotoNotice('');
     setProfileSuccess('');
     const displayName = form.display_name.trim();
-    const city = form.city.trim();
+    const city = normalizeJabarCity(form.city);
     const phone = form.phone.trim();
     if (displayName.length < 2) {
       setProfileError('Nama tampil minimal 2 karakter.');
       return;
     }
-    if (city.length < 2) {
-      setProfileError('Kota/Kabupaten minimal 2 karakter.');
+    if (!city) {
+      setProfileError('Pilih Kota/Kabupaten yang valid di wilayah Jawa Barat.');
       return;
     }
     if (phone && !/^\+62\d{8,13}$/.test(phone)) {
       setProfileError('Nomor telepon harus diawali +62, contoh +6281234567890.');
+      return;
+    }
+    if (form.address_detail.trim() && !hasPoint) {
+      setProfileError('Pilih titik lokasi di peta agar alamat dapat diverifikasi dengan akurat.');
+      return;
+    }
+    if (hasPoint && !isPointInJabar(form.lat, form.lng)) {
+      setProfileError('Titik lokasi harus berada di wilayah Jawa Barat.');
       return;
     }
     const radius = form.service_radius_km.trim() ? Number(form.service_radius_km) : null;
@@ -158,12 +172,39 @@ export default function ProviderProfileSchedulePanel({
     }
   };
 
-  const handlePhotoSubmit = async (event) => {
-    event.preventDefault();
-    const fileError = validateProviderImageFile(photoFile);
+  const handlePhotoFileChange = async (file) => {
+    setPhotoFile(file);
+    setPhotoError('');
+    setPhotoNotice('');
+    setAdjustingExisting(false);
+    setPhotoCrop({ x: 0, y: 0, zoom: 1 });
+    if (!file) {
+      setPhotoPreview('');
+      return;
+    }
+    const fileError = validateProviderImageFile(file);
     if (fileError) {
+      setPhotoPreview('');
       setPhotoError(fileError);
       return;
+    }
+    try {
+      const dataUrl = await readImageAsDataUrl(file);
+      setPhotoPreview(dataUrl);
+    } catch {
+      setPhotoPreview('');
+    }
+  };
+
+  const handlePhotoSubmit = async (event) => {
+    event.preventDefault();
+    const editingExisting = !photoFile && adjustingExisting && Boolean(profile?.photo_url);
+    if (!editingExisting) {
+      const fileError = validateProviderImageFile(photoFile);
+      if (fileError) {
+        setPhotoError(fileError);
+        return;
+      }
     }
     const cleanAlt = photoAlt.trim();
     if (!cleanAlt) {
@@ -174,9 +215,21 @@ export default function ProviderProfileSchedulePanel({
     setPhotoNotice('');
     setPhotoBusy(true);
     try {
-      const image = await readImageAsDataUrl(photoFile);
+      const rawSrc = editingExisting
+        ? profile.photo_url
+        : photoPreview || (await readImageAsDataUrl(photoFile));
+      const image = await renderCroppedAvatar(rawSrc, photoCrop, photoFile?.type || 'image/jpeg');
+      if (editingExisting && !String(image).startsWith('data:image/')) {
+        setPhotoError(
+          'Foto lama tidak dapat diproses ulang oleh browser. Silakan pilih ulang berkas foto untuk mengatur posisinya.',
+        );
+        return;
+      }
       await onSavePhoto?.({ image, image_alt: cleanAlt });
       setPhotoFile(null);
+      setPhotoPreview('');
+      setAdjustingExisting(false);
+      setPhotoCrop({ x: 0, y: 0, zoom: 1 });
       if (photoInputRef.current) photoInputRef.current.value = '';
       setPhotoNotice('Foto profil berhasil diperbarui.');
     } catch (err) {
@@ -333,7 +386,7 @@ export default function ProviderProfileSchedulePanel({
                     accept={PROVIDER_IMAGE_TYPES.join(',')}
                     disabled={photoBusy}
                     file={photoFile}
-                    onChange={setPhotoFile}
+                    onChange={handlePhotoFileChange}
                     buttonLabel="Pilih foto"
                     inputRef={photoInputRef}
                   />
@@ -355,6 +408,15 @@ export default function ProviderProfileSchedulePanel({
                 </div>
               </div>
             </div>
+            {(photoPreview || (adjustingExisting && profile?.photo_url)) && (
+              <AvatarCropper
+                src={photoPreview || profile.photo_url}
+                alt={photoAlt || profile?.photo_alt || 'Pratinjau foto profil'}
+                value={photoCrop}
+                onChange={setPhotoCrop}
+                disabled={photoBusy}
+              />
+            )}
             {photoError && (
               <p className="form-field__error" role="alert">
                 {photoError}
@@ -365,10 +427,31 @@ export default function ProviderProfileSchedulePanel({
                 {photoNotice}
               </p>
             )}
-            <div>
+            <div className="orders-table__actions">
               <button type="submit" className="dash-btn dash-btn--outline" disabled={photoBusy}>
-                {photoBusy ? 'Mengunggah...' : profile?.photo_url ? 'Ganti Foto' : 'Simpan Foto'}
+                {photoBusy
+                  ? 'Mengunggah...'
+                  : adjustingExisting && !photoFile
+                    ? 'Simpan Posisi Foto'
+                    : profile?.photo_url
+                      ? 'Ganti Foto'
+                      : 'Simpan Foto'}
               </button>
+              {profile?.photo_url && !photoFile && (
+                <button
+                  type="button"
+                  className="dash-btn dash-btn--outline"
+                  disabled={photoBusy}
+                  onClick={() => {
+                    setPhotoError('');
+                    setPhotoNotice('');
+                    setPhotoCrop({ x: 0, y: 0, zoom: 1 });
+                    setAdjustingExisting((prev) => !prev);
+                  }}
+                >
+                  {adjustingExisting ? 'Batal Atur Posisi' : 'Atur Posisi Foto'}
+                </button>
+              )}
             </div>
           </form>
 
@@ -412,15 +495,21 @@ export default function ProviderProfileSchedulePanel({
                 <label htmlFor={`${id}-city`} className="form-label">
                   Kota / Kabupaten *
                 </label>
-                <input
+                <select
                   id={`${id}-city`}
                   className="form-input"
-                  type="text"
                   required
                   value={form.city}
                   disabled={profileBusy}
                   onChange={(event) => setField('city', event.target.value)}
-                />
+                >
+                  <option value="">Pilih Kota / Kabupaten di Jawa Barat</option>
+                  {JABAR_CITIES.map((cityName) => (
+                    <option key={cityName} value={cityName}>
+                      {cityName}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="form-field">
@@ -477,17 +566,36 @@ export default function ProviderProfileSchedulePanel({
 
             <div className="form-field">
               <label htmlFor={`${id}-address`} className="form-label">
-                Alamat lengkap (privat, tidak tampil publik)
+                Alamat lengkap (privat, terverifikasi melalui peta)
               </label>
               <input
                 id={`${id}-address`}
                 className="form-input"
                 type="text"
                 maxLength={500}
+                readOnly={!hasPoint}
+                placeholder="Klik Pilih Titik di Peta untuk mengisi alamat akurat"
+                aria-describedby={`${id}-address-hint`}
                 value={form.address_detail}
                 disabled={profileBusy}
                 onChange={(event) => setField('address_detail', event.target.value)}
               />
+              <p id={`${id}-address-hint`} className="field-hint">
+                Alamat diisi dan diverifikasi lewat peta agar lokasi layanan akurat.
+                {hasPoint && (
+                  <>
+                    {' '}
+                    <a
+                      href={`https://www.openstreetmap.org/?mlat=${form.lat}&mlon=${form.lng}#map=17/${form.lat}/${form.lng}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Cek titik di OpenStreetMap
+                    </a>
+                    .
+                  </>
+                )}
+              </p>
             </div>
 
             <div className="provider-location-picker">
@@ -722,12 +830,18 @@ export default function ProviderProfileSchedulePanel({
             : null
         }
         onClose={() => setMapOpen(false)}
-        onSave={async ({ text, area, lat, lng }) => {
+        onSave={async ({ text, area, city, district, lat, lng }) => {
           setPhotoNotice('');
           setProfileSuccess('');
-          const districtPatch =
-            !form.district.trim() && area ? { district: area.slice(0, 50) } : {};
-          const patch = { address_detail: text, lat, lng, ...districtPatch };
+          const matchedCity = normalizeJabarCity(city);
+          const nextDistrict = (district || area || '').trim().slice(0, 50);
+          const patch = {
+            address_detail: text,
+            lat,
+            lng,
+            ...(matchedCity ? { city: matchedCity } : {}),
+            ...(nextDistrict ? { district: nextDistrict } : {}),
+          };
           await onSaveProfile(patch);
           setForm((prev) => ({ ...prev, ...patch }));
           setProfileSuccess('Profil tersimpan.');

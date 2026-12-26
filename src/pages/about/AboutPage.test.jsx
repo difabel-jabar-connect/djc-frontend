@@ -60,9 +60,24 @@ describe('Halaman Tentang', () => {
     expect(screen.queryByText(/deni setiawan/i)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /hubungi kami/i })).toHaveAttribute('href', '#kontak');
     expect(document.getElementById('kontak')).toHaveTextContent('UPTD PPSGHD Jawa Barat');
+    expect(document.getElementById('kontak')).toHaveTextContent('bantuan@difabeljabar.id');
+    expect(document.getElementById('kontak')).toHaveTextContent('+62 811-2233-4455');
+    expect(document.getElementById('kontak')).toHaveTextContent('Jl. Pagarsih No. 8');
     expect(document.getElementById('kontak')).toHaveTextContent(
       'Cara Menjadi Mitra Penyedia Layanan',
     );
+    const footer = within(screen.getByRole('contentinfo'));
+    expect(footer.getByRole('heading', { name: /tentang difabel jabar connect/i })).toBeVisible();
+    expect(footer.getByRole('heading', { name: 'Kontak' })).toBeVisible();
+    expect(footer.getByRole('link', { name: 'bantuan@difabeljabar.id' })).toHaveAttribute(
+      'href',
+      'mailto:bantuan@difabeljabar.id',
+    );
+    expect(footer.getByRole('link', { name: '+62 811-2233-4455' })).toHaveAttribute(
+      'href',
+      'tel:+6281122334455',
+    );
+    expect(footer.getByText(/Jl\. Pagarsih No\. 8/)).toBeVisible();
   });
 
   it('tidak menampilkan popup penyedia contoh bila daftar penyedia kosong', async () => {

@@ -175,6 +175,8 @@ describe('Halaman Profil Penyedia', () => {
                 {
                   id: 'pf-1',
                   title: 'Bersih Rumah Rapi',
+                  description:
+                    'Pembersihan menyeluruh ruang tamu, dapur, dan kamar mandi dalam 3 jam.',
                   item_type: 'work_result',
                   image_url: 'https://res.cloudinary.test/pf-ucup.webp',
                   image_alt: 'Ruang tamu bersih setelah dikerjakan',
@@ -188,6 +190,7 @@ describe('Halaman Profil Penyedia', () => {
     );
 
     try {
+      const user = userEvent.setup();
       renderAt('/provider/p-ucup');
       expect(await providerName('ucup')).toBeInTheDocument();
       expect(screen.getByRole('img', { name: 'Foto ucup di bengkel' })).toHaveAttribute(
@@ -203,9 +206,23 @@ describe('Halaman Profil Penyedia', () => {
       expect(statsSection.getByText('Ulasan pelanggan')).toBeInTheDocument();
       const portfolioSection = within(screen.getByRole('region', { name: /portofolio karya/i }));
       expect(portfolioSection.getByText('Bersih Rumah Rapi')).toBeVisible();
+      expect(portfolioSection.getByText(/pembersihan menyeluruh ruang tamu, dapur/i)).toBeVisible();
       expect(
         portfolioSection.getByRole('img', { name: 'Ruang tamu bersih setelah dikerjakan' }),
       ).toHaveAttribute('src', 'https://res.cloudinary.test/pf-ucup.webp');
+
+      await user.click(
+        portfolioSection.getByRole('button', { name: 'Lihat detail karya Bersih Rumah Rapi' }),
+      );
+      const dialog = screen.getByRole('dialog', { name: 'Bersih Rumah Rapi' });
+      expect(within(dialog).getByText('Hasil Kerja')).toBeVisible();
+      expect(
+        within(dialog).getByText(
+          'Pembersihan menyeluruh ruang tamu, dapur, dan kamar mandi dalam 3 jam.',
+        ),
+      ).toBeVisible();
+      await user.click(within(dialog).getByRole('button', { name: 'Tutup' }));
+      expect(screen.queryByRole('dialog', { name: 'Bersih Rumah Rapi' })).not.toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
     }
