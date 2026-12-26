@@ -4,7 +4,7 @@ import {
   bookUntilGateway,
   bookingByCode,
   bookingCount,
-  chooseAddress,
+  completeDetails,
   finishOnGateway,
   gatewayAmount,
   pickFreeSlot,
@@ -115,9 +115,7 @@ test.describe('Pembayaran pelanggan', () => {
     await page.getByRole('button', { name: 'Lanjut' }).click();
     await pickFreeSlot(page);
     await page.getByRole('button', { name: 'Lanjut' }).click();
-    await expect(page.getByRole('heading', { name: /Langkah 3 dari 4/ })).toBeVisible();
-    await chooseAddress(page);
-    await page.getByRole('button', { name: 'Lanjut' }).click();
+    await completeDetails(page, PROVIDERS.atProvider);
     await page.getByRole('checkbox', { name: /Saya menyetujui/ }).check();
     await page.getByRole('button', { name: /^Bayar Rp/ }).dblclick();
     await page.waitForURL(/\/mock-gateway\/pay\//);

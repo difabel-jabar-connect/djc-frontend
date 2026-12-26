@@ -13,11 +13,12 @@ export const PROVIDERS = {
     name: 'Asep Kurniawan',
     service: 'Bersih-bersih rumah',
   },
-  // Layanan di lokasi penyedia.
+  // Layanan di lokasi penyedia: alamat pelanggan tidak diminta (djc-frontend#68).
   atProvider: {
     id: '395a8e01-018e-5f61-9911-0829b373f99f',
     name: 'Siti Rahmawati',
     service: 'Permak celana',
+    atProvider: true,
   },
 };
 
@@ -77,6 +78,18 @@ export async function chooseAddress(page) {
   await expect(region.getByRole('radio', { checked: true })).toHaveCount(1);
 }
 
+/** Langkah 3: isi alamat bila layanan di lokasi pelanggan, atau pastikan alamat tidak diminta. */
+export async function completeDetails(page, provider) {
+  await expect(page.getByRole('heading', { name: /Langkah 3 dari 4/ })).toBeVisible();
+  if (provider.atProvider) {
+    await expect(page.getByRole('region', { name: 'Lokasi Layanan' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Alamat Layanan' })).toHaveCount(0);
+  } else {
+    await chooseAddress(page);
+  }
+  await page.getByRole('button', { name: 'Lanjut' }).click();
+}
+
 /**
  * Jalankan 4 langkah pemesanan sampai halaman bayar gateway terbuka.
  * Mengembalikan jadwal yang dipilih dan total yang tertera di tombol Bayar.
@@ -91,9 +104,7 @@ export async function bookUntilGateway(page, provider) {
   const slot = await pickFreeSlot(page);
   await page.getByRole('button', { name: 'Lanjut' }).click();
 
-  await expect(page.getByRole('heading', { name: /Langkah 3 dari 4/ })).toBeVisible();
-  await chooseAddress(page);
-  await page.getByRole('button', { name: 'Lanjut' }).click();
+  await completeDetails(page, provider);
 
   await expect(page.getByRole('heading', { name: /Langkah 4 dari 4/ })).toBeVisible();
   await page.getByRole('checkbox', { name: /Saya menyetujui/ }).check();
